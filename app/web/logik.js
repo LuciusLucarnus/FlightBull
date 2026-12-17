@@ -111,7 +111,7 @@
     { name: "Toni Tüftler", elo: 850, stufe: 1, sigma: 33, doppel: 0.55, checkout: 0.65, profil: "Probiert jeden Checkout-Weg aus – auch wenn der Umweg länger ist." },
     { name: "Lena Locker", elo: 950, stufe: 1, sigma: 26, doppel: 0.68, checkout: 0.78, profil: "Nimmt jeden Wurf mit Humor. Trifft öfter, sobald sie warmgelaufen ist." },
     { name: "Ben Bumerang", elo: 1050, stufe: 2, sigma: 21.5, doppel: 0.8, checkout: 0.86, profil: "Wirft schnell und findet meistens zurück ins Feld. Solider Freizeitgegner." },
-    { name: "Nora Nervenstark", elo: 1150, stufe: 2, sigma: 18, doppel: 0.95, checkout: 0.95, profil: "Bleibt unter Druck ruhig. Ihre Doppel sitzen öfter als ihr Scoring." },
+    { name: "Nora Nervenstark", elo: 1150, stufe: 2, sigma: 18, doppel: 0.95, checkout: 0.95, profil: "Bleibt unter Druck ruhig. Ihre Doppel sitzen öfter als ihr Punktspiel." },
     { name: "Paul Präzise", elo: 1250, stufe: 2, sigma: 14.5, doppel: 1.0, checkout: 1.0, profil: "Sauberer Wurf, klare Linie. Kaum Streuung, aber wenig Risiko." },
     { name: "Sven Scharf", elo: 1350, stufe: 3, sigma: 12.5, doppel: 1.1, checkout: 1.05, profil: "Zielt auf die Triples und bestraft kleine Fehler sofort." },
     { name: "Mara Meisterhand", elo: 1450, stufe: 3, sigma: 10.5, doppel: 1.18, checkout: 1.1, profil: "Erfahrene Vereinspielerin. Scoret konstant und checkt zuverlässig." },
@@ -129,9 +129,9 @@
     { name: "Luke Humphries", elo: 1825, sigma: 7.2, doppel: 1.42, checkout: 1.1, avg: 98.78, checkoutQuote: 41.3, rate180: 0.337, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Weltmeister 2024: konstant hoher Score und starke Finishes." },
     { name: "Gian van Veen", elo: 1818, sigma: 7.3, doppel: 1.46, checkout: 1.14, avg: 98.54, checkoutQuote: 46.5, rate180: 0.30, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "180-Rate geschätzt", profil: "Niederländisches Ausnahmetalent mit sehr hoher Checkout-Quote." },
     { name: "Gerwyn Price", elo: 1812, sigma: 7.3, doppel: 1.4, checkout: 1.1, avg: 98.43, checkoutQuote: 41.7, rate180: 0.318, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Der „Iceman“: wuchtiger Score und routinierte Doppel." },
-    { name: "Stephen Bunting", elo: 1808, sigma: 7.35, doppel: 1.38, checkout: 1.08, avg: 98.39, checkoutQuote: 40.0, rate180: 0.28, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "Checkout-Quote und 180-Rate geschätzt", profil: "„The Bullet“: schneller Rhythmus und starkes Scoring." },
+    { name: "Stephen Bunting", elo: 1808, sigma: 7.35, doppel: 1.38, checkout: 1.08, avg: 98.39, checkoutQuote: 40.0, rate180: 0.28, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "Checkout-Quote und 180-Rate geschätzt", profil: "„The Bullet“: schneller Rhythmus und starkes Punktspiel." },
     { name: "Josh Rock", elo: 1804, sigma: 7.35, doppel: 1.38, checkout: 1.08, avg: 98.36, checkoutQuote: 40.3, rate180: 0.29, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "180-Rate geschätzt", profil: "„Rocky“: jung, aggressiv, viele 180er." },
-    { name: "Chris Dobey", elo: 1788, sigma: 7.5, doppel: 1.33, checkout: 1.05, avg: 97.87, checkoutQuote: 35.0, rate180: 0.30, quelle: "OcheData 2025/2026", naeherung: true, naeherungHinweis: "180-Rate geschätzt; Average 2026, Checkout-Quote 2025", profil: "„Hollywood“: konstantes Scoring und ruhige Finishes." },
+    { name: "Chris Dobey", elo: 1788, sigma: 7.5, doppel: 1.33, checkout: 1.05, avg: 97.87, checkoutQuote: 35.0, rate180: 0.30, quelle: "OcheData 2025/2026", naeherung: true, naeherungHinweis: "180-Rate geschätzt; Average 2026, Checkout-Quote 2025", profil: "„Hollywood“: konstantes Punktspiel und ruhige Finishes." },
     { name: "Gary Anderson", elo: 1782, sigma: 7.55, doppel: 1.33, checkout: 1.05, avg: 97.63, checkoutQuote: 40.4, rate180: 0.25, quelle: "OcheData 2026", naeherung: true, naeherungHinweis: "180-Rate geschätzt; Average 2026", profil: "„The Flying Scotsman“: erfahrener Champion mit sauberem Wurf." },
     { name: "Michael van Gerwen", elo: 1768, sigma: 7.65, doppel: 1.38, checkout: 1.1, avg: 97.08, checkoutQuote: 42.3, rate180: 0.286, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Niederländische Legende: hohes Tempo und gefürchtete Checkouts." },
     { name: "Rob Cross", elo: 1748, sigma: 7.8, doppel: 1.31, checkout: 1.05, avg: 96.22, checkoutQuote: 40.7, rate180: 0.220, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "„Voltage“: ehemaliger Weltmeister mit starker Konstanz." },
@@ -3398,7 +3398,7 @@
 
   const COACH_STUFEN = [
     { key: "grundlagen", name: "Grundlagen", text: "Stand, Griff und ein ruhiger Wurfablauf." },
-    { key: "scoring", name: "Scoring", text: "Mehr Punkte pro Aufnahme mit klaren Zielen." },
+    { key: "scoring", name: "Punkte", text: "Mehr Punkte pro Aufnahme mit klaren Zielen." },
     { key: "doppel", name: "Doppel", text: "Finishes sicher treffen – auch unter Druck." },
     { key: "checkout", name: "Checkout", text: "Wege von 40 bis 170 planen und umsetzen." },
     { key: "konstanz", name: "Konstanz", text: "Über ein ganzes Leg oder Match stabil bleiben." }
@@ -3425,7 +3425,7 @@
     },
     {
       id: "s-streuung", stufe: "scoring", titel: "Streuung auf der 20", dauer: "6 Min", pro: false,
-      text: "Beim Scoring geht es nicht darum, jeden Dart ins Triple zu zwingen, sondern die Streuung klein zu halten. Wirf 30 Darts ruhig auf die 20 und zähle jeden Treffer auf der 20 – egal ob Single, Doppel oder Triple. Die Quote zeigt dir, wie stabil dein Wurf wirklich ist.",
+      text: "Beim Punktspiel geht es nicht darum, jeden Dart ins Triple zu zwingen, sondern die Streuung klein zu halten. Wirf 30 Darts ruhig auf die 20 und zähle jeden Treffer auf der 20 – egal ob Single, Doppel oder Triple. Die Quote zeigt dir, wie stabil dein Wurf wirklich ist.",
       tipp: "Notiere die Treffer in Dreierblöcken. So erkennst du, ab wann dein Arm müde wird.",
       uebung: { typ: "darts", ziel: 20, mult: 0, darts: 30, zielTreffer: 15, beschreibung: "Streuung auf der 20: 30 Darts, mindestens 15 Treffer auf der 20." }
     },
@@ -4404,8 +4404,8 @@
 
   const REKORD_ARTEN = [
     { key: "besterLeg", titel: "Bester Leg", einheit: "Darts", hinweis: "Wenigste Darts für ein gewonnenes Leg (X01, Elimination).", kleiner: true },
-    { key: "average", titel: "Beste 3-Dart-Average", einheit: "Ø", hinweis: "Bester Schnitt in einem Spiel (X01, Elimination).", kleiner: false },
-    { key: "legAverage", titel: "Höchster Average eines Legs", einheit: "Ø", hinweis: "Bester Schnitt in einem einzelnen Leg.", kleiner: false },
+    { key: "average", titel: "Bester 3-Dart-Average", einheit: "Ø", hinweis: "Bester Schnitt in einem Spiel (X01, Elimination).", kleiner: false },
+    { key: "legAverage", titel: "Bester Average eines Legs", einheit: "Ø", hinweis: "Bester Schnitt in einem einzelnen Leg.", kleiner: false },
     { key: "leg180", titel: "Meiste 180er in einem Leg", einheit: "180er", hinweis: "Die meisten 180er in einem Leg.", kleiner: false },
     { key: "doppelquote", titel: "Beste Doppelquote eines Legs", einheit: "%", hinweis: "Beste Checkout-Quote in einem Leg (ab 2 Versuchen).", kleiner: false },
     { key: "checkout", titel: "Längster Checkout", einheit: "Punkte", hinweis: "Höchstes Finish in einem Spiel.", kleiner: false },
@@ -4825,7 +4825,7 @@
     if (!r || !r.spiele) return null;
     const sp = r.spiele, legs = r.legs || 0, h = r.genau180 || 0;
     if (h >= 12 || (legs >= 4 && h / legs >= 0.6)) return { text: "Die 20 gehört dir.", sub: h + " 180er in " + sp + " Spielen." };
-    if (r.besterLeg && r.besterLeg.average >= 65) return { text: "Konstanz schlägt Glück.", sub: "Bester Leg mit Ø " + Number(r.besterLeg.average).toFixed(1) + "." };
+    if (r.besterLeg && r.besterLeg.average >= 65) return { text: "Konstanz schlägt Glück.", sub: "Bester Leg mit Ø " + zahlDe(r.besterLeg.average, 1) + "." };
     if (r.laengsteStreak && r.laengsteStreak.tage >= 5) return { text: "Dranbleiben ist dein Trick.", sub: r.laengsteStreak.tage + " Tage in Folge am Board." };
     if (sp >= 15) return { text: "Jeder Abend ein Leg.", sub: sp + " Spiele in " + r.jahr + "." };
     return { text: "Das Board ist dein zweites Wohnzimmer.", sub: sp + " Spiele in " + r.jahr + "." };
@@ -4836,7 +4836,7 @@
     if (!r || r.leer) return [];
     const folien = [];
     if (r.besterLeg) {
-      folien.push({ key: "besterLeg", label: "BESTER LEG", wert: String(r.besterLeg.darts), einheit: "Darts", text: (r.besterLeg.spieler || "") + " · Ø " + Number(r.besterLeg.average || 0).toFixed(1) + " · " + (MODUS_NAME[r.besterLeg.modus] || r.besterLeg.modus || "") });
+      folien.push({ key: "besterLeg", label: "BESTER LEG", wert: String(r.besterLeg.darts), einheit: "Darts", text: (r.besterLeg.spieler || "") + " · Ø " + zahlDe(r.besterLeg.average || 0, 1) + " · " + (MODUS_NAME[r.besterLeg.modus] || r.besterLeg.modus || "") });
     }
     if (r.haeufigsteZahl) folien.push({ key: "haeufigsteZahl", label: "HÄUFIGSTE ZAHL", wert: r.haeufigsteZahl.label, einheit: "", text: r.haeufigsteZahl.anzahl + "× getroffen" });
     if (r.meiste180) folien.push({ key: "meiste180", label: "MEISTE 180ER", wert: String(r.meiste180.anzahl), einheit: "180er", text: r.meiste180.name + " · die meisten 180er" });
@@ -4935,7 +4935,7 @@
     if (!r) return "";
     const zeilen = ["FlightBull Jahresrückblick " + r.jahr, ""];
     zeilen.push(r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er");
-    if (r.besterLeg) zeilen.push("Bester Leg: " + r.besterLeg.spieler + " · " + r.besterLeg.darts + " Darts · Ø " + r.besterLeg.average.toFixed(1));
+    if (r.besterLeg) zeilen.push("Bester Leg: " + r.besterLeg.spieler + " · " + r.besterLeg.darts + " Darts · Ø " + zahlDe(r.besterLeg.average, 1));
     if (r.haeufigsteZahl) zeilen.push("Häufigste Zahl: " + r.haeufigsteZahl.label + " (" + r.haeufigsteZahl.anzahl + "×)");
     if (r.meiste180) zeilen.push("Meiste 180er: " + r.meiste180.name + " (" + r.meiste180.anzahl + ")");
     if (r.lieblingsdoppel) zeilen.push("Lieblingsdoppel: " + r.lieblingsdoppel.label + " (" + r.lieblingsdoppel.anzahl + "×)");
@@ -5008,10 +5008,10 @@
     }
     if (stats.spiele >= 2 && stats.average != null && stats.average < 60) {
       items.push({
-        id: "average", art: "average", label: "SCORING",
+        id: "average", art: "average", label: "PUNKTE",
         titel: "3-Dart-Average: " + fbZahlText(stats.average),
         grund: "Dein Schnitt liegt bei " + fbZahlText(stats.average) + " aus " + stats.spiele + " Spielen. Mehr Konstanz bringt dich bei jedem Finish näher an die Doppel.",
-        uebung: "121: 10 Versuche mit je 9 Darts auf ein Doppel. Jedes Mal stehen bleiben, wenn du nicht checkst – so trainierst du Druck und Scoring.",
+        uebung: "121: 10 Versuche mit je 9 Darts auf ein Doppel. Jedes Mal stehen bleiben, wenn du nicht checkst – so trainierst du Druck und Punktspiel.",
         modus: "training121", modusName: "121",
         ziele: [],
         werte: { average: stats.average, spiele: stats.spiele }
