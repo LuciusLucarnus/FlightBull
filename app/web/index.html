@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#08090a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FlightBull">
 <title>FlightBull</title>
 <style>
   /* ============================================================
@@ -1012,7 +1017,7 @@
     .bot-zeile .bot-add { flex: 1 1 auto; }
   }
   @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   }
 
   /* ---------- FlightBull 1.8: Sprache, Liga, Teams, Aufwärmen, Sets, Abzeichen, Mini ---------- */
@@ -4068,6 +4073,67 @@
     body[data-theme="flightbull"] .icon-knopf:active:not(:disabled),
     body[data-theme="flightbull"] .zurueck:active:not(:disabled) { transform: none !important; }
   }
+
+  /* ---------- Runde 4.2: Bottom-Sheet-Griff, Schließen-Knopf, Kontrast Rotflächen ---------- */
+  body[data-theme="flightbull"] {
+    --rot-flaeche: #c7212c;
+    --rot-flaeche-hover: #ad1a24;
+  }
+  .modal-griff { display: none; }
+  body[data-theme="flightbull"] #modal .modal-karte .modal-griff { min-height: 0; height: 28px; }
+  body[data-theme="flightbull"] #modal .modal-karte .modal-x { min-height: 0; height: 44px; width: 44px; }
+  .modal-x {
+    position: absolute; top: 8px; right: 8px; z-index: 4; width: 44px; height: 44px; min-height: 0;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+    border: 0; border-radius: 8px; background: transparent; color: #c9cbd0;
+    font-family: var(--fb-body); font-size: 28px; font-weight: 400; line-height: 1; cursor: pointer;
+  }
+  .modal-x:hover { color: #ffffff; background: rgba(255,255,255,.08); }
+  .modal-x:focus-visible, .modal-griff:focus-visible { outline: 2px solid #f4f5f7; outline-offset: -2px; }
+  body[data-theme="flightbull"] .modal-karte { padding-right: max(56px, var(--safe-right)); }
+  @media (max-width: 639.98px) {
+    body[data-theme="flightbull"] .modal-karte { padding: 32px max(56px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(18px, var(--safe-left)); }
+    body[data-theme="flightbull"] .modal-karte::before { display: none; }
+    .modal-griff, body[data-theme="flightbull"] #modal .modal-karte .modal-griff {
+      display: flex; position: absolute; top: 0; left: 0; z-index: 4; width: 100%; height: 28px; min-height: 0;
+      align-items: center; justify-content: center; padding: 0; border: 0; background: transparent; cursor: pointer;
+    }
+    .modal-griff span { display: block; width: 38px; height: 4px; border-radius: 999px; background: #6a6d75; }
+    .modal-griff:hover span { background: #a9abb2; }
+  }
+  @media (min-width: 640px) {
+    body[data-theme="flightbull"] .modal-karte::before { display: none; }
+    body[data-theme="flightbull"] .modal-karte { padding-right: 56px; }
+  }
+  body[data-theme="flightbull"] .knopf.gold:not(:disabled),
+  body[data-theme="flightbull"] .fb-hauptaktion,
+  body[data-theme="flightbull"] .fb-start-knopf,
+  body[data-theme="flightbull"] .schalter.an,
+  body[data-theme="flightbull"] .schritt-nr,
+  body[data-theme="flightbull"] .bot-kat-chip.an .haken,
+  body[data-theme="flightbull"] .coach-pro-chip.aktiv,
+  body[data-theme="flightbull"] .fb-h2h-spiel.sieg .fb-h2h-wl,
+  body[data-theme="flightbull"] .fb-weiter-badge.online,
+  body[data-theme="flightbull"] .fb-weiter-dran,
+  body[data-theme="flightbull"] .live-status,
+  body[data-theme="flightbull"] .live-plus,
+  body[data-theme="flightbull"] .elo-delta.minus,
+  body[data-theme="flightbull"] .wr-knopf.wr-teilen,
+  body[data-theme="flightbull"] .wr-knopf.wr-weiter {
+    background: var(--rot-flaeche) !important;
+    border-color: var(--rot-flaeche) !important;
+  }
+  body[data-theme="flightbull"] .aufnahme-karte .knopf.gold:not(:disabled),
+  body[data-theme="flightbull"] .kamera-karte .knopf.gold:not(:disabled) { background: #141518 !important; border-color: var(--linie2) !important; color: var(--text) !important; }
+  body[data-theme="flightbull"] .knopf.gold:not(:disabled):hover,
+  body[data-theme="flightbull"] .fb-hauptaktion:hover,
+  body[data-theme="flightbull"] .knopf.gold:not(:disabled):active,
+  body[data-theme="flightbull"] .wr-knopf.wr-teilen:hover,
+  body[data-theme="flightbull"] .wr-knopf.wr-weiter:hover {
+    background: var(--rot-flaeche-hover) !important;
+    border-color: var(--rot-flaeche-hover) !important;
+  }
+  body[data-theme="flightbull"] .wb-legende-skala { background: linear-gradient(90deg, #2a1513, var(--rot-flaeche)) !important; }
 </style>
 <script>
   (function () {
@@ -4088,7 +4154,7 @@
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.1</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.2</small></span>
     </div>
     <div class="speicher" id="speicher" role="status">Lokal gespeichert</div>
   </header>
@@ -4135,5 +4201,16 @@
 <script src="logik.js"></script>
 <script src="lokal.js"></script>
 <script src="ui.js"></script>
+<script>
+  (function () {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:" && location.protocol !== "http:") return;
+    window.addEventListener("load", function () {
+      try {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      } catch (e) {}
+    });
+  })();
+</script>
 </body>
 </html>
