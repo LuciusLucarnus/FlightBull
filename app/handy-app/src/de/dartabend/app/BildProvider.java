@@ -12,6 +12,7 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.Locale;
 
 /**
  * Gibt der Kamera-App eine Schreib-Adresse für das Foto.
@@ -78,6 +79,10 @@ public class BildProvider extends ContentProvider {
 
     @Override
     public String getType(Uri uri) {
+        String name = uri == null ? null : uri.getLastPathSegment();
+        if (name != null && name.toLowerCase(Locale.ROOT).endsWith(".png")) {
+            return "image/png";
+        }
         return "image/jpeg";
     }
 

@@ -19,7 +19,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const VERSION = "4.4";
+  const VERSION = "4.5";
 
   /* ---------- Board-Maße und Feldzuordnung ---------- */
 
@@ -821,6 +821,12 @@
   function starte() {
     if (root.DART_LOKAL) return;
     root.DART_LOKAL = true;
+    try {
+      if (root.document && root.document.documentElement && typeof root.location !== "undefined") {
+        const p = new URLSearchParams(root.location.search);
+        if (p.get("apk") === "1") root.document.documentElement.setAttribute("data-apk", "1");
+      }
+    } catch (e) {}
     const echterFetch = root.fetch ? root.fetch.bind(root) : null;
     root.fetch = function (input, init) {
       let url = "";

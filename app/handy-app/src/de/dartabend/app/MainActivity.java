@@ -17,12 +17,17 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
+import android.util.Base64;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.webkit.DownloadListener;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -41,6 +46,8 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * FlightBull als eigenständige Android-App.
@@ -54,14 +61,17 @@ public class MainActivity extends Activity {
     private static final int ANFORDERUNG_DATEI = 4712;
     private static final int ANFORDERUNG_MIKRO = 4713;
     private static final String STARTSEITE = "file:///android_asset/web/index.html?apk=1";
+    private static final String APP_HINTERGRUND = "#17181C";
 
     private WebView webView;
     private ValueCallback<Uri[]> dateiCallback;
     private File fotoDatei;
     private Uri fotoUri;
     private TextToSpeech tts;
-    private boolean ttsBereit;
+    private volatile boolean ttsBereit;
     private boolean mikroAnfrageLaeuft;
+    private boolean backLaeuft;
+    private Object backCallback;
     /** Letzte echte WindowInsets in physikalischen Pixeln: links, oben, rechts, unten. */
     private int[] letzteSafeArea;
 
@@ -70,7 +80,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.parseColor("#08090a"));
+        webView.setBackgroundColor(Color.parseColor(APP_HINTERGRUND));
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -83,7 +93,8 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setTextZoom(100);
+        // Systemschrift mit übernehmen (Barrierefreiheit), aber in einem ruhigen Rahmen halten.
+        s.setTextZoom(textZoomWert());
         // Online-Modus: Die Seite kommt aus file:// und darf den eingetragenen HTTP-Server erreichen.
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(true);
@@ -95,9 +106,10 @@ public class MainActivity extends Activity {
         // auf Web-Inhalte; die Seite hält Kopf, Inhalt und Tab-Leiste selbst frei.
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
-            if (Build.VERSION.SDK_INT < 35) {
-                getWindow().setStatusBarColor(Color.TRANSPARENT);
-                getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            try {
+                getWindow().setStatusBarColor(Color.parseColor(APP_HINTERGRUND));
+                getWindow().setNavigationBarColor(Color.parseColor(APP_HINTERGRUND));
+            } catch (Exception ignoriert) {
             }
             webView.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
                 @Override
@@ -116,7 +128,7 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri ziel = request.getUrl();
+                Uri ziel = request == null ? null : request.getUrl();
                 return ziel == null || !ziel.toString().startsWith("file:///android_asset/");
             }
 
@@ -125,6 +137,25 @@ public class MainActivity extends Activity {
                 // Werte nach dem Laden erneut setzen, falls die Seite vorher noch nicht bereit war.
                 safeAreaAnwenden();
                 super.onPageFinished(view, url);
+            }
+        });
+
+        webView.setDownloadListener(new DownloadListener() {
+            @Override
+            public void onDownloadStart(String url, String userAgent, String contentDisposition,
+                                        String mimetype, long contentLength) {
+                if (url == null) return;
+                if (url.startsWith("http://") || url.startsWith("https://")) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "Link ließ sich nicht öffnen.", Toast.LENGTH_LONG).show();
+                    }
+                    return;
+                }
+                Toast.makeText(MainActivity.this,
+                        "Bilder werden in der App über „Bild speichern“ gesichert.",
+                        Toast.LENGTH_LONG).show();
             }
         });
 
@@ -169,8 +200,9 @@ public class MainActivity extends Activity {
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
                                              FileChooserParams params) {
+                if (callback == null) return false;
                 if (dateiCallback != null) {
-                    dateiCallback.onReceiveValue(null);
+                    try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
                 }
                 dateiCallback = callback;
                 // Kamera-Aufnahme (capture="image/*") bleibt die Kamera-App.
@@ -186,13 +218,19 @@ public class MainActivity extends Activity {
             @Override
             public void onInit(int status) {
                 if (status == TextToSpeech.SUCCESS && tts != null) {
-                    int sprache = tts.setLanguage(Locale.GERMAN);
-                    if (sprache == TextToSpeech.LANG_MISSING_DATA
-                            || sprache == TextToSpeech.LANG_NOT_SUPPORTED) {
-                        tts.setLanguage(Locale.getDefault());
+                    try {
+                        int sprache = tts.setLanguage(Locale.GERMAN);
+                        if (sprache == TextToSpeech.LANG_MISSING_DATA
+                                || sprache == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            tts.setLanguage(Locale.getDefault());
+                        }
+                        tts.setSpeechRate(1.05f);
+                        ttsBereit = true;
+                    } catch (Exception e) {
+                        ttsBereit = false;
                     }
-                    tts.setSpeechRate(1.05f);
-                    ttsBereit = true;
+                } else {
+                    ttsBereit = false;
                 }
             }
         });
@@ -203,10 +241,31 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         if (Build.VERSION.SDK_INT >= 30) webView.requestApplyInsets();
+        backRegistrieren();
         if (savedInstanceState == null) {
             webView.loadUrl(STARTSEITE);
         } else {
-            webView.restoreState(savedInstanceState);
+            boolean wiederhergestellt = false;
+            try {
+                wiederhergestellt = webView.restoreState(savedInstanceState) != null;
+            } catch (Exception e) {
+                wiederhergestellt = false;
+            }
+            if (!wiederhergestellt) webView.loadUrl(STARTSEITE);
+        }
+    }
+
+    /** Systemschriftgröße als WebView-Textzoom (Prozent), begrenzt auf 70–200 %. */
+    private int textZoomWert() {
+        try {
+            Configuration c = getResources().getConfiguration();
+            float skala = c == null ? 1f : c.fontScale;
+            int wert = Math.round(skala * 100f);
+            if (wert < 70) wert = 70;
+            if (wert > 200) wert = 200;
+            return wert;
+        } catch (Exception e) {
+            return 100;
         }
     }
 
@@ -229,10 +288,19 @@ public class MainActivity extends Activity {
         final String js = "(function(){if(window.__dartSafeArea){window.__dartSafeArea("
                 + cssPx(top, dichte) + "," + cssPx(right, dichte) + ","
                 + cssPx(bottom, dichte) + "," + cssPx(left, dichte) + ");}})()";
+        jsAusfuehren(js);
+    }
+
+    private void jsAusfuehren(final String js) {
+        if (js == null || webView == null) return;
         webView.post(new Runnable() {
             @Override
             public void run() {
-                if (webView != null) webView.evaluateJavascript(js, null);
+                if (webView == null) return;
+                try {
+                    webView.evaluateJavascript(js, null);
+                } catch (Exception ignoriert) {
+                }
             }
         });
     }
@@ -245,64 +313,120 @@ public class MainActivity extends Activity {
     /** Sprachansage (Caller) für die Web-Oberfläche. */
     private class TtsBruecke {
         @JavascriptInterface
-        public void sprechen(final String text) {
-            if (text == null || text.trim().isEmpty()) return;
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (tts == null || !ttsBereit) return;
-                    tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "volltreffer-caller");
-                }
-            });
+        public boolean istBereit() {
+            return ttsBereit && tts != null;
+        }
+
+        @JavascriptInterface
+        public boolean sprechen(final String text) {
+            if (text == null || text.trim().isEmpty()) return false;
+            if (!ttsBereit || tts == null) return false;
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (tts == null || !ttsBereit) return;
+                        try {
+                            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "volltreffer-caller");
+                        } catch (Exception ignoriert) {
+                        }
+                    }
+                });
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         @JavascriptInterface
         public void stoppen() {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (tts != null) tts.stop();
-                }
-            });
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (tts != null) {
+                            try { tts.stop(); } catch (Exception ignoriert) {}
+                        }
+                    }
+                });
+            } catch (Exception ignoriert) {
+            }
         }
     }
 
     /**
-     * Android-Schnittstelle für Backup-Downloads.
-     * Speichert die Datei über MediaStore im öffentlichen Ordner Download/FlightBull
+     * Android-Schnittstelle für Backup-Downloads, Bilder, Teilen, Vibration und App-Ende.
+     * Speichert Backups über MediaStore im öffentlichen Ordner Download/FlightBull
      * (ab Android 10 ohne Speicherrecht) und meldet den genauen Speicherort zurück.
-     * Auf älteren Android-Versionen landet sie im App-Ordner von FlightBull.
+     * Auf älteren Android-Versionen landet die Datei im App-Ordner von FlightBull.
      */
     private class AndroidBruecke {
         @JavascriptInterface
-        public void bildschirmWach(final boolean an) {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (an) {
-                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    } else {
-                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                    }
+        public boolean vibrieren(int ms) {
+            if (ms <= 0) return false;
+            int dauer = Math.max(1, Math.min(200, ms));
+            try {
+                Vibrator v;
+                if (Build.VERSION.SDK_INT >= 31) {
+                    v = Vibrator31.holen(MainActivity.this);
+                } else {
+                    v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
                 }
-            });
+                if (v == null || !v.hasVibrator()) return false;
+                if (Build.VERSION.SDK_INT >= 26) {
+                    v.vibrate(VibrationEffect.createOneShot(dauer, VibrationEffect.DEFAULT_AMPLITUDE));
+                } else {
+                    v.vibrate(dauer);
+                }
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void bildschirmWach(final boolean an) {
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (an) {
+                                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            } else {
+                                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            }
+                        } catch (Exception ignoriert) {
+                        }
+                    }
+                });
+            } catch (Exception ignoriert) {
+            }
         }
 
         @JavascriptInterface
         public void mikrofonAnfragen() {
-            runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (mikroAnfrageLaeuft) return;
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                            == PackageManager.PERMISSION_GRANTED) {
-                        mikrofonErgebnis(true);
-                        return;
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            if (mikroAnfrageLaeuft) return;
+                            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                                    == PackageManager.PERMISSION_GRANTED) {
+                                mikrofonErgebnis(true);
+                                return;
+                            }
+                            mikroAnfrageLaeuft = true;
+                            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, ANFORDERUNG_MIKRO);
+                        } catch (Exception e) {
+                            mikroAnfrageLaeuft = false;
+                            mikrofonErgebnis(false);
+                        }
                     }
-                    mikroAnfrageLaeuft = true;
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, ANFORDERUNG_MIKRO);
-                }
-            });
+                });
+            } catch (Exception ignoriert) {
+            }
         }
 
         @JavascriptInterface
@@ -324,15 +448,212 @@ public class MainActivity extends Activity {
                 return ergebnisJson(false, "", "", fehler);
             }
         }
+
+        @JavascriptInterface
+        public String bildSpeichern(String dateiname, String base64) {
+            String name = nameBereinigenBild(dateiname);
+            if (base64 == null || base64.trim().isEmpty()) {
+                return ergebnisJson(false, "", "", "Bild ist leer.");
+            }
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (bytes == null || bytes.length == 0) {
+                    return ergebnisJson(false, "", "", "Bild ist leer.");
+                }
+                if (Build.VERSION.SDK_INT >= 29) {
+                    try {
+                        return mediaStoreBildSpeichern(name, bytes);
+                    } catch (Exception e) {
+                        // MediaStore nicht verfügbar oder Schreiben abgelehnt: App-Ordner als Rückfallebene.
+                    }
+                }
+                return appOrdnerBildSpeichern(name, bytes);
+            } catch (Exception e) {
+                String fehler = e.getMessage() == null || e.getMessage().trim().isEmpty()
+                        ? "Speichern fehlgeschlagen." : e.getMessage();
+                return ergebnisJson(false, "", "", fehler);
+            }
+        }
+
+        @JavascriptInterface
+        public boolean teilenText(final String titel, final String text) {
+            if (text == null || text.trim().isEmpty()) return false;
+            final boolean[] ok = {false};
+            final CountDownLatch latch = new CountDownLatch(1);
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Intent send = new Intent(Intent.ACTION_SEND);
+                            send.setType("text/plain");
+                            String betreff = titel == null ? "" : titel;
+                            send.putExtra(Intent.EXTRA_SUBJECT, betreff);
+                            send.putExtra(Intent.EXTRA_TEXT, text);
+                            String dialogTitel = betreff.trim().isEmpty() ? "Teilen" : betreff;
+                            startActivity(Intent.createChooser(send, dialogTitel));
+                            ok[0] = true;
+                        } catch (Exception e) {
+                            try {
+                                Toast.makeText(MainActivity.this,
+                                        "Teilen ist auf diesem Gerät nicht verfügbar.",
+                                        Toast.LENGTH_LONG).show();
+                            } catch (Exception ignoriert) {
+                            }
+                        } finally {
+                            latch.countDown();
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                return false;
+            }
+            try {
+                latch.await(1500, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return ok[0];
+        }
+
+        @JavascriptInterface
+        public boolean teilenBild(final String dateiname, final String base64) {
+            if (base64 == null || base64.trim().isEmpty()) return false;
+            final String name = nameBereinigenBild(dateiname);
+            final Uri uri;
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                if (bytes == null || bytes.length == 0) return false;
+                File ordner = BildProvider.ordner(MainActivity.this);
+                if (!ordner.exists() && !ordner.mkdirs()) return false;
+                File datei = new File(ordner, name);
+                FileOutputStream aus = new FileOutputStream(datei);
+                try {
+                    aus.write(bytes);
+                    aus.flush();
+                } finally {
+                    aus.close();
+                }
+                uri = Uri.parse("content://" + getPackageName() + ".bilder/" + name);
+            } catch (Exception e) {
+                return false;
+            }
+            final boolean[] ok = {false};
+            final CountDownLatch latch = new CountDownLatch(1);
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            Intent send = new Intent(Intent.ACTION_SEND);
+                            send.setType("image/png");
+                            send.putExtra(Intent.EXTRA_STREAM, uri);
+                            send.putExtra(Intent.EXTRA_SUBJECT, "FlightBull");
+                            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            send.setClipData(ClipData.newUri(getContentResolver(), "Bild", uri));
+                            Intent chooser = Intent.createChooser(send, "Bild teilen");
+                            chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(chooser);
+                            ok[0] = true;
+                        } catch (Exception e) {
+                            try {
+                                Toast.makeText(MainActivity.this,
+                                        "Teilen ist auf diesem Gerät nicht verfügbar.",
+                                        Toast.LENGTH_LONG).show();
+                            } catch (Exception ignoriert) {
+                            }
+                        } finally {
+                            latch.countDown();
+                        }
+                    }
+                });
+            } catch (Exception e) {
+                return false;
+            }
+            try {
+                latch.await(1500, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return ok[0];
+        }
+
+        @JavascriptInterface
+        public void appBeenden() {
+            try {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        try { finish(); } catch (Exception ignoriert) {}
+                    }
+                });
+            } catch (Exception ignoriert) {
+            }
+        }
+    }
+
+    /** API-31-Zugriff auf den VibratorManager bleibt in einer eigenen Klasse. */
+    private static class Vibrator31 {
+        static Vibrator holen(MainActivity activity) {
+            try {
+                VibratorManager manager = (VibratorManager) activity.getSystemService(
+                        android.content.Context.VIBRATOR_MANAGER_SERVICE);
+                return manager == null ? null : manager.getDefaultVibrator();
+            } catch (Exception e) {
+                return null;
+            }
+        }
+    }
+
+    /** API-33-Back-Callback bleibt in einer eigenen Klasse, damit ältere Android-Versionen laden. */
+    private static class Back33 {
+        static Object registrieren(final MainActivity activity) {
+            try {
+                final android.window.OnBackInvokedCallback callback = new android.window.OnBackInvokedCallback() {
+                    @Override
+                    public void onBackInvoked() {
+                        activity.zurueckBehandeln();
+                    }
+                };
+                activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                        android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
+                return callback;
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        static void abmelden(MainActivity activity, Object callback) {
+            try {
+                if (callback instanceof android.window.OnBackInvokedCallback) {
+                    activity.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(
+                            (android.window.OnBackInvokedCallback) callback);
+                }
+            } catch (Exception ignoriert) {
+            }
+        }
+    }
+
+    private void backRegistrieren() {
+        if (Build.VERSION.SDK_INT >= 33) {
+            try {
+                backCallback = Back33.registrieren(this);
+            } catch (Exception e) {
+                backCallback = null;
+            }
+        }
     }
 
     private void mikrofonErgebnis(final boolean erlaubt) {
         mikroAnfrageLaeuft = false;
         if (webView != null) {
-            webView.evaluateJavascript(
-                    "window.__dartMikroErlaubnis && window.__dartMikroErlaubnis("
-                            + (erlaubt ? "true" : "false") + ")",
-                    null);
+            try {
+                webView.evaluateJavascript(
+                        "window.__dartMikroErlaubnis && window.__dartMikroErlaubnis("
+                                + (erlaubt ? "true" : "false") + ")",
+                        null);
+            } catch (Exception ignoriert) {
+            }
         }
     }
 
@@ -349,9 +670,19 @@ public class MainActivity extends Activity {
 
     private static String nameBereinigen(String dateiname) {
         String sauber = dateiname == null ? "" : dateiname.replaceAll("[^A-Za-z0-9._-]", "_");
+        sauber = sauber.replaceAll("^\\.+", "");
         if (sauber.isEmpty()) sauber = "flightbull-backup.json";
         if (!sauber.toLowerCase(Locale.ROOT).endsWith(".json")) sauber = sauber + ".json";
         if (sauber.length() > 80) sauber = sauber.substring(0, 75) + ".json";
+        return sauber;
+    }
+
+    private static String nameBereinigenBild(String dateiname) {
+        String sauber = dateiname == null ? "" : dateiname.replaceAll("[^A-Za-z0-9._-]", "_");
+        sauber = sauber.replaceAll("^\\.+", "");
+        if (sauber.isEmpty()) sauber = "flightbull-bild.png";
+        if (!sauber.toLowerCase(Locale.ROOT).endsWith(".png")) sauber = sauber + ".png";
+        if (sauber.length() > 80) sauber = sauber.substring(0, 76) + ".png";
         return sauber;
     }
 
@@ -403,6 +734,38 @@ public class MainActivity extends Activity {
         return ergebnisJson(true, pfad, hinweis, null);
     }
 
+    private String mediaStoreBildSpeichern(String name, byte[] bytes) throws Exception {
+        ContentResolver aufloeser = getContentResolver();
+        ContentValues werte = new ContentValues();
+        werte.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        werte.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+        werte.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/FlightBull");
+        werte.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        Uri sammlung = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
+        Uri ziel = aufloeser.insert(sammlung, werte);
+        if (ziel == null) throw new IOException("Kein Speicherort verfügbar.");
+        try {
+            OutputStream aus = aufloeser.openOutputStream(ziel);
+            if (aus == null) throw new IOException("Schreiben nicht möglich.");
+            try {
+                aus.write(bytes);
+                aus.flush();
+            } finally {
+                aus.close();
+            }
+            ContentValues fertig = new ContentValues();
+            fertig.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            aufloeser.update(ziel, fertig, null, null);
+        } catch (Exception e) {
+            try { aufloeser.delete(ziel, null, null); } catch (Exception ignoriert) {}
+            throw e;
+        }
+        String echterName = anzeigeName(aufloeser, ziel, name);
+        String pfad = Environment.DIRECTORY_PICTURES + "/FlightBull/" + echterName;
+        String hinweis = "Bild liegt in der Galerie unter Pictures/FlightBull.";
+        return ergebnisJson(true, pfad, hinweis, null);
+    }
+
     private static String anzeigeName(ContentResolver aufloeser, Uri ziel, String ersatz) {
         Cursor c = null;
         try {
@@ -435,6 +798,23 @@ public class MainActivity extends Activity {
         return ergebnisJson(true, datei.getAbsolutePath(), hinweis, null);
     }
 
+    private String appOrdnerBildSpeichern(String name, byte[] bytes) throws Exception {
+        File ordner = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        if (ordner == null) ordner = new File(getFilesDir(), "bilder");
+        if (!ordner.exists() && !ordner.mkdirs()) throw new IOException("Ordner nicht anlegbar.");
+        File datei = new File(ordner, name);
+        FileOutputStream aus = new FileOutputStream(datei);
+        try {
+            aus.write(bytes);
+            aus.flush();
+        } finally {
+            aus.close();
+        }
+        String hinweis = "Bild liegt im App-Ordner von FlightBull (Android/data/"
+                + getPackageName() + "/files/Pictures).";
+        return ergebnisJson(true, datei.getAbsolutePath(), hinweis, null);
+    }
+
     private boolean kameraOeffnen() {
         try {
             fotoDatei = new File(BildProvider.ordner(this), "foto.jpg");
@@ -452,7 +832,7 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             Toast.makeText(this, "Die Kamera ließ sich nicht öffnen.", Toast.LENGTH_LONG).show();
             if (dateiCallback != null) {
-                dateiCallback.onReceiveValue(null);
+                try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
                 dateiCallback = null;
             }
             return false;
@@ -487,7 +867,7 @@ public class MainActivity extends Activity {
     private boolean dateiAuswahlFehler() {
         Toast.makeText(this, "Die Dateiauswahl ließ sich nicht öffnen.", Toast.LENGTH_LONG).show();
         if (dateiCallback != null) {
-            dateiCallback.onReceiveValue(null);
+            try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
             dateiCallback = null;
         }
         return false;
@@ -507,7 +887,10 @@ public class MainActivity extends Activity {
                     ergebnis = data.getClipData().getItemAt(0).getUri();
                 }
             }
-            callback.onReceiveValue(ergebnis == null ? null : new Uri[]{ergebnis});
+            try {
+                callback.onReceiveValue(ergebnis == null ? null : new Uri[]{ergebnis});
+            } catch (Exception ignoriert) {
+            }
             return;
         }
         if (requestCode != ANFORDERUNG_FOTO) {
@@ -521,7 +904,8 @@ public class MainActivity extends Activity {
         Uri ergebnis = null;
         if (resultCode == RESULT_OK) {
             if (fotoDatei != null && fotoDatei.exists() && fotoDatei.length() > 0) {
-                ergebnis = Uri.fromFile(fotoDatei);
+                ergebnis = fotoUri != null ? fotoUri
+                        : Uri.parse("content://" + getPackageName() + ".bilder/" + fotoDatei.getName());
             } else if (data != null && data.getData() != null) {
                 ergebnis = data.getData();
             } else if (data != null && data.getExtras() != null
@@ -531,15 +915,22 @@ public class MainActivity extends Activity {
                 try {
                     File datei = new File(BildProvider.ordner(this), "vorschau.jpg");
                     FileOutputStream out = new FileOutputStream(datei);
-                    bild.compress(Bitmap.CompressFormat.JPEG, 92, out);
-                    out.close();
-                    ergebnis = Uri.fromFile(datei);
+                    try {
+                        bild.compress(Bitmap.CompressFormat.JPEG, 92, out);
+                        out.flush();
+                    } finally {
+                        out.close();
+                    }
+                    ergebnis = Uri.parse("content://" + getPackageName() + ".bilder/" + datei.getName());
                 } catch (Exception e) {
                     ergebnis = null;
                 }
             }
         }
-        callback.onReceiveValue(ergebnis == null ? null : new Uri[]{ergebnis});
+        try {
+            callback.onReceiveValue(ergebnis == null ? null : new Uri[]{ergebnis});
+        } catch (Exception ignoriert) {
+        }
     }
 
     @Override
@@ -547,71 +938,104 @@ public class MainActivity extends Activity {
         super.onResume();
         if (webView != null) {
             if (Build.VERSION.SDK_INT >= 30) webView.requestApplyInsets();
-            webView.evaluateJavascript(
-                    "window.__dartWakeLockAktualisieren && window.__dartWakeLockAktualisieren()", null);
+            jsAusfuehren("window.__dartWakeLockAktualisieren && window.__dartWakeLockAktualisieren()");
         }
     }
 
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        // Drehung oder Größenänderung: Insets neu anfordern (z. B. Aussparung in Querlage).
-        if (webView != null && Build.VERSION.SDK_INT >= 30) webView.requestApplyInsets();
+        // Drehung oder Größenänderung: Textzoom und Insets neu setzen (z. B. Aussparung in Querlage).
+        if (webView != null) {
+            try {
+                webView.getSettings().setTextZoom(textZoomWert());
+            } catch (Exception ignoriert) {
+            }
+            if (Build.VERSION.SDK_INT >= 30) webView.requestApplyInsets();
+            safeAreaAnwenden();
+        }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        if (webView != null) {
-            webView.evaluateJavascript(
-                    "window.__dartSofortSpeichern && window.__dartSofortSpeichern()", null);
-        }
+        jsAusfuehren("window.__dartSofortSpeichern && window.__dartSofortSpeichern()");
     }
 
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (webView != null) webView.saveState(outState);
+        if (webView != null) {
+            try {
+                webView.saveState(outState);
+            } catch (Exception ignoriert) {
+            }
+        }
     }
 
     @Override
     public void onBackPressed() {
+        zurueckBehandeln();
+    }
+
+    /** Zurück: offenen Datei-Dialog abbrechen, sonst entscheidet die Web-Oberfläche. */
+    private void zurueckBehandeln() {
+        if (backLaeuft) return;
         if (dateiCallback != null) {
-            dateiCallback.onReceiveValue(null);
+            try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
             dateiCallback = null;
+            return;
         }
-        if (webView != null) {
+        if (webView == null) {
+            beenden();
+            return;
+        }
+        backLaeuft = true;
+        try {
             webView.evaluateJavascript(
                     "(function(){try{return !!(window.__flightbullBack && window.__flightbullBack());}catch(e){return false;}})()",
                     new ValueCallback<String>() {
                         @Override
                         public void onReceiveValue(String value) {
-                            if (!"true".equals(value)) {
-                                MainActivity.super.onBackPressed();
-                            }
+                            backLaeuft = false;
+                            if (!"true".equals(value)) beenden();
                         }
                     });
-            return;
+        } catch (Exception e) {
+            backLaeuft = false;
+            beenden();
         }
-        super.onBackPressed();
+    }
+
+    private void beenden() {
+        try {
+            finish();
+        } catch (Exception e) {
+            try { MainActivity.super.onBackPressed(); } catch (Exception ignoriert) {}
+        }
     }
 
     @Override
     protected void onDestroy() {
+        backLaeuft = false;
+        if (backCallback != null && Build.VERSION.SDK_INT >= 33) {
+            Back33.abmelden(this, backCallback);
+            backCallback = null;
+        }
         mikroAnfrageLaeuft = false;
         if (dateiCallback != null) {
-            dateiCallback.onReceiveValue(null);
+            try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
             dateiCallback = null;
         }
+        ttsBereit = false;
         if (tts != null) {
-            tts.stop();
-            tts.shutdown();
+            try { tts.stop(); } catch (Exception ignoriert) {}
+            try { tts.shutdown(); } catch (Exception ignoriert) {}
             tts = null;
         }
-        ttsBereit = false;
         if (webView != null) {
-            webView.destroy();
+            try { webView.destroy(); } catch (Exception ignoriert) {}
             webView = null;
         }
         super.onDestroy();
