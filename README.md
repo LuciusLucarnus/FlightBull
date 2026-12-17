@@ -6,12 +6,13 @@ FlightBull is a dart scoring app for casual games with friends. It replaces the 
 
 ## Landing page
 
-The static landing page for FlightBull 3.0 is in the repository root:
+The static landing page for FlightBull 4.6 is in the repository root:
 
 - `index.html`, `styles.css`, `app.js`
 - `assets/brand/`: the five official SVG logos, unaltered, including their c2pa metadata
 - `assets/fonts/`: local Barlow Condensed files
-- `assets/screenshots/`: the seven store screenshots
+- `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px
+- The page shows the current store screenshots from `app/store/screenshots/` and uses `app/store/feature-grafik.png` as its social preview image. Both stay unchanged.
 
 No framework, no build step, no external resources. To preview locally, serve the repository root:
 

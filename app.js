@@ -1,135 +1,183 @@
 (() => {
   "use strict";
 
-  const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const prefersReducedMotion = () => reduceQuery.matches;
+  const shots = [
+    {
+      src: "app/store/screenshots/01-start.png",
+      title: "Start",
+      note: "X01, Cricket, Training und Gruppenspiele direkt auf dem Startbildschirm.",
+      alt: "Startbildschirm von FlightBull 4.6 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen."
+    },
+    {
+      src: "app/store/screenshots/02-spiel.png",
+      title: "Spiel",
+      note: "Anna 241, Ben 296. Eingabe für drei Darts, Korrektur direkt im Spiel.",
+      alt: "Spielansicht von FlightBull 4.6: Anna ist am Zug und hat 241, Ben hat 296. Darunter die Eingabe für Dart 1, Dart 2 und Dart 3."
+    },
+    {
+      src: "app/store/screenshots/03-statistik-heatmap.png",
+      title: "Wurfbild",
+      note: "Heatmap, Trefferzahlen und stärkste Zahlen auf einen Blick.",
+      alt: "Wurfbild von FlightBull 4.6: Heatmap der Dartscheibe mit Trefferzahlen, Doppeln und Triples sowie den stärksten und schwächsten Zahlen."
+    },
+    {
+      src: "app/store/screenshots/04-coach-trainingsplan.png",
+      title: "Trainingsplan",
+      note: "Schwache Doppel aus deinen Stats, mit passender Übung.",
+      alt: "Trainingsplan von FlightBull 4.6: Dein Plan aus deinen Stats, schwache Doppel D3, D7 und D8, Training starten."
+    },
+    {
+      src: "app/store/screenshots/05-rekorde.png",
+      title: "Rekorde",
+      note: "Persönliche Bestleistungen mit Datum und Verlauf.",
+      alt: "Rekorde von FlightBull 4.6: Persönliche Bestleistungen mit Spielerauswahl, bestem Leg und Verlauf der letzten fünf Werte."
+    },
+    {
+      src: "app/store/screenshots/06-botkarten.png",
+      title: "Botkarten",
+      note: "Karten sammeln: Jeder Bot hat eine Spielerkarte, die du in einem Leg gewinnst.",
+      alt: "Botkarten von FlightBull 4.6: Kartensammlung mit Filtern und der Karte von Luke Littler, Profi Nummer 1."
+    },
+    {
+      src: "app/store/screenshots/07-wrapped.png",
+      title: "Wrapped",
+      note: "Jahresrückblick in Folien, mit Jahresmotto und bestem Leg.",
+      alt: "Wrapped-Jahresrückblick 2026 von FlightBull 4.6, Folie 8 von 8 mit dem Jahresmotto Konstanz schlägt Glück und dem besten Leg."
+    }
+  ];
 
-  // Galerie-Leiste: seitenweise scrollen, Buttons je nach Position aktiv
-  const track = document.getElementById("gallery-track");
-  const controls = document.querySelector("[data-gallery-controls]");
-  if (track && controls) {
-    const prev = controls.querySelector("[data-gallery-prev]");
-    const next = controls.querySelector("[data-gallery-next]");
-    controls.hidden = false;
-
-    const itemStep = () => {
-      const first = track.querySelector(".gallery-item");
-      if (!first) return track.clientWidth * 0.8;
-      const second = first.nextElementSibling;
-      if (second) return second.getBoundingClientRect().left - first.getBoundingClientRect().left;
-      const styles = window.getComputedStyle(track);
-      const gap = parseFloat(styles.columnGap) || parseFloat(styles.gap) || 0;
-      return first.getBoundingClientRect().width + gap;
+  /* Mobile menu */
+  const menu = document.getElementById("menu");
+  const menuButton = document.querySelector(".menu-button");
+  if (menu && menuButton) {
+    const closeMenu = () => {
+      if (menu.open && typeof menu.close === "function") {
+        menu.close();
+      } else {
+        menu.removeAttribute("open");
+        document.documentElement.classList.remove("dialog-open");
+      }
     };
+    menuButton.addEventListener("click", () => {
+      if (typeof menu.showModal === "function") {
+        if (!menu.open) menu.showModal();
+      } else {
+        menu.setAttribute("open", "");
+      }
+      document.documentElement.classList.add("dialog-open");
+    });
+    menu.querySelector("[data-menu-close]").addEventListener("click", closeMenu);
+    menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+    menu.addEventListener("click", (event) => {
+      if (event.target === menu) closeMenu();
+    });
+    menu.addEventListener("close", () => {
+      document.documentElement.classList.remove("dialog-open");
+      menuButton.focus({ preventScroll: true });
+    });
+  }
 
-    const updateButtons = () => {
-      const max = track.scrollWidth - track.clientWidth;
-      prev.disabled = track.scrollLeft <= 2;
-      next.disabled = track.scrollLeft >= max - 2;
-    };
-
-    const scrollByItem = (direction) => {
-      track.scrollBy({
-        left: direction * itemStep(),
-        behavior: prefersReducedMotion() ? "auto" : "smooth"
+  /* Gallery stage */
+  const stageImage = document.getElementById("stage-img");
+  const stageLink = document.getElementById("stage-link");
+  const stageCaption = document.getElementById("stage-caption");
+  const tabs = Array.from(document.querySelectorAll(".stage-tab"));
+  if (stageImage && stageLink && stageCaption && tabs.length) {
+    const showStage = (index) => {
+      const shot = shots[index];
+      if (!shot) return;
+      stageImage.src = shot.src;
+      stageImage.alt = shot.alt;
+      stageLink.href = shot.src;
+      stageLink.setAttribute("aria-label", "Screenshot groß öffnen: " + shot.title);
+      stageCaption.textContent = shot.title + ": " + shot.note;
+      tabs.forEach((tab) => {
+        tab.setAttribute("aria-current", String(Number(tab.dataset.shot) === index));
       });
     };
-
-    prev.addEventListener("click", () => scrollByItem(-1));
-    next.addEventListener("click", () => scrollByItem(1));
-    track.addEventListener("scroll", () => window.requestAnimationFrame(updateButtons), { passive: true });
-    window.addEventListener("resize", updateButtons);
-    updateButtons();
-  }
-
-  // Galerie-Lightbox
-  const dialog = document.getElementById("lightbox");
-  const shots = Array.from(document.querySelectorAll(".shot"));
-  if (!dialog || shots.length === 0) return;
-
-  const image = document.getElementById("lightbox-img");
-  const title = document.getElementById("lightbox-title");
-  const count = document.getElementById("lightbox-count");
-  const closeButton = dialog.querySelector("[data-lightbox-close]");
-  const prevLightbox = dialog.querySelector("[data-lightbox-prev]");
-  const nextLightbox = dialog.querySelector("[data-lightbox-next]");
-
-  const slides = shots.map((shot) => {
-    const thumb = shot.querySelector("img");
-    const label = shot.querySelector(".shot-title");
-    return {
-      src: shot.getAttribute("href"),
-      alt: thumb ? thumb.alt : "",
-      title: label ? label.textContent.trim() : ""
-    };
-  });
-
-  let index = 0;
-
-  function pad(number) {
-    return String(number).padStart(2, "0");
-  }
-
-  function render() {
-    const slide = slides[index];
-    image.src = slide.src;
-    image.alt = slide.alt;
-    title.textContent = slide.title;
-    count.textContent = pad(index + 1) + " / " + pad(slides.length);
-  }
-
-  function step(delta) {
-    index = (index + delta + slides.length) % slides.length;
-    render();
-  }
-
-  function openLightbox(nextIndex) {
-    index = (nextIndex + slides.length) % slides.length;
-    render();
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute("open", "");
-    }
-    document.documentElement.classList.add("lightbox-open");
-  }
-
-  function closeLightbox() {
-    if (dialog.open && typeof dialog.close === "function") {
-      dialog.close();
-    } else {
-      dialog.removeAttribute("open");
-    }
-    document.documentElement.classList.remove("lightbox-open");
-  }
-
-  shots.forEach((shot, position) => {
-    shot.addEventListener("click", (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-      event.preventDefault();
-      openLightbox(position);
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => showStage(Number(tab.dataset.shot)));
     });
-  });
+  }
 
-  closeButton.addEventListener("click", closeLightbox);
-  prevLightbox.addEventListener("click", () => step(-1));
-  nextLightbox.addEventListener("click", () => step(1));
+  /* Lightbox */
+  const lightbox = document.getElementById("lightbox");
+  if (lightbox) {
+    const image = document.getElementById("lightbox-img");
+    const title = document.getElementById("lightbox-title");
+    const count = document.getElementById("lightbox-count");
+    const closeButton = lightbox.querySelector("[data-lightbox-close]");
+    const prevButton = lightbox.querySelector("[data-lightbox-prev]");
+    const nextButton = lightbox.querySelector("[data-lightbox-next]");
+    let current = 0;
+    let lastTrigger = null;
 
-  dialog.addEventListener("close", () => {
-    document.documentElement.classList.remove("lightbox-open");
-  });
+    const render = () => {
+      const shot = shots[current];
+      image.src = shot.src;
+      image.alt = shot.alt;
+      title.textContent = shot.title;
+      count.textContent = (current + 1) + " / " + shots.length;
+    };
 
-  dialog.addEventListener("click", (event) => {
-    if (event.target === dialog) closeLightbox();
-  });
+    const step = (delta) => {
+      current = (current + delta + shots.length) % shots.length;
+      render();
+    };
 
-  dialog.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft") {
-      event.preventDefault();
-      step(-1);
-    } else if (event.key === "ArrowRight") {
-      event.preventDefault();
-      step(1);
-    }
-  });
+    const openLightbox = (index, trigger) => {
+      current = index;
+      lastTrigger = trigger || null;
+      render();
+      if (typeof lightbox.showModal === "function") {
+        if (!lightbox.open) lightbox.showModal();
+      } else {
+        lightbox.setAttribute("open", "");
+      }
+      document.documentElement.classList.add("lightbox-open", "dialog-open");
+    };
+
+    const closeLightbox = () => {
+      if (lightbox.open && typeof lightbox.close === "function") {
+        lightbox.close();
+      } else {
+        lightbox.removeAttribute("open");
+        cleanup();
+      }
+    };
+
+    const cleanup = () => {
+      document.documentElement.classList.remove("lightbox-open", "dialog-open");
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true });
+      }
+    };
+
+    document.querySelectorAll("a.shot-link[data-shot]").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        const index = Number(link.dataset.shot);
+        if (Number.isNaN(index) || !shots[index]) return;
+        event.preventDefault();
+        openLightbox(index, link);
+      });
+    });
+
+    closeButton.addEventListener("click", closeLightbox);
+    prevButton.addEventListener("click", () => step(-1));
+    nextButton.addEventListener("click", () => step(1));
+    lightbox.addEventListener("close", cleanup);
+    lightbox.addEventListener("click", (event) => {
+      if (event.target === lightbox) closeLightbox();
+    });
+    lightbox.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        step(-1);
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        step(1);
+      }
+    });
+  }
 })();
