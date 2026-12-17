@@ -1,6 +1,6 @@
 """Baut die HTML-Galerie aller Design-Screenshots (app/designs/index.html).
 
-Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, Layout Technik).
+Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.0).
 """
 from html import escape
 from pathlib import Path
@@ -11,7 +11,7 @@ HIER = Path(__file__).resolve().parent
 DESIGN = "flightbull"
 
 SEITEN = [
-    ("start", "Startseite", "Kompakter Kopf mit kleinem Logo, FLIGHTBULL und Versionszeile „DART SCORER · V 2.6“; darunter drei Fortschritts-Kacheln, die Daily-Checkout-Karte, der rote Auto-Scoring-Balken, das 2-Spalten-Raster MODI mit sechs flachen Kacheln (X01 mit rotem Balken links, Cricket, Training, Gruppenspiele, Online spielen, Bots & Karten), der Jahresrückblick-Einstieg und die Fußnote."),
+    ("start", "Startseite", "Ruhiger Startbildschirm in Version 4.0: Kopf mit Logo, FLIGHTBULL und „Dart Scorer · Version 4.0“; klares Hauptziel „Spiel starten“ mit vier großen Modus-Kacheln (X01, Cricket, Training, Gruppenspiele), darunter „Weitere Modi“ (Online spielen, Bots & Karten). Der Fortschritt (Streak, Tagesziel, Wochenliga) ist in einer ruhigen Karte zusammengefasst, Daily Checkout, Wrapped und der dezente Kamera-Scoring-Link stehen darunter."),
     ("logo", "Logo 3.3: Brand-Dateien", "Die gelieferten Originaldateien unverändert: App-Icon, Android-Foreground für das adaptive Icon, weißes Zeichen, Logo auf transparentem und auf dunklem Hintergrund – inklusive c2pa-Metadaten. Verwendet in App-Icon, Startbildschirm, Kopfzeile, Splash und Galerie."),
     ("daily", "Daily Checkout: Übersicht", "Genau eine Aufgabe pro Tag und Stufe (leicht, mittel, schwer), aus dem Datum erzeugt – für alle gleich und ohne Server reproduzierbar. Mit Daily-Serie und Bestwert."),
     ("daily-aufgabe", "Daily Checkout: Aufgabe", "Checkout aus realistischem Rest mit 2 oder 3 Darts: Dart-Eingabe über das Pad, Restanzeige, Stufenwahl und Erklärung, warum die Route funktioniert."),
@@ -23,11 +23,11 @@ SEITEN = [
     ("auto-scoring-getrennt", "Auto-Scoring: Verbindung getrennt", "Klare Statusanzeige „Getrennt“ mit Hinweis: Die manuelle Eingabe bleibt jederzeit möglich, nichts blockiert."),
     ("kategorie-training", "Trainingsspiele", "121, Around the Clock, Bob's 27, Catch 40, Shanghai und der Aufwärm-Timer – allein, mit Bots oder Freunden."),
     ("kategorie-gruppe", "Gruppenspiele", "Elimination, Killer, Shanghai und X01 Teams – eigene Partyspiele für mehrere Spieler."),
-    ("setup", "Spiel vorbereiten", "X01 mit Anna und Bot Mittel: Spielerzeilen mit Avatar-Kreis, Name, Wurfreihenfolge und großer Zahl rechts (501/BOT), 2-Spalten-Bot-Katalog, Regeln mit Pill-Schaltern (rot AN, grau AUS), Wurfbild-Tracking, Dart-Set, Ghost-Leg und roter Spiel-starten-Knopf mit Unterzeile."),
+    ("setup", "Spiel vorbereiten", "X01 mit Anna und Bot Mittel: Spielerzeilen mit Avatar, Name, Wurfreihenfolge und großer Zahl rechts (501/BOT), einklappbarer Bot-Katalog („Anzeigen“), Regeln mit Schaltern (rot AN, grau AUS), Wett-Tool, Wurfbild-Tracking, Elo, Dart-Set, Ghost-Leg und großer roter Spiel-starten-Knopf. Handicap-Felder stehen auf dem Handy untereinander in voller Breite."),
     ("ghost-setup", "Ghost-Leg im Setup", "Der beste Leg eines Spielers auf einem Modus und Dart-Set als Geist – im Setup auswählbar, mit Best-Leg, Darts und Average."),
     ("setup-bots-wetten", "Spiel vorbereiten: Bot-Reihe, Profi-Bots & Wett-Tool", "X01 mit Anna, Ben und Clara plus zwei Bots: die benannte Bot-Reihe (12 Bots, Elo von 760 bis 1810), die 12 Profi-Bots (Luke Littler an der Spitze, mit Näherungshinweis), Regeln und das Wett-Tool mit Quote und möglicher Auszahlung aus Coins."),
     ("setup-handicap", "Spiel vorbereiten: Handicap & Wurfbild", "X01 mit Anna und Bot Mittel: Startrest 401 für Anna im Handicap-Block, Elo-Schalter springt auf Unrated, dazu Wurfbild-Tracking, Dart-Set, Ghost-Leg und roter Start-Knopf."),
-    ("setup-handicap-auto", "Spiel vorbereiten: Automatisches Handicap aus Elo (2.8)", "X01 mit Anna und Ben: Die App rechnet aus dem Elo-Unterschied 95 die Vorgabe 48 und setzt Ben auf Startrest 453 – sichtbar erklärt („Elo-Unterschied 95 → Vorgabe 48“), mit Schalter zum Aus- und Einschalten; ohne Elo-Daten bleibt das Feld leer. Handicap-Spiele sind immer Unrated. Kopfzeile V 2.8."),
+    ("setup-handicap-auto", "Spiel vorbereiten: Automatisches Handicap aus Elo", "X01 mit Anna und Ben: Die App rechnet aus dem Elo-Unterschied die Vorgabe und den Startrest sichtbar aus („Elo-Unterschied → Vorgabe“), mit Schalter zum Aus- und Einschalten; ohne Elo-Daten bleibt das Feld leer. Handicap-Spiele sind immer Unrated. Kopfzeile V 4.0."),
     ("erklaerung", "Erklärung: Trainingsspiele", "Eigene Erklärungsfenster für jede Kategorie und jeden Modus – inklusive Wurfbild, Handicap, Korrektur, Revanche und Großer Anzeige."),
     ("spiel-x01", "Spiel: 501/301", "Kopf mit Titel, Match-Info und rotem Status-Punkt; zwei große Score-Karten mit Rest und letztem Wurf („Zuletzt …“), Dart-Fach-Reihe 1–4 mit Summe, 4-Spalten-Eingaberaster mit eckigen Tasten (1–20, T/D-Multiplikatoren, 0, 25, 50, Undo), Board in offiziellen Farben, Finish-Vorschlag mit persönlichem Weg („Dein Weg · D12 1/1“) und Kamera-Hilfe."),
     ("checkout-persoenlich", "Spiel: Persönlicher Checkout", "Finishtipp aus den eigenen Doppel-Stats: Bei 56 Punkten schlägt FlightBull statt D20 D8 den persönlichen Weg D16 D12 vor – mit der Trefferquote des bevorzugten Doppels („Dein Weg · D12 1/1 · 100,0 %“). Fällt kein eigener Weg besser aus, bleibt der Standardweg."),
@@ -48,19 +48,19 @@ SEITEN = [
     ("spiel-teams", "Spiel: X01 Teams", "Zwei Teams mit geteiltem Punktestand, Legs und wer gerade wirft."),
     ("einstellungen-spiel", "Spiel: Einstellungen", "Zahnrad im Spiel: Elo-Schalter, Board, Spielerbilder, Wurfbild erfassen, Kamera-Hilfe, Caller, Zuschauer-Anzeige mit Link und QR-Code, Regeln, Fortsetzen oder Beenden."),
     ("sieg", "Spielende", "Sieg-Modal mit Elo-Vorschau oder „Unrated“, Revanche-Knopf für gleiche Spieler und Einstellungen, neuen Zahlen und Abzeichen-Vorschau."),
-    ("ergebnis-teilen", "Spielende: Teilen-Knopf (2.8)", "Sieg-Modal mit „Teilen“-Knopf am Spielende (auch am Leg-Ende und nach Abbruch): erzeugt die Ergebnis-Karte als PNG für das Teilen-Menü des Android-Geräts oder die Bild-Vorschau. Kopfzeile V 2.8."),
-    ("ergebnis-karte-vorschau", "Ergebnis-Karte: Teilen als Bild (2.8)", "Fallback ohne Web Share: Die erzeugte PNG-Karte (1080 × 1080) wird in der App als Bild angezeigt und lässt sich speichern, kopieren oder über „Zurück“ wieder zum Ergebnis führen – hier mit Handicap-Hinweis, Avg, Checkout-Quote, höchstem Turn und besten Darts. Kopfzeile V 2.8."),
-    ("ergebnis-karte-sieg", "Ergebnis-Karte: Sieg mit Handicap (2.8)", "Die teilbare PNG-Karte aus 2.8 im Schwarz/Weiß/Rot-Stil mit FlightBull-Schrift: Spieler, Ergebnis, Avg, Checkout-Quote, höchster Turn, beste Darts, Modus, Datum und Elo-Handicap-Vorgabe."),
-    ("ergebnis-karte-abbruch", "Ergebnis-Karte: Abbruch (2.8)", "Auch ein abgebrochenes Spiel lässt sich als Karte teilen: Stand, Rest, Statistik und „Abgebrochen“ – ohne dass das Spiel im Verlauf landet."),
+    ("ergebnis-teilen", "Spielende: Teilen-Knopf", "Sieg-Modal mit „Teilen“-Knopf am Spielende (auch am Leg-Ende und nach Abbruch): erzeugt die Ergebnis-Karte als PNG für das Teilen-Menü des Android-Geräts oder die Bild-Vorschau."),
+    ("ergebnis-karte-vorschau", "Ergebnis-Karte: Teilen als Bild", "Fallback ohne Web Share: Die erzeugte PNG-Karte (1080 × 1080) wird in der App als Bild angezeigt und lässt sich speichern, kopieren oder über „Zurück“ wieder zum Ergebnis führen – hier mit Handicap-Hinweis, Avg, Checkout-Quote, höchstem Turn und besten Darts."),
+    ("ergebnis-karte-sieg", "Ergebnis-Karte: Sieg mit Handicap", "Die teilbare PNG-Karte im Schwarz/Weiß/Rot-Stil mit FlightBull-Schrift: Spieler, Ergebnis, Avg, Checkout-Quote, höchster Turn, beste Darts, Modus, Datum und Elo-Handicap-Vorgabe."),
+    ("ergebnis-karte-abbruch", "Ergebnis-Karte: Abbruch", "Auch ein abgebrochenes Spiel lässt sich als Karte teilen: Stand, Rest, Statistik und „Abgebrochen“ – ohne dass das Spiel im Verlauf landet."),
     ("zugende", "Zug-Ende", "Nach dem dritten Dart: Vollbild in Rot über dem Spiel, oben der dunkle Spielstand-Kopf, in der Mitte die Summe des Zuges groß mit „GEWORFEN“, unten der rote WEITER-Balken mit Ring, der von 4 herunterzählt und von selbst zum nächsten Spieler wechselt."),
     ("zugende-bust", "Zug-Ende: Bust", "Bust groß in der Mitte, darunter der Grund („Überworfen“ oder „Kein Double“) und die geworfene Summe klein – die Eingabe ist gesperrt, WEITER springt sofort zum nächsten Spieler."),
     ("zugende-daily", "Daily Checkout: Zug-Ende gelöst", "Gelöst in Weiß auf Schwarz: „GELÖST“ mit Grund, Darts und geworfener Summe in der Zug-Ende-Anzeige von Daily Checkout; danach sind die Felder leer und Ergebnis, Route und Erklärung erscheinen wie bisher."),
     ("zugende-daily-nicht", "Daily Checkout: Zug-Ende nicht gelöst", "Nicht gelöst in Weiß auf Rot: „NICHT GELÖST“ mit Grund, Darts und geworfener Summe; die Aufgabe bleibt bestehen und die Erklärung zur Route steht danach wie bisher bereit."),
     ("ghost-ergebnis", "Ghost-Leg: Ergebnis", "„Geist geschlagen“ oder um wie viele Darts verloren – mit Vergleich pro Aufnahme: Geist-Aufnahme, Rest, eigene Aufnahme, eigener Rest und Differenz."),
     ("mini-ansicht", "Mini-Ansicht", "Kleines Panel mit dem letzten Stand des laufenden Spiels – bleibt beim Reiterwechsel sichtbar und lässt sich kopieren oder teilen."),
-    ("weiter-spielen", "Weiterspielen: Hinweis nach Neuladen (2.9)", "Startseite nach einem Neuladen mitten im Leg: Die Karte „Weiterspielen“ steht oben mit Modus (501 · Single-In · Double-Out · Handicap · Unrated), Am Zug, letzten Würfen, Handicap (Elo-Unterschied 10 → Vorgabe 5, Start 496 für Bot Mittel), Rest, Legs und Statistik beider Spieler – mit „Weiterspielen“ (stellt alles wieder her) und „Verwerfen“. Hero-Kopfzeile V 2.9."),
-    ("weiter-online", "Weiterspielen: Online-Spiel (2.9)", "Online-Spiel im Raum JJSXR nach dem Neuladen: Der Hinweis erscheint nur, solange der Raum auf dem Server noch existiert – mit rotem Badge „Online · JJSXR“, Spielern, Rest, Darts und „Weiterspielen“ (tritt dem Raum wieder bei) oder „Verwerfen“. Hero-Kopfzeile V 2.9."),
-    ("weiter-online-weg", "Weiterspielen: Online-Raum beendet (2.9)", "Der Raum existiert nicht mehr: klarer roter Hinweis „Der Online-Raum XY447 existiert nicht mehr. Du kannst das Spiel lokal weiterspielen oder verwerfen.“ – mit „Lokal weiterspielen“ und „Verwerfen“; kein automatisches Weiterspielen gegen einen toten Raum. Hero-Kopfzeile V 2.9."),
+    ("weiter-spielen", "Weiterspielen: Hinweis nach Neuladen", "Startseite nach einem Neuladen mitten im Leg: Die Karte „Weiterspielen“ steht oben mit Modus (501 · Single-In · Double-Out · Handicap · Unrated), Am Zug, letzten Würfen, Handicap (Elo-Unterschied 10 → Vorgabe 5, Start 496 für Bot Mittel), Rest, Legs und Statistik beider Spieler – mit „Weiterspielen“ (stellt alles wieder her) und „Verwerfen“. Kopfzeile V 4.0."),
+    ("weiter-online", "Weiterspielen: Online-Spiel", "Online-Spiel im Raum JJSXR nach dem Neuladen: Der Hinweis erscheint nur, solange der Raum auf dem Server noch existiert – mit rotem Badge „Online · JJSXR“, Spielern, Rest, Darts und „Weiterspielen“ (tritt dem Raum wieder bei) oder „Verwerfen“. Kopfzeile V 4.0."),
+    ("weiter-online-weg", "Weiterspielen: Online-Raum beendet", "Der Raum existiert nicht mehr: klarer roter Hinweis „Der Online-Raum XY447 existiert nicht mehr. Du kannst das Spiel lokal weiterspielen oder verwerfen.“ – mit „Lokal weiterspielen“ und „Verwerfen“; kein automatisches Weiterspielen gegen einen toten Raum. Kopfzeile V 4.0."),
     ("aufwaermen", "Aufwärm-Timer", "Kurze Routine mit 20 Darts auf die 20, Doppel- und Bull-Training, Countdown, Trefferquote und kleinem Bericht am Ende."),
     ("grossanzeige", "Große Anzeige", "Vollbild-Modus mit sehr großen Zahlen für Rest und letzte Aufnahme – lesbar aus 2 Metern. Ein Tipp schließt die Anzeige."),
     ("korrektur", "Aufnahme korrigieren", "Falsch eingegebene Aufnahme im Verlauf auswählen und mit dem Mini-Ziffernblock neu eingeben – ohne das Leg neu zu starten."),
@@ -81,8 +81,8 @@ SEITEN = [
     ("replay", "Replay: Gespieltes Spiel", "Ein Spiel Wurf für Wurf durchgehen: Scheibe in offiziellen Board-Farben mit Treffer, Restscore danach, Running Average, Liste aller Aufnahmen, Anfang/Ende, Vor/Zurück, Slider und Autoplay-Tempo. Profi- und benannte Bots sind als Gegner markiert."),
     ("verlauf-detail", "Verlauf: Details", "Zahlen, Elo-Veränderung und Löschen."),
     ("statistik", "Statistik", "Statistik, Teil 1 (geteilt, damit jedes Bild unter dem 8192-px-Limit bleibt): Kopf mit Titel und Match-Info, vier Kennzahl-Kacheln (3-Dart-Average, First-9-Average, Doppel-Quote, Höchster Turn – jeweils gegen den häufigsten Gegner), Wurfbild-Heatmap in offiziellen Boardfarben, Leg-Verlauf (weiße und rote Linie auf dunklem Raster) und Elo-Rangliste mit Ligen."),
-    ("elo-verlauf", "Statistik: Elo-Verlauf pro Spieler (2.9)", "Liniendiagramm des Elo-Verlaufs der letzten Spiele in Weiß/Rot auf dunklem Gitter (Stil wie das X01-Fortschrittsdiagramm): aktueller Wert 1210, bester Wert 1219 und Änderung der letzten 10 Spiele +10, dazu Spieler-Chips (Anna, David, Ben, Clara), Startwert 1200 und Hinweis „Unrated zählt nicht“. Kopfzeile V 2.9, auf 390 px lesbar."),
-    ("elo-verlauf-ein-spiel", "Statistik: Elo-Verlauf mit einem Spiel (2.9)", "Bei nur einem gewerteten Spiel erscheint statt eines leeren Diagramms der sinnvolle Hinweis „Erst ein gewertetes Spiel – der Elo-Verlauf erscheint ab dem zweiten Spiel.“ – mit aktuellem Wert 1220, Bestwert und Änderung der letzten Spiele. Kopfzeile V 2.9."),
+    ("elo-verlauf", "Statistik: Elo-Verlauf pro Spieler", "Liniendiagramm des Elo-Verlaufs der letzten Spiele in Weiß/Rot auf dunklem Gitter (Stil wie das X01-Fortschrittsdiagramm): aktueller Wert 1210, bester Wert 1219 und Änderung der letzten 10 Spiele +10, dazu Spieler-Chips (Anna, David, Ben, Clara), Startwert 1200 und Hinweis „Unrated zählt nicht“. Kopfzeile V 4.0, auf 390 px lesbar."),
+    ("elo-verlauf-ein-spiel", "Statistik: Elo-Verlauf mit einem Spiel", "Bei nur einem gewerteten Spiel erscheint statt eines leeren Diagramms der sinnvolle Hinweis „Erst ein gewertetes Spiel – der Elo-Verlauf erscheint ab dem zweiten Spiel.“ – mit aktuellem Wert 1220, Bestwert und Änderung der letzten Spiele. Kopfzeile V 4.0."),
     ("statistik-details", "Statistik: Details", "Statistik, Teil 2 (seitenweise statt einer zu hohen Seite): Head-to-Head gegen Freunde, Rekorde, Wurf-Statistik, erweiterte Statistik, Jahresrückblick und Statistik pro Dart-Set."),
     ("head-to-head", "Statistik: Head-to-Head", "Direkte Bilanz gegen Freunde und Lieblingsgegner aus den gespeicherten 1-gegen-1-Spielen: Siege, Niederlagen, Siegquote, Average beider Seiten, bestes Leg (Darts und Average) und die letzten direkten Spiele – mit Gegner-Chips (hier Anna gegen Ben, Clara, Bots, Ida Eisern und Luke Littler; ausgewählt: Bot Mittel 0:2)."),
     ("rekorde", "Statistik: Rekorde", "Persönliche Bestleistungen wie bei Strava: bester Leg (9 Darts), beste 3-Dart-Average, höchster Average eines Legs, meiste 180er, beste Doppelquote, längster Checkout und meistgespielte Aufnahme – mit Datum, Delta zum alten Wert („2 Darts besser als vorher“), Verlauf der letzten Werte, Bestenliste pro Modus und Teilen-Knopf."),
@@ -101,7 +101,7 @@ SEITEN = [
     ("coach-paywall", "Coach: Pro-Paywall", "Eigener Bildschirm mit klarer Liste, was Pro freischaltet, Freischalt-Knopf und ehrlichem Hinweis: lokales Pro-Kennzeichen, Zahlung später über den Store."),
     ("coach-pro", "Coach: Pro lokal freigeschaltet", "Alle 15 Lektionen freigeschaltet, Pro-Kennzeichen auf dem Gerät gespeichert."),
     ("wetten", "Wetten: Coins & Quoten", "Spielgeld-Wetten ohne Echtgeld: Coin-Stand, Profi-Bot-Duell mit Quoten aus der Elo-Stärke, Einsatzgrenze, Auszahlung, Wettverlauf (offen/gewonnen/verloren) und Regeln – bei 0 Coins gibt es einmal täglich +25."),
-    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Streak/Tagesziel/Wochenliga, Kamera, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige (am Handy mit Server-Hinweis), Backup, Daten und Über (Version 2.6)."),
+    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Streak/Tagesziel/Wochenliga, Kamera, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige (am Handy mit Server-Hinweis), Backup, Daten und Über (Version 4.0)."),
     ("ton", "Einstellungen: Ton für 180 und bestes Leg", "Optionaler Ton für eine 180 und ein neues bestes Leg mit Schalter in den Einstellungen – standardmäßig AUS. Eingeschaltet ertönt bei einer 180 ein kurzer Dreiklang und beim neuen besten Leg eine aufsteigende Tonfolge."),
     ("zuschauer-link", "Zuschauer-Anzeige: Link & QR-Code", "Zuschauer-Link für TV oder Laptop mit QR-Code in den Einstellungen (und im Zahnrad-Menü im Spiel): Der Link zeigt das laufende Spiel nur an, ohne Eingabe, über den lokalen Server auf Port 3012 – im gleichen WLAN auch ohne Internet."),
     ("zuschauer-tv", "Zuschauer-Anzeige auf dem TV", "Große Zuschauer-Anzeige (1280 × 800, hier auf Galeriebreite verkleinert): Live-Status, Modus, Leg 2 von 3, große Rest-Karten mit aktivem Spieler, Leg-Punkte, letzte Aufnahme mit 180!-Markierung – nur lesen, aktualisiert sich jede Sekunde automatisch."),
@@ -147,8 +147,8 @@ def main() -> None:
   @font-face {{ font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }}
   @font-face {{ font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-800.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }}
   :root {{
-    --bg: #08090a; --karte: #101113; --karte2: #141518; --text: #f2f0eb; --leise: #a3a19b; --leiser: #77756f;
-    --linie: #26272b; --linie2: #34363b; --rot: #e1251b;
+    --bg: #08090a; --karte: #101113; --karte2: #141518; --text: #f4f5f7; --leise: #a8aab0; --leiser: #8d8f96;
+    --linie: #26272b; --linie2: #34363b; --rot: #e63e4a;
     --cond: "Barlow Condensed", "Arial Narrow", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif-condensed, Impact, sans-serif;
     --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   }}
@@ -194,7 +194,7 @@ def main() -> None:
   .seiten {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; align-items: start; }}
   .seite {{ display: block; width: 100%; margin: 0; padding: 0; text-align: left; border: 1px solid var(--linie); background: var(--karte); overflow: hidden; transition: border-color .15s ease, transform .15s ease; }}
   .seite:hover {{ transform: translateY(-2px); border-color: var(--linie2); }}
-  .seite img {{ display: block; width: 100%; height: auto; background: #08090a; }}
+  .seite img {{ display: block; width: 100%; height: auto; max-height: 560px; object-fit: cover; object-position: top; background: #08090a; }}
   .seite-text {{ display: block; padding: 11px 13px 13px; border-top: 1px solid var(--linie); }}
   .seite-text strong {{ display: block; font-family: var(--cond); font-size: 17px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }}
   .seite-text small {{ display: block; margin-top: 3px; color: var(--leise); font-family: var(--cond); font-size: 13px; line-height: 1.35; }}
@@ -237,7 +237,7 @@ def main() -> None:
       <p class="unter">Ein Design: FlightBull · Schwarz / Weiß / Rot · {seiten_anzahl} Seiten</p>
     </div>
     <div class="meta">
-      <span class="pill">FlightBull · Technik</span>
+      <span class="pill">FlightBull · Version 4.0</span>
       <span class="pill">{seiten_anzahl} Screenshots</span>
     </div>
   </div>
@@ -252,14 +252,14 @@ def main() -> None:
     <div class="uebersicht">
       <button type="button" class="karte aktiv" data-page="start">
         <span class="karte-bild"><img src="{DESIGN}/start.png" width="{w}" height="{h}" loading="lazy" alt="Startseite FlightBull"></span>
-        <span class="karte-text"><strong>FlightBull</strong><small>Technik · {seiten_anzahl} Seiten · Schwarz / Weiß / Rot</small></span>
+        <span class="karte-text"><strong>FlightBull</strong><small>Ruhig & klar · {seiten_anzahl} Seiten · Schwarz / Weiß / Rot</small></span>
       </button>
     </div>
   </section>
 
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" aria-label="Design wählen">
-      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Technik</em></button>
+      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.0</em></button>
     </div>
   </div>
 
@@ -267,11 +267,11 @@ def main() -> None:
     <article class="panel" id="panel-{DESIGN}">
       <div class="panel-kopf">
         <div>
-          <p class="ueber">FlightBull · Technik</p>
+          <p class="ueber">FlightBull · Version 4.0</p>
           <h2>FlightBull <span>Schwarz / Weiß / Rot</span></h2>
-          <p class="panel-text">Flache, dünn umrandete Kacheln, kaum Rundung, technische Großbuchstaben-Labels mit Sperrung, große kondensierte Zahlen, dezentes dunkles Raster, Kopfzeile mit Match-Infos und untere Aktionsleiste mit Icon und Label. Auto-Scoring per Kamera ist der Hauptweg.</p>
+          <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Daily und Wrapped sind ruhig gruppiert, Auto-Scoring per Kamera bleibt erreichbar.</p>
         </div>
-        <span class="panel-swatches" aria-hidden="true"><i style="background:#08090a"></i><i style="background:#f2f0eb"></i><i style="background:#e1251b"></i></span>
+        <span class="panel-swatches" aria-hidden="true"><i style="background:#08090a"></i><i style="background:#f4f5f7"></i><i style="background:#e63e4a"></i></span>
       </div>
       <div class="seiten">{''.join(teile)}</div>
     </article>
