@@ -5,46 +5,115 @@
     {
       src: "app/store/screenshots/01-start.png",
       title: "Start",
-      note: "X01, Cricket, Training und Gruppenspiele direkt auf dem Startbildschirm.",
       alt: "Startbildschirm von FlightBull 4.6 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen."
     },
     {
       src: "app/store/screenshots/02-spiel.png",
       title: "Spiel",
-      note: "Anna 241, Ben 296. Eingabe für drei Darts, Korrektur direkt im Spiel.",
       alt: "Spielansicht von FlightBull 4.6: Anna ist am Zug und hat 241, Ben hat 296. Darunter die Eingabe für Dart 1, Dart 2 und Dart 3."
     },
     {
       src: "app/store/screenshots/03-statistik-heatmap.png",
       title: "Wurfbild",
-      note: "Heatmap, Trefferzahlen und stärkste Zahlen auf einen Blick.",
       alt: "Wurfbild von FlightBull 4.6: Heatmap der Dartscheibe mit Trefferzahlen, Doppeln und Triples sowie den stärksten und schwächsten Zahlen."
     },
     {
       src: "app/store/screenshots/04-coach-trainingsplan.png",
       title: "Trainingsplan",
-      note: "Schwache Doppel aus deinen Stats, mit passender Übung.",
       alt: "Trainingsplan von FlightBull 4.6: Dein Plan aus deinen Stats, schwache Doppel D3, D7 und D8, Training starten."
     },
     {
       src: "app/store/screenshots/05-rekorde.png",
       title: "Rekorde",
-      note: "Persönliche Bestleistungen mit Datum und Verlauf.",
       alt: "Rekorde von FlightBull 4.6: Persönliche Bestleistungen mit Spielerauswahl, bestem Leg und Verlauf der letzten fünf Werte."
     },
     {
       src: "app/store/screenshots/06-botkarten.png",
       title: "Botkarten",
-      note: "Karten sammeln: Jeder Bot hat eine Spielerkarte, die du in einem Leg gewinnst.",
       alt: "Botkarten von FlightBull 4.6: Kartensammlung mit Filtern und der Karte von Luke Littler, Profi Nummer 1."
     },
     {
       src: "app/store/screenshots/07-wrapped.png",
       title: "Wrapped",
-      note: "Jahresrückblick in Folien, mit Jahresmotto und bestem Leg.",
       alt: "Wrapped-Jahresrückblick 2026 von FlightBull 4.6, Folie 8 von 8 mit dem Jahresmotto Konstanz schlägt Glück und dem besten Leg."
     }
   ];
+
+  const modes = [
+    {
+      line: "301 oder 501. Double-Out und Double-In.",
+      chips: ["301", "501", "Double-Out", "Double-In"],
+      shot: 1,
+      cap: "Spiel"
+    },
+    {
+      line: "Standard oder Cut Throat.",
+      chips: ["Standard", "Cut Throat"],
+      shot: 0,
+      cap: "Start"
+    },
+    {
+      line: "Fünf Spiele und ein Plan aus deinen Stats.",
+      chips: ["121", "Around the Clock", "Bob's 27", "Catch 40", "Shanghai"],
+      shot: 3,
+      cap: "Trainingsplan"
+    },
+    {
+      line: "Für 2 bis 8 Spieler, auch mit Bots.",
+      chips: ["Elimination", "Killer", "Shanghai", "X01 Teams"],
+      shot: 0,
+      cap: "Start"
+    },
+    {
+      line: "Räume und Liga im eigenen WLAN.",
+      chips: ["Online-Räume", "Live-Lobby", "Online-Liga", "Zuschauer-Anzeige"],
+      shot: 0,
+      cap: "Start"
+    },
+    {
+      line: "Jeder Bot hat eine Spielerkarte. Schlag ihn in einem Leg.",
+      chips: ["Leicht", "Mittel", "Stark", "Hausmarken", "Profi-Bots"],
+      shot: 5,
+      cap: "Botkarten"
+    }
+  ];
+
+  const steps = [
+    "Handy-Kamera, Webcam, USB oder WLAN.",
+    "Board ins Bild, gutes Licht, einmal speichern.",
+    "Sichere Treffer werden automatisch eingetragen. Handeingabe bleibt."
+  ];
+
+  const wireTabs = (tabs, panel, onSelect) => {
+    const select = (index, moveFocus) => {
+      const tab = tabs[index];
+      if (!tab) return;
+      tabs.forEach((item, i) => {
+        const active = i === index;
+        item.setAttribute("aria-selected", String(active));
+        item.tabIndex = active ? 0 : -1;
+      });
+      if (panel) panel.setAttribute("aria-labelledby", tab.id);
+      onSelect(index, tab);
+      if (moveFocus) tab.focus();
+    };
+
+    tabs.forEach((tab, index) => {
+      tab.addEventListener("click", () => select(index, false));
+      tab.addEventListener("keydown", (event) => {
+        let next = null;
+        if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % tabs.length;
+        else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + tabs.length) % tabs.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tabs.length - 1;
+        if (next === null) return;
+        event.preventDefault();
+        select(next, true);
+      });
+    });
+
+    select(0, false);
+  };
 
   /* Mobile menu */
   const menu = document.getElementById("menu");
@@ -77,26 +146,61 @@
     });
   }
 
-  /* Gallery stage */
-  const stageImage = document.getElementById("stage-img");
-  const stageLink = document.getElementById("stage-link");
-  const stageCaption = document.getElementById("stage-caption");
-  const tabs = Array.from(document.querySelectorAll(".stage-tab"));
-  if (stageImage && stageLink && stageCaption && tabs.length) {
-    const showStage = (index) => {
+  /* Mode explorer */
+  const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
+  const modePanel = document.getElementById("mode-panel");
+  if (modeTabs.length === modes.length && modePanel) {
+    const line = document.getElementById("mode-line");
+    const chips = document.getElementById("mode-chips");
+    const image = document.getElementById("mode-img");
+    const link = document.getElementById("mode-link");
+    const cap = document.getElementById("mode-cap");
+
+    wireTabs(modeTabs, modePanel, (index) => {
+      const mode = modes[index];
+      const shot = shots[mode.shot];
+      line.textContent = mode.line;
+      chips.replaceChildren(...mode.chips.map((text) => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }));
+      image.src = shot.src;
+      image.alt = shot.alt;
+      link.href = shot.src;
+      link.dataset.shot = String(mode.shot);
+      link.setAttribute("aria-label", "Screenshot groß öffnen: " + shot.title);
+      cap.textContent = mode.cap;
+    });
+  }
+
+  /* Camera steps */
+  const stepTabs = Array.from(document.querySelectorAll(".step-tile"));
+  const stepPanel = document.getElementById("step-panel");
+  if (stepTabs.length === steps.length && stepPanel) {
+    wireTabs(stepTabs, stepPanel, (index) => {
+      stepPanel.textContent = steps[index];
+    });
+  }
+
+  /* Gallery */
+  const galleryTabs = Array.from(document.querySelectorAll(".gallery-tab"));
+  const stagePanel = document.getElementById("stage-panel");
+  if (galleryTabs.length === shots.length && stagePanel) {
+    const stageImage = document.getElementById("stage-img");
+    const stageLink = document.getElementById("stage-link");
+    const stageCaption = document.getElementById("stage-caption");
+    const stageCount = document.getElementById("stage-count");
+
+    wireTabs(galleryTabs, stagePanel, (index) => {
       const shot = shots[index];
-      if (!shot) return;
       stageImage.src = shot.src;
       stageImage.alt = shot.alt;
       stageLink.href = shot.src;
-      stageLink.setAttribute("aria-label", "Screenshot groß öffnen: " + shot.title);
-      stageCaption.textContent = shot.title + ": " + shot.note;
-      tabs.forEach((tab) => {
-        tab.setAttribute("aria-current", String(Number(tab.dataset.shot) === index));
-      });
-    };
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => showStage(Number(tab.dataset.shot)));
+      stageLink.dataset.shot = String(index);
+      stageLink.setAttribute("aria-label", shot.title + " groß öffnen");
+      stageCaption.textContent = shot.title;
+      stageCount.textContent = (index + 1) + " / " + shots.length;
     });
   }
 
@@ -125,6 +229,13 @@
       render();
     };
 
+    const cleanup = () => {
+      document.documentElement.classList.remove("lightbox-open", "dialog-open");
+      if (lastTrigger && document.contains(lastTrigger)) {
+        lastTrigger.focus({ preventScroll: true });
+      }
+    };
+
     const openLightbox = (index, trigger) => {
       current = index;
       lastTrigger = trigger || null;
@@ -143,13 +254,6 @@
       } else {
         lightbox.removeAttribute("open");
         cleanup();
-      }
-    };
-
-    const cleanup = () => {
-      document.documentElement.classList.remove("lightbox-open", "dialog-open");
-      if (lastTrigger && document.contains(lastTrigger)) {
-        lastTrigger.focus({ preventScroll: true });
       }
     };
 

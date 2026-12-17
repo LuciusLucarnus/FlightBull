@@ -11,7 +11,7 @@ The static landing page for FlightBull 4.6 is in the repository root:
 - `index.html`, `styles.css`, `app.js`
 - `assets/brand/`: the five official SVG logos, unaltered, including their c2pa metadata
 - `assets/fonts/`: local Barlow Condensed files
-- `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px
+- `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px, plus round 2 at 390 and 1440 px (`runde2-390.jpg`, `runde2-1440.jpg`)
 - The page shows the current store screenshots from `app/store/screenshots/` and uses `app/store/feature-grafik.png` as its social preview image. Both stay unchanged.
 
 No framework, no build step, no external resources. To preview locally, serve the repository root:
