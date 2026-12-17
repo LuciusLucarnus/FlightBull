@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "session_id": "synthetic-session-001",
+  "description": "Synthetische Testszene: 3 Kameras, 120 Grad versetzt, kein echtes Kamerabild.",
+  "fps": 30,
+  "width": 640,
+  "height": 480,
+  "cameras": [
+    {
+      "camera_id": "cam0",
+      "calibration_image": "calibration/cam0.png"
+    },
+    {
+      "camera_id": "cam1",
+      "calibration_image": "calibration/cam1.png"
+    },
+    {
+      "camera_id": "cam2",
+      "calibration_image": "calibration/cam2.png"
+    }
+  ],
+  "throws": [
+    {
+      "throw_index": 1,
+      "timestamp": "2026-12-16T12:00:00Z",
+      "clips": {
+        "cam0": "clips/throw_01_cam0.avi",
+        "cam1": "clips/throw_01_cam1.avi",
+        "cam2": "clips/throw_01_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 2,
+      "timestamp": "2026-12-16T12:00:03Z",
+      "clips": {
+        "cam0": "clips/throw_02_cam0.avi",
+        "cam1": "clips/throw_02_cam1.avi",
+        "cam2": "clips/throw_02_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 3,
+      "timestamp": "2026-12-16T12:00:06Z",
+      "clips": {
+        "cam0": "clips/throw_03_cam0.avi",
+        "cam1": "clips/throw_03_cam1.avi",
+        "cam2": "clips/throw_03_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 4,
+      "timestamp": "2026-12-16T12:00:09Z",
+      "clips": {
+        "cam0": "clips/throw_04_cam0.avi",
+        "cam1": "clips/throw_04_cam1.avi",
+        "cam2": "clips/throw_04_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 5,
+      "timestamp": "2026-12-16T12:00:12Z",
+      "clips": {
+        "cam0": "clips/throw_05_cam0.avi",
+        "cam1": "clips/throw_05_cam1.avi",
+        "cam2": "clips/throw_05_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 6,
+      "timestamp": "2026-12-16T12:00:15Z",
+      "clips": {
+        "cam0": "clips/throw_06_cam0.avi",
+        "cam1": "clips/throw_06_cam1.avi",
+        "cam2": "clips/throw_06_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 7,
+      "timestamp": "2026-12-16T12:00:18Z",
+      "clips": {
+        "cam0": "clips/throw_07_cam0.avi",
+        "cam1": "clips/throw_07_cam1.avi",
+        "cam2": "clips/throw_07_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 8,
+      "timestamp": "2026-12-16T12:00:21Z",
+      "clips": {
+        "cam0": "clips/throw_08_cam0.avi",
+        "cam1": "clips/throw_08_cam1.avi",
+        "cam2": "clips/throw_08_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 9,
+      "timestamp": "2026-12-16T12:00:24Z",
+      "clips": {
+        "cam0": "clips/throw_09_cam0.avi",
+        "cam1": "clips/throw_09_cam1.avi",
+        "cam2": "clips/throw_09_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 10,
+      "timestamp": "2026-12-16T12:00:27Z",
+      "clips": {
+        "cam0": "clips/throw_10_cam0.avi",
+        "cam1": "clips/throw_10_cam1.avi",
+        "cam2": "clips/throw_10_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 11,
+      "timestamp": "2026-12-16T12:00:30Z",
+      "clips": {
+        "cam0": "clips/throw_11_cam0.avi",
+        "cam1": "clips/throw_11_cam1.avi",
+        "cam2": "clips/throw_11_cam2.avi"
+      }
+    },
+    {
+      "throw_index": 12,
+      "timestamp": "2026-12-16T12:00:33Z",
+      "clips": {
+        "cam0": "clips/throw_12_cam0.avi",
+        "cam1": "clips/throw_12_cam1.avi",
+        "cam2": "clips/throw_12_cam2.avi"
+      }
+    }
+  ]
+}

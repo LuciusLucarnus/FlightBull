@@ -54,6 +54,14 @@ ANDROID_TOOLS=/path/to/android-tools bash handy-app/bauen.sh
 
 The signing keystore and its password are not in this repository. The build reads `KEYSTORE` (path to the `.jks` file), `KEYSTORE_PASS`, and optionally `KEY_ALIAS` and `KEY_PASS` from environment variables, or from a gitignored `app/handy-app/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without signing data, `bauen.sh` stops with a clear error message.
 
+## Hardware
+
+`hardware/` contains the FlightBull hardware work: the sensor-dart firmware for the ESP32-C3 (IMU speed estimate and BLE notifications) and the Python/OpenCV camera-scoring tool with a synthetic test-clip generator, docs and a project plan.
+
+Current state: software only. The camera scorer passes its tests on synthetic videos, and the firmware builds with PlatformIO and passes its C++ host tests. It still needs real cameras, a real ESP32-C3 and IMU setup, and real throws to test and calibrate. There is no finished sensor dart yet.
+
+See [`hardware/README.md`](hardware/README.md) for setup, commands and limits.
+
 ## Status (Version 3.0, December 2026)
 
 FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 3.0 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players.

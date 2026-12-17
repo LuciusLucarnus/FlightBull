@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "session_id": "synthetic-session-001",
+  "throws": [
+    {
+      "throw_index": 1,
+      "x_mm": 0.0,
+      "y_mm": 103.0,
+      "call": "T20",
+      "number": 20,
+      "ring": "triple",
+      "multiplier": 3,
+      "score": 60
+    },
+    {
+      "throw_index": 2,
+      "x_mm": -134.297,
+      "y_mm": -97.572,
+      "call": "D16",
+      "number": 16,
+      "ring": "double",
+      "multiplier": 2,
+      "score": 32
+    },
+    {
+      "throw_index": 3,
+      "x_mm": 42.644,
+      "y_mm": 131.246,
+      "call": "S1",
+      "number": 1,
+      "ring": "single",
+      "multiplier": 1,
+      "score": 1
+    },
+    {
+      "throw_index": 4,
+      "x_mm": 0.0,
+      "y_mm": 166.0,
+      "call": "D20",
+      "number": 20,
+      "ring": "double",
+      "multiplier": 2,
+      "score": 40
+    },
+    {
+      "throw_index": 5,
+      "x_mm": -31.829,
+      "y_mm": -97.959,
+      "call": "T19",
+      "number": 19,
+      "ring": "triple",
+      "multiplier": 3,
+      "score": 57
+    },
+    {
+      "throw_index": 6,
+      "x_mm": 0.0,
+      "y_mm": 0.0,
+      "call": "50",
+      "number": null,
+      "ring": "inner_bull",
+      "multiplier": 1,
+      "score": 50
+    },
+    {
+      "throw_index": 7,
+      "x_mm": 0.0,
+      "y_mm": 10.0,
+      "call": "25",
+      "number": null,
+      "ring": "outer_bull",
+      "multiplier": 1,
+      "score": 25
+    },
+    {
+      "throw_index": 8,
+      "x_mm": -43.262,
+      "y_mm": 133.148,
+      "call": "S5",
+      "number": 5,
+      "ring": "single",
+      "multiplier": 1,
+      "score": 5
+    },
+    {
+      "throw_index": 9,
+      "x_mm": 183.0,
+      "y_mm": 24.0,
+      "call": "MISS",
+      "number": null,
+      "ring": "miss",
+      "multiplier": 0,
+      "score": 0
+    },
+    {
+      "throw_index": 10,
+      "x_mm": 0.0,
+      "y_mm": 140.0,
+      "call": "S20",
+      "number": 20,
+      "ring": "single",
+      "multiplier": 1,
+      "score": 20
+    },
+    {
+      "throw_index": 11,
+      "x_mm": 0.0,
+      "y_mm": -103.0,
+      "call": "T3",
+      "number": 3,
+      "ring": "triple",
+      "multiplier": 3,
+      "score": 9
+    },
+    {
+      "throw_index": 12,
+      "x_mm": -51.297,
+      "y_mm": 157.875,
+      "call": "D5",
+      "number": 5,
+      "ring": "double",
+      "multiplier": 2,
+      "score": 10
+    }
+  ]
+}
