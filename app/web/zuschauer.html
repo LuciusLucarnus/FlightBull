@@ -45,10 +45,10 @@
   .zs-marke { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .zs-logo { height: clamp(28px, 2.6vw, 42px); width: auto; display: block; opacity: .95; }
   .zs-wort { font-family: var(--cond); font-weight: 800; font-size: clamp(20px, 2.1vw, 34px); letter-spacing: .1em; line-height: 1; text-transform: uppercase; }
-  .zs-sub { font-family: var(--cond); font-weight: 600; font-size: clamp(9px, .8vw, 13px); letter-spacing: .24em; text-transform: uppercase; color: var(--leiser); margin-top: 3px; }
+  .zs-sub { font-family: var(--cond); font-weight: 600; font-size: clamp(13px, .8vw, 13px); letter-spacing: .12em; text-transform: uppercase; color: var(--leiser); margin-top: 3px; }
   .zs-status {
     display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto;
-    font-family: var(--cond); font-weight: 700; font-size: clamp(11px, .9vw, 15px); letter-spacing: .18em; text-transform: uppercase;
+    font-family: var(--cond); font-weight: 700; font-size: clamp(13px, .9vw, 15px); letter-spacing: .08em; text-transform: uppercase;
     padding: 7px 12px; border: 1px solid var(--linie2); background: var(--feld); color: var(--leise);
   }
   .zs-punkt { width: 9px; height: 9px; border-radius: 50%; background: var(--leiser); flex: 0 0 auto; }
@@ -63,19 +63,19 @@
   .zs-leer .zs-label { color: var(--rot); }
   .zs-leer h1 { font-family: var(--cond); font-weight: 800; font-size: clamp(44px, 8vw, 128px); letter-spacing: .03em; line-height: .95; margin: 10px 0 14px; text-transform: uppercase; }
   .zs-leer p { margin: 0 auto; max-width: 620px; color: var(--leise); font-size: clamp(13px, 1.15vw, 18px); line-height: 1.5; }
-  .zs-label { font-family: var(--cond); font-weight: 700; font-size: clamp(10px, .85vw, 14px); letter-spacing: .22em; text-transform: uppercase; color: var(--leiser); }
+  .zs-label { font-family: var(--cond); font-weight: 700; font-size: clamp(13px, .85vw, 14px); letter-spacing: .12em; text-transform: uppercase; color: var(--leiser); }
 
   .zs-spiel-kopf { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .zs-spiel-titel { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .zs-modus { font-family: var(--cond); font-weight: 800; font-size: clamp(26px, 3.4vw, 58px); letter-spacing: .04em; line-height: .95; text-transform: uppercase; }
   .zs-meta { display: flex; flex-wrap: wrap; gap: 8px; }
-  .zs-chip { font-family: var(--cond); font-weight: 700; font-size: clamp(10px, .85vw, 14px); letter-spacing: .14em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--linie2); background: var(--feld); color: var(--leise); }
+  .zs-chip { font-family: var(--cond); font-weight: 700; font-size: clamp(13px, .85vw, 14px); letter-spacing: .08em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--linie2); background: var(--feld); color: var(--leise); }
   .zs-chip.rot { border-color: var(--rot); color: var(--text); }
 
   .zs-sieger { display: flex; align-items: center; gap: 16px; border: 1px solid var(--rot); background: var(--karte); padding: clamp(12px, 1.4vw, 22px) clamp(14px, 1.6vw, 26px); }
   .zs-sieger .zs-label { color: var(--text); }
   .zs-sieger b { font-family: var(--cond); font-weight: 800; font-size: clamp(28px, 3.2vw, 54px); letter-spacing: .03em; line-height: 1; text-transform: uppercase; }
-  .zs-sieger small { color: var(--leise); font-size: clamp(11px, .95vw, 15px); }
+  .zs-sieger small { color: var(--leise); font-size: clamp(13px, .95vw, 15px); }
 
   .zs-spieler { display: grid; gap: clamp(10px, 1.2vw, 20px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
   .zs-spieler.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -84,16 +84,16 @@
   .zs-karte.gewinner { border-color: var(--rot); box-shadow: inset 0 4px 0 var(--rot); }
   .zs-karte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .zs-name { font-family: var(--cond); font-weight: 700; font-size: clamp(16px, 1.6vw, 30px); letter-spacing: .06em; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
-  .zs-tag { font-family: var(--cond); font-weight: 700; font-size: clamp(9px, .75vw, 12px); letter-spacing: .18em; text-transform: uppercase; padding: 3px 7px; border: 1px solid var(--linie2); color: var(--leiser); white-space: nowrap; }
+  .zs-tag { font-family: var(--cond); font-weight: 700; font-size: clamp(13px, .75vw, 13px); letter-spacing: .08em; text-transform: uppercase; padding: 3px 7px; border: 1px solid var(--linie2); color: var(--leiser); white-space: nowrap; }
   .zs-karte.aktiv .zs-tag { border-color: var(--rot); background: var(--rot); color: #fff; }
   .zs-karte.gewinner .zs-tag { border-color: var(--text); background: var(--text); color: var(--bg); }
   .zs-score-zeile { display: flex; align-items: flex-end; gap: 10px; }
   .zs-score { font-family: var(--cond); font-weight: 800; font-size: clamp(76px, 14vw, 230px); line-height: .82; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--text); }
   .zs-karte:not(.aktiv):not(.gewinner) .zs-score { color: #d9d7d1; }
-  .zs-einheit { font-family: var(--cond); font-weight: 700; font-size: clamp(11px, 1vw, 18px); letter-spacing: .2em; text-transform: uppercase; color: var(--leiser); padding-bottom: clamp(6px, .7vw, 14px); }
+  .zs-einheit { font-family: var(--cond); font-weight: 700; font-size: clamp(13px, 1vw, 18px); letter-spacing: .12em; text-transform: uppercase; color: var(--leiser); padding-bottom: clamp(6px, .7vw, 14px); }
   .zs-karte-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--linie); padding-top: clamp(6px, .7vw, 10px); }
-  .zs-legs { font-family: var(--cond); font-weight: 700; font-size: clamp(11px, .95vw, 16px); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
-  .zs-ext { font-size: clamp(10px, .9vw, 14px); color: var(--leiser); font-family: var(--cond); letter-spacing: .1em; text-transform: uppercase; text-align: right; }
+  .zs-legs { font-family: var(--cond); font-weight: 700; font-size: clamp(13px, .95vw, 16px); letter-spacing: .06em; text-transform: uppercase; color: var(--leise); }
+  .zs-ext { font-size: clamp(13px, .9vw, 14px); color: var(--leiser); font-family: var(--cond); letter-spacing: .04em; text-transform: uppercase; text-align: right; }
 
   .zs-letzte { border: 1px solid var(--linie); background: var(--karte); padding: clamp(10px, 1.2vw, 18px) clamp(12px, 1.4vw, 22px); display: flex; align-items: center; gap: clamp(10px, 1.2vw, 18px); flex-wrap: wrap; }
   .zs-letzte b { font-family: var(--cond); font-weight: 700; font-size: clamp(14px, 1.35vw, 24px); letter-spacing: .05em; text-transform: uppercase; }
@@ -103,7 +103,7 @@
   .zs-summe { font-family: var(--cond); font-weight: 800; font-size: clamp(15px, 1.5vw, 28px); color: var(--rot); letter-spacing: .04em; }
   .zs-summe.rot { padding: 2px 9px; border: 1px solid var(--rot); }
 
-  .zs-fuss { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px clamp(16px, 2.4vw, 36px); border-top: 1px solid var(--linie); font-family: var(--cond); font-size: clamp(9px, .75vw, 12px); letter-spacing: .16em; text-transform: uppercase; color: var(--leiser); }
+  .zs-fuss { display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; padding: 10px clamp(16px, 2.4vw, 36px); border-top: 1px solid var(--linie); font-family: var(--cond); font-size: clamp(13px, .75vw, 13px); letter-spacing: .04em; text-transform: uppercase; color: var(--leiser); }
 
   @media (max-width: 760px) {
     .zs-spieler.zwei { grid-template-columns: 1fr; }

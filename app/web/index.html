@@ -4134,6 +4134,83 @@
     border-color: var(--rot-flaeche-hover) !important;
   }
   body[data-theme="flightbull"] .wb-legende-skala { background: linear-gradient(90deg, #2a1513, var(--rot-flaeche)) !important; }
+
+  /* ---------- Runde 4.3: Feinschliff Typografie, Karten, Dialoge ---------- */
+  body[data-theme="flightbull"] h1,
+  body[data-theme="flightbull"] h2,
+  body[data-theme="flightbull"] h3 { text-wrap: balance; }
+  body[data-theme="flightbull"] .tabbar button { font-family: var(--fb-cond); font-size: 13px; font-weight: 700; letter-spacing: .01em; text-transform: none; padding: 8px 0 6px; }
+  body[data-theme="flightbull"] .marke-ver { font-family: var(--fb-body); font-size: 13px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
+  body[data-theme="flightbull"] .pad-zahl small,
+  body[data-theme="flightbull"] .pad-key small,
+  body[data-theme="flightbull"] .pad-modus small { font-family: var(--fb-body); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; line-height: 1.1; color: #9a9ca2; white-space: nowrap; }
+  body[data-theme="flightbull"] .pad-zahl.aus,
+  body[data-theme="flightbull"] .pad-key.aus,
+  body[data-theme="flightbull"] .pad-zahl[disabled],
+  body[data-theme="flightbull"] .pad-key[disabled],
+  body[data-theme="flightbull"] .pad-modus[disabled] { opacity: 1; color: #85878e; border-color: var(--linie); background: #0c0d0f; }
+  body[data-theme="flightbull"] .pad-zahl.aus small,
+  body[data-theme="flightbull"] .pad-key.aus small,
+  body[data-theme="flightbull"] .pad-zahl[disabled] small,
+  body[data-theme="flightbull"] .pad-key[disabled] small { color: #85878e; }
+  body[data-theme="flightbull"] .rest-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  body[data-theme="flightbull"] .spieler-chip .chip-letzte { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  body[data-theme="flightbull"] .ze-werfer { font-family: var(--fb-body); font-size: 15px; font-weight: 600; letter-spacing: .01em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-darts { font-family: var(--fb-body); font-size: 14.5px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-klein { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: .02em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-kopf-sub { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: .01em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-name { font-family: var(--fb-body); font-size: 20px; font-weight: 700; letter-spacing: .01em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-weiter-name { font-family: var(--fb-body); font-size: 14px; font-weight: 600; letter-spacing: .01em; text-transform: none; }
+  body[data-theme="flightbull"] .ze-weiter-name small { font-size: 13px; font-weight: 500; letter-spacing: .01em; }
+  body[data-theme="flightbull"] .coach-aktuell { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  body[data-theme="flightbull"] .coach-badge.pro { background: transparent !important; border: 1px solid var(--linie2) !important; color: #c9cbd0 !important; }
+  body[data-theme="flightbull"] .fb-plan-art.art-checkout { border-color: var(--linie2); color: var(--leise); }
+  body[data-theme="flightbull"] .fb-plan-kopf h2 { text-wrap: balance; }
+  body[data-theme="flightbull"] .fb-plan-aktionen { grid-template-columns: minmax(0, 1fr) auto; }
+  body[data-theme="flightbull"] .fb-plan-aktionen .knopf { font-size: 13px; letter-spacing: .02em; padding: 8px 10px; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-plan-aktionen .knopf.leise { padding: 8px 8px; }
+  body[data-theme="flightbull"] .wb-legende { text-transform: none; letter-spacing: 0; }
+  body[data-theme="flightbull"] .wb-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; max-height: none; overflow: visible; padding-right: 0; }
+  body[data-theme="flightbull"] .leg-spiele { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  body[data-theme="flightbull"] .leg-spiele .chip { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; line-height: 1.25; padding: 8px 8px; font-size: 13px; letter-spacing: 0; }
+  body[data-theme="flightbull"] .fb-daily-karte strong { text-wrap: balance; }
+  body[data-theme="flightbull"] .wb-legende { flex-wrap: wrap; font-size: 13px; gap: 6px; }
+  body[data-theme="flightbull"] .wb-legende b { white-space: nowrap; }
+  body[data-theme="flightbull"] .wb-legende-skala { width: 48px; }
+  body[data-theme="flightbull"] .leg-achse { font-size: 26px; }
+  body[data-theme="flightbull"] .spieler-chip.aktiv .name::after { white-space: nowrap; }
+  body[data-theme="flightbull"] .status-box { flex-wrap: nowrap; align-items: flex-start; }
+  body[data-theme="flightbull"] .status-box .led { margin-top: 5px; }
+  body[data-theme="flightbull"] .status-box > span:not(.led) { min-width: 0; }
+  body[data-theme="flightbull"] .wb-zeile { grid-template-columns: 26px minmax(0, 1fr) 30px 44px; gap: 5px; font-size: 13px; }
+  body[data-theme="flightbull"] .sieger-score { white-space: nowrap; }
+  body[data-theme="flightbull"] .verlauf-zeile .sieger { gap: 8px; }
+  body[data-theme="flightbull"] .verlauf-zeile .sieger-text { font-size: 13.5px; }
+  body[data-theme="flightbull"] .wv-betrag { white-space: nowrap; }
+  body[data-theme="flightbull"] .wett-v-ergebnis { max-width: 44%; text-wrap: balance; }
+  body[data-theme="flightbull"] .kamera-status { flex-wrap: nowrap; align-items: flex-start; }
+  body[data-theme="flightbull"] .kamera-status .led { margin-top: 5px; }
+  body[data-theme="flightbull"] .set-knoepfe { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; }
+  body[data-theme="flightbull"] .set-knoepfe .knopf { min-height: 48px; padding: 8px 10px; font-size: 14px; }
+  body[data-theme="flightbull"] .hc-feld > span { text-transform: none; }
+  body[data-theme="flightbull"] .scorer-mess-haupt small { font-family: var(--fb-body); font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #9a9ca2; }
+  body[data-theme="flightbull"] .scorer-ohne-hinweis { margin: 8px 0 0; font-family: var(--fb-body); font-size: 14px; line-height: 1.45; color: #9a9ca2; }
+  @media (max-width: 480px) {
+    body[data-theme="flightbull"] .dw-vorschau { height: 56px; padding: 10px; }
+    body[data-theme="flightbull"] .dw-zeilen i { height: 8px; }
+    body[data-theme="flightbull"] .design-wahl { padding: 10px; }
+  }
+  /* Dialoge: Griff und X auf 48 px Zielgröße */
+  .modal-x { top: 4px; right: 4px; width: 48px; height: 48px; }
+  body[data-theme="flightbull"] #modal .modal-karte .modal-x { width: 48px; height: 48px; }
+  body[data-theme="flightbull"] .modal-karte { padding-right: max(64px, var(--safe-right)); }
+  @media (max-width: 639.98px) {
+    body[data-theme="flightbull"] .modal-karte { padding: 48px max(60px, var(--safe-right)) calc(20px + var(--safe-bottom)) max(18px, var(--safe-left)); }
+    .modal-griff, body[data-theme="flightbull"] #modal .modal-karte .modal-griff { height: 48px; align-items: flex-start; justify-content: center; padding: 12px 0 0; }
+  }
+  @media (min-width: 640px) {
+    body[data-theme="flightbull"] .modal-karte { padding-right: 64px; }
+  }
 </style>
 <script>
   (function () {
@@ -4154,7 +4231,7 @@
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.2</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.3</small></span>
     </div>
     <div class="speicher" id="speicher" role="status">Lokal gespeichert</div>
   </header>

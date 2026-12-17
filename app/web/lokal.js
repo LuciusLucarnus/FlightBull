@@ -19,7 +19,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const VERSION = "4.2";
+  const VERSION = "4.3";
 
   /* ---------- Board-Maße und Feldzuordnung ---------- */
 
