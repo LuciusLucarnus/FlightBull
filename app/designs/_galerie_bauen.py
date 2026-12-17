@@ -1,6 +1,6 @@
 """Baut die HTML-Galerie aller Design-Screenshots (app/designs/index.html).
 
-Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.8).
+Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.9).
 """
 from html import escape
 from pathlib import Path
@@ -11,20 +11,17 @@ HIER = Path(__file__).resolve().parent
 DESIGN = "flightbull"
 
 SEITEN = [
-    ("start", "Startseite", "Startseite 4.6: Kopf mit Logo, FLIGHTBULL und „Dart Scorer · Version 4.6“; Hauptziel „Spiel starten“ mit vier Modus-Kacheln (X01, Cricket, Training, Gruppenspiele) ohne verschachtelte Icon-Kästen, „Double-Out“ bricht auch bei 360 px nicht mehr mitten im Wort. Darunter „Weitere Modi“ als ruhige Liste, Fortschritt mit Serie und Tagesziel nebeneinander und Wochenliga als eigene Zeile (nichts gequetscht), Tages-Checkout mit ausgewogenem Titel („Drei Checkouts / warten auf dich“) und „Spielen →“ in eigener Zeile, Wrapped und der dezente Kamera-Scorer-Link. Tab-Leiste in normaler Schreibweise bei 13 px."),
+    ("start", "Startseite", "Startseite 4.9: Kopf mit Logo, FLIGHTBULL und „Dart Scorer · Version 4.9“; Hauptziel „Spiel starten“ mit vier Modus-Kacheln (X01, Cricket, Training, Gruppenspiele) ohne verschachtelte Icon-Kästen. Darunter „Weitere Modi“ als ruhige Liste mit „Online spielen“ (Beta), Fortschritt mit Serie und Tagesziel nebeneinander und Wochenliga als eigene Zeile, Tages-Checkout mit „Spielen →“ in eigener Zeile, Wrapped und der dezente Live-Scanner-Link. Tab-Leiste in normaler Schreibweise bei 13 px."),
     ("logo", "Logo 3.3: Brand-Dateien", "Die gelieferten Originaldateien unverändert: App-Icon, Android-Foreground für das adaptive Icon, weißes Zeichen, Logo auf transparentem und auf dunklem Hintergrund – inklusive c2pa-Metadaten. Verwendet in App-Icon, Startbildschirm, Kopfzeile, Splash und Galerie."),
     ("daily", "Tages-Checkout: Übersicht", "Genau eine Aufgabe pro Tag und Stufe (leicht, mittel, schwer), aus dem Datum erzeugt – für alle gleich und ohne Server reproduzierbar. Mit Tages-Serie und Bestwert."),
     ("daily-aufgabe", "Tages-Checkout: Aufgabe", "Checkout aus realistischem Rest mit 2 oder 3 Darts: Dart-Eingabe über das Pad, Restanzeige, Stufenwahl und Erklärung, warum die Route funktioniert."),
     ("daily-training", "Tages-Checkout: Trainingsmodus", "Die Tagesaufgabe im Trainingsmodus mit offizieller Scheibe in Schwarz/Weiß/Rot, Wurfmarkierung und Umschalten zurück zur Eingabe."),
     ("daily-ergebnis", "Tages-Checkout: Ergebnis", "Gelöst oder nicht gelöst, beste gefundene Route, Erklärung der Route und Fortschritt der Tages-Serie."),
-    ("auto-scoring", "Auto-Scoring: Kamera-Scorer einrichten", "Auto-Scoring-Seite 4.8: Der Live-Scanner steht als empfohlener Hauptweg oben – Kamera im Browser wählen (Laptop-Webcam oder USB-Webcam), einmal ausrichten, Einrichtung wird je Kamera gespeichert. Darunter folgt der bisherige Python-Scorer-Dienst mit Adresse, Verbindungstest, Kalibrierblatt, Testwurf, Vorschau und Messwerten vollständig als optionaler zweiter Weg."),
-    ("auto-scoring-setup", "Spiel vorbereiten mit Auto-Scoring", "Auto-Scoring aktiv: Modus, Spieler und Regeln wählen – jeder erkannte Wurf wird automatisch eingetragen, manuell geht immer."),
-    ("auto-scoring-spiel", "Spiel mit Auto-Scoring", "Verbundenes Scorer-Panel im laufenden Spiel, automatisch eingetragener Wurf, Bust-Erkennung, Bots und Undo über die normale Spiellogik – das manuelle Pad bleibt nutzbar."),
-    ("auto-scoring-getrennt", "Auto-Scoring: Verbindung getrennt", "Klare Statusanzeige „Getrennt“ mit Hinweis: Die manuelle Eingabe bleibt jederzeit möglich, nichts blockiert."),
+    ("auto-scoring", "Live-Scanner: Kamera einrichten", "Live-Scanner-Seite 4.9: nur noch der eine klare Weg – kurze Anleitung in drei Schritten (Kamera wählen, einmal „Neu ausrichten“ mit 20 oben, 6 rechts, 3 unten, 11 links und leerem Board, loslegen), „Live-Scanner starten“ als Hauptknopf und Foto-/Würfe-Scannen als Rückfallebene. Keine Server-Adresse, kein Python-Dienst, kein Kalibrierblatt."),
     ("live-scanner", "Live-Scanner: Dart erkannt", "Live-Scanner 4.8 auf dem Handy: Sind mehrere Kameras vorhanden, wählt man sie oben im Scanner mit Namen (hier ist die Rückkamera gewählt); die zuletzt gewählte Kamera wird gemerkt. Die Kamera läuft direkt in der App, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Das große Live-Bild zeigt das Board mit Overlay, oben links das rote „Live“-Badge, darunter der letzte erkannte Dart (S20 · eingetragen) und die klare Statuszeile. Große Knöpfe: Pause, Neu ausrichten, Kamera aus; Handeingabe bleibt jederzeit möglich."),
     ("live-scanner-pruefen", "Live-Scanner: Bitte prüfen", "Live-Scanner 4.8 mit Kamera-Auswahl oben: Unsichere Treffer (nah an einer Feldgrenze, Clock oder instabile Feldzuordnung) werden nicht direkt eingetragen. Das Prüfpanel zeigt Dart und Punkte (S1 · 1 Punkt) mit „Verwerfen“ und „Eintragen“. Der Live-Streifen pausiert, bis entschieden ist; nichts wird ohne Bestätigung eingetragen."),
     ("live-scanner-ausrichten", "Live-Scanner: Neu ausrichten", "Live-Scanner 4.8: Einmal je Kameraposition ausrichten. Das Kamerabild friert ein, die Kamera bleibt an; die Kamera-Auswahl bleibt oben sichtbar. Vier Punkte antippen (20 oben, 6 rechts, 3 unten, 11 links), Kalibrierung speichern, danach das leere Board aufnehmen. Die gesetzten Marken sind nummeriert, der nächste Punkt wird in der Statuszeile genannt; die Einrichtung wird pro Kamera gespeichert."),
-    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.8: „Live-Scanner starten“ als Hauptknopf, „Foto scannen“ als Rückfallebene, Status „Handy-Kamera ist bereit“, Einrichtung und Referenz. Der Hinweis erklärt: Sind mehrere Kameras da, wählst du sie im Scanner; die Einrichtung wird je Kamera gespeichert, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Foto-Weg, Kamera-Test, Referenz und Zurücksetzen bleiben als zweiter Weg erhalten."),
+    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.9: nur noch der Live-Scanner mit kurzer Anleitung, „Live-Scanner starten“ als Hauptknopf und „Foto scannen“ als Rückfallebene. Das Bild bleibt auf dem Gerät, die Einrichtung wird je Kamera gespeichert; alte Kamera-Knöpfe und Server-Adressen sind entfernt."),
     ("kategorie-training", "Trainingsspiele", "121, Around the Clock, Bob's 27, Catch 40, Shanghai und der Aufwärm-Timer – allein, mit Bots oder Freunden."),
     ("kategorie-gruppe", "Gruppenspiele", "Elimination, Killer, Shanghai und X01 Teams – eigene Partyspiele für mehrere Spieler."),
     ("setup", "Spiel vorbereiten", "X01 mit Anna und Bot Mittel: kompaktere Spielerzeilen mit Avatar, Name, Wurfreihenfolge und großer Zahl rechts (501/BOT), einklappbarer Bot-Katalog („Anzeigen“), Regeln mit ruhigen weißen Schaltern (AN/AUS), Wurfbild-Aufzeichnung, Elo, Dart-Set, Geist-Leg und großem rotem Spiel-starten-Knopf. Bot-Box und unnötige Rahmen sind entfernt, die Innenabstände auf eine klare Skala gebracht; Handicap-Felder stehen auf dem Handy untereinander in voller Breite."),
@@ -72,13 +69,13 @@ SEITEN = [
     ("turnier-doppelko", "Turnier: Doppel-K.O.", "Gewinnerrunde, Verliererrunde und großes Finale mit Entscheidungsspiel."),
     ("team-generator", "Team-Generator", "Teams fair per Zufall oder nach Elo-Stärke mischen – mit Elo-Summe, Durchschnitt und Differenz."),
     ("turnier-teilen", "Turnier teilen", "Turnierstand als Link oder Code teilen – Mitspieler sehen den Stand auf ihrem Gerät, ganz ohne Server."),
-    ("online-start", "Online: Start", "Online-Modus (Beta): Raum erstellen oder mit Raumcode beitreten, alle Spielmodi samt Varianten, Elo nach Wunsch und lokal gemerkte Online-Ligen – dazu der Einstieg in die Live-Lobby (Kahoot-Modus) mit Code-Feld und Beitritt."),
+    ("online-start", "Online: Start", "Online-Seite 4.9: ruhiger Hinweis „Server noch nicht online“ mit dem Satz, dass Online-Spiele kommen, sobald der Server läuft, und Offline-Spielen normal weitergeht. Kein Server-Adressfeld und keine Server-Zeile mehr; Name, Raum erstellen, Beitreten und Live-Lobby sind deaktiviert. Die Online-Logik bleibt für den späteren Server erhalten."),
     ("botkarten", "Bots: Kartensammlung", "Spielerkarten für alle 27 Bots in ruhiger Liste: 12 Profi-Bots (Luke Littler 96, Luke Humphries 94 …), 12 Hausmarken und 3 Trainings-Bots, Fortschritt 5/27 und Filter als 2×2-Raster ohne abgeschnittene Chips. Gesperrte Karten sind kompakt (ohne leere Werte), freigespielte zeigen ihre Werte; Rot nur als Akzent auf freien Karten."),
     ("botkarte", "Bots: Spielerkarte groß", "Großansicht der Karte von Luke Littler: Rating 96, Profi #1, England · The Nuke, sechs Werte (Average 101,0 · 180-Rate 0,445/Leg · Checkout-Quote 43,9 % · Highest Turn 180 · Doppel-Quote 67 % · Konstanz 87), Elo 1880 und Quelle OcheData 2025/2026. Eine Karte wird frei, wenn man den Bot in einem Leg schlägt."),
     ("online-lobby", "Online: Wartebereich", "Raumcode mit Kopier-Knopf, Spielerliste, Handicap für X01 (Startrest und Extra-Darts, automatisch ohne Elo), Online-Liga und Spielstart durch den Gastgeber."),
-    ("online-liga", "Online-Liga", "Saison-Tabelle im Online-Raum über mehrere Abende – Punkte pro Spiel, Spiele und Legs, synchronisiert über den Server-Raum."),
+    ("online-liga", "Online-Liga", "Saison-Tabelle im Online-Raum über mehrere Abende – Punkte pro Spiel, Spiele und Legs, synchronisiert über den Server-Raum (Online ist bis zum Start des Servers deaktiviert)."),
     ("online-pause", "Online: Pause & Wiederverbindung", "Verbindungsabbruch im Online-Spiel: Ist ein Spieler länger als 6 Sekunden offline, pausiert das Spiel für alle („Anna ist offline“), die Eingabe ist gesperrt und der Spielstand bleibt erhalten. Kommt die Verbindung zurück, geht es automatisch weiter; ein eigener Wurf wird vorgemerkt und nach dem Wiederverbinden automatisch gesendet."),
-    ("live-host", "Live-Lobby: Host-Bildschirm", "Großer Host-Bildschirm für Laptop oder TV: 6-stelliger Lobby-Code, beigetretene Spieler, Frage mit Countdown, vier Antworten mit Verteilung, Rangliste nach jeder Runde und Knopf für die nächste Frage. Läuft über den FlightBull-Server – auch im gleichen WLAN ohne Internet."),
+    ("live-host", "Live-Lobby: Host-Bildschirm", "Großer Host-Bildschirm für Laptop oder TV: 6-stelliger Lobby-Code, beigetretene Spieler, Frage mit Countdown, vier Antworten mit Verteilung, Rangliste nach jeder Runde und Knopf für die nächste Frage (Online ist bis zum Start des Servers deaktiviert)."),
     ("live-spieler", "Live-Lobby: Spieler am Handy", "Spieler-Ansicht auf 390 px: Frage mit vier großen Antwortflächen, Countdown, nach der Auflösung richtig/falsch mit Punkten (100 plus Speed-Bonus) und die Rangliste."),
     ("verlauf", "Gespielte Spiele", "Alle abgeschlossenen Spiele mit Datum, Modus, Spielern, Ergebnissen und Average – Filter in zwei Spalten plus vollem Ergebnis-Feld (nichts abgeschnitten), jedes Spiel als ruhige Karte mit Gewinnerzeile und dezentem „Replay öffnen →“ statt roter Buttons auf jeder Karte."),
     ("replay", "Replay: Gespieltes Spiel", "Ein Spiel Wurf für Wurf durchgehen: Scheibe in offiziellen Board-Farben mit Treffer, Restscore danach, Running Average, Liste aller Aufnahmen, Anfang/Ende, Vor/Zurück, Slider und Autoplay-Tempo. Profi- und benannte Bots sind als Gegner markiert."),
@@ -103,7 +100,7 @@ SEITEN = [
     ("coach-ergebnis", "Coach: Ergebnis", "Auswertung der Übung mit Quote, Treffern, Bestehen und Speichern des Fortschritts."),
     ("coach-paywall", "Coach: Pro-Paywall", "Eigener Bildschirm mit klarer Liste, was Pro freischaltet, Freischalt-Knopf und ehrlichem Hinweis: lokales Pro-Kennzeichen, Zahlung später über den Store."),
     ("coach-pro", "Coach: Pro lokal freigeschaltet", "Alle 15 Lektionen freigeschaltet, Pro-Kennzeichen auf dem Gerät gespeichert."),
-    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Serie/Tagesziel/Wochenliga, Kamera, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige (am Handy mit Server-Hinweis), Profilkarte für den aktiven Spieler (Name ändern, Pro-Schalter, Zurücksetzen mit Bestätigung), Backup, Daten und Über (Version 4.6)."),
+    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Einstellungen 4.9: Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Live-Scanner als einziger Kamera-Weg mit „Live-Scanner starten“ und Foto-/Würfe-Scannen, „Am Handy spielen (optional)“ unverändert, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige, Profilkarte für den aktiven Spieler (Name ändern, Pro-Schalter, Zurücksetzen mit Bestätigung), Backup, Daten und Über (Version 4.9)."),
     ("ton", "Einstellungen: Ton für 180 und bestes Leg", "Optionaler Ton für eine 180 und ein neues bestes Leg mit Schalter in den Einstellungen – standardmäßig AUS. Eingeschaltet ertönt bei einer 180 ein kurzer Dreiklang und beim neuen besten Leg eine aufsteigende Tonfolge."),
     ("zuschauer-link", "Zuschauer-Anzeige: Link & QR-Code", "Zuschauer-Link für TV oder Laptop mit QR-Code in den Einstellungen (und im Zahnrad-Menü im Spiel): Der Link zeigt das laufende Spiel nur an, ohne Eingabe, über den lokalen Server auf Port 3012 – im gleichen WLAN auch ohne Internet."),
     ("zuschauer-tv", "Zuschauer-Anzeige auf dem TV", "Große Zuschauer-Anzeige (1280 × 800, hier auf Galeriebreite verkleinert): Live-Status, Modus, Leg 2 von 3, große Rest-Karten mit aktivem Spieler, Leg-Punkte, letzte Aufnahme mit 180!-Markierung – nur lesen, aktualisiert sich jede Sekunde automatisch."),
@@ -240,7 +237,7 @@ def main() -> None:
     </div>
     <div class="meta">
       <a class="pill" href="vergleich-4-1/index.html" style="text-decoration:none;color:inherit">Vorher/Nachher 4.0 → 4.1</a>
-      <span class="pill">FlightBull · Version 4.8</span>
+      <span class="pill">FlightBull · Version 4.9</span>
       <span class="pill">{seiten_anzahl} Screenshots</span>
     </div>
   </div>
@@ -262,7 +259,7 @@ def main() -> None:
 
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" aria-label="Design wählen">
-      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.8</em></button>
+      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.9</em></button>
     </div>
   </div>
 
@@ -270,9 +267,9 @@ def main() -> None:
     <article class="panel" id="panel-{DESIGN}">
       <div class="panel-kopf">
         <div>
-          <p class="ueber">FlightBull · Version 4.8</p>
+          <p class="ueber">FlightBull · Version 4.9</p>
           <h2>FlightBull <span>Schwarz / Weiß / Rot</span></h2>
-          <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Tages-Checkout und Wrapped sind ruhig gruppiert, Auto-Scoring per Kamera bleibt erreichbar: Der Live-Scanner ist der empfohlene Hauptweg für Laptop-Webcam, USB-Webcam und Handy-Kamera mit Kamera-Auswahl und Einrichtung je Kamera; der Python-Scorer-Dienst bleibt als optionaler zweiter Weg. Auf dem Handy läuft der Live-Scanner direkt in der App mit automatischer Eintragung ruhiger Darts und Prüfpanel für unsichere Treffer.</p>
+          <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Tages-Checkout und Wrapped sind ruhig gruppiert, Kamera bleibt als einfacher Live-Scanner erreichbar: Laptop-Webcam, USB-Webcam oder Handy-Kamera mit Kamera-Auswahl und Einrichtung je Kamera, ohne Server-Adresse, Python-Dienst oder Kalibrierblatt. Auf dem Handy läuft der Live-Scanner direkt in der App mit automatischer Eintragung ruhiger Darts und Prüfpanel für unsichere Treffer. Online zeigt einen ruhigen Hinweis „Server noch nicht online“; die Online-Logik bleibt für den späteren Server erhalten.</p>
         </div>
         <span class="panel-swatches" aria-hidden="true"><i style="background:#08090a"></i><i style="background:#f4f5f7"></i><i style="background:#e63e4a"></i></span>
       </div>

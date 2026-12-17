@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.8";
+  const VERSION = "4.9";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -21,6 +21,8 @@
   const ALTE_DESIGN_IDS = ["wald-zeilen", "wald-kacheln", "lagune-zeilen", "lagune-kacheln", "mitternacht-zeilen", "mitternacht-kacheln", "sand-zeilen", "sand-kacheln"];
   const ONLINE_SESSION_KEY = "dart-abend-online-v1";
   const ONLINE_SERVER_KEY = "dart-abend-online-server";
+  // Zentrale Stelle für den Online-Server: hier die echte Adresse eintragen (z. B. "https://flightbull.example"), dann ist Online wieder nutzbar.
+  const ONLINE_SERVER_ADRESSE = "";
   const ONLINE_LAUFEND_KEY = "dart-abend-online-laufend-v1";
   const KEY_KAMERA_WAHL = "dart-abend-kamera-wahl-v1";
   const $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -818,9 +820,11 @@
   }
 
   function onlineBasis() {
-    const o = S.online;
-    const roh = (o && o.serverUrl ? o.serverUrl : "") || S.onlineServer || onlineStandardBasis();
-    return String(roh || "").replace(/\/+$/, "");
+    return String(ONLINE_SERVER_ADRESSE || "").trim().replace(/\/+$/, "");
+  }
+
+  function onlineBereit() {
+    return !!onlineBasis();
   }
 
   function onlineServerLaden() {
@@ -881,7 +885,7 @@
   async function onlineApi(pfad, body, methode) {
     const basis = onlineBasis();
     if (!basis) {
-      const f = new Error("Bitte zuerst den Online-Server eintragen.");
+      const f = new Error("Server noch nicht online.");
       f.keinServer = true;
       throw f;
     }
@@ -912,7 +916,7 @@
   }
 
   function onlineServerText(o) {
-    if (!onlineBasis()) return "Noch kein Server eingetragen – Online ist erst nach dem Eintragen möglich.";
+    if (!onlineBereit()) return "Server noch nicht online.";
     if (o.serverStatus === "laedt") return "Prüfe Verbindung …";
     if (o.serverStatus === "ok") return "Online-Server erreichbar.";
     if (o.serverStatus === "fehler") return o.serverMeldung || "Online-Server nicht erreichbar.";
@@ -937,10 +941,9 @@
   async function onlinePruefen() {
     const o = S.online;
     if (!o) return;
-    if (!onlineBasis()) {
-      o.serverStatus = "fehler";
-      o.serverMeldung = "Noch kein Online-Server eingetragen.";
-      render();
+    if (!onlineBereit()) {
+      o.serverStatus = "";
+      o.serverMeldung = "";
       return;
     }
     o.serverStatus = "laedt";
@@ -1009,7 +1012,7 @@
     const name = String(o.nameEingabe || "").trim();
     o.fehler = "";
     if (!name) { o.fehler = "Bitte deinen Namen eingeben."; render(); return; }
-    if (!onlineBasis()) { o.serverBearbeiten = true; o.fehler = "Bitte zuerst den Online-Server eintragen."; render(); return; }
+    if (!onlineBereit()) return;
     o.busy = true;
     render();
     const modus = o.modus;
@@ -1054,7 +1057,7 @@
     o.fehler = "";
     if (!code) { o.fehler = "Bitte den Raumcode eingeben."; render(); return; }
     if (!name) { o.fehler = "Bitte deinen Namen eingeben."; render(); return; }
-    if (!onlineBasis()) { o.serverBearbeiten = true; o.fehler = "Bitte zuerst den Online-Server eintragen."; render(); return; }
+    if (!onlineBereit()) return;
     o.busy = true;
     o.codeEingabe = code;
     render();
@@ -1436,6 +1439,7 @@
   }
 
   async function onlineWiederherstellen() {
+    if (!onlineBereit()) return;
     if (S.online || !S.daten) return;
     if (S.fortsetzen && S.fortsetzen.quelle !== "online-weg") return;
     if (!S.fortsetzen && S.daten.laufendesSpiel) return;
@@ -1561,21 +1565,11 @@
   }
 
   function onlineServerKarteHtml(o) {
-    const standard = onlineStandardBasis();
-    const basis = onlineBasis();
-    if (!o.serverBearbeiten && basis) {
-      // Läuft der Server schon auf derselben Adresse wie die Seite, braucht es keine Zeile.
-      if (basis === standard) return "";
-      return '<p class="online-server-zeile">Online-Server: <code>' + esc(basis) + '</code> ' +
-        '<button type="button" class="knopf leise" data-aktion="online-server-aendern">Ändern</button></p>';
-    }
-    return '<div class="karte online-server-karte">' +
-      '<h2>Online-Server</h2>' +
-      '<p class="hinweis">FlightBull braucht einen erreichbaren Server. Auf dem PC läuft er mit der App, zum Beispiel <code>http://192.168.1.20:3012</code>. Damit Freunde außerhalb deines WLANs mitspielen können, muss der Server im Internet erreichbar sein (z. B. über eine Weiterleitung oder einen Tunnel).</p>' +
-      '<div class="zeile"><input class="eingabe" id="onlineServer" inputmode="url" autocomplete="off" placeholder="http://192.168.1.20:3012" value="' + esc(o.serverUrl || S.onlineServer || basis || "") + '">' +
-      '<button type="button" class="knopf" data-aktion="online-server-speichern">Speichern</button>' +
-      (standard ? '<button type="button" class="knopf leise" data-aktion="online-server-standard">Standard</button>' : "") + "</div>" +
-      '<p class="online-server-status ' + esc(o.serverStatus || "") + '" id="onlineServerStatus" role="status" aria-live="polite">' + esc(onlineServerText(o)) + "</p>" +
+    if (onlineBereit()) return "";
+    return '<div class="karte online-offline-karte" role="status">' +
+      '<span class="fb-label">ONLINE</span>' +
+      '<h2>Server noch nicht online</h2>' +
+      '<p class="hinweis">Online-Spiele kommen, sobald der Server läuft. Offline kannst du normal weiterspielen.</p>' +
     "</div>";
   }
 
@@ -1592,11 +1586,12 @@
   }
 
   function onlineVarianteHtml(o) {
+    const gesperrt = onlineBereit() ? "" : " disabled";
     function zeile(label, aktion, optionen, aktiv) {
       return '<div class="optionen-zeile online-elo-zeile"><span class="label">' + label + '</span><div class="segmente">' +
         optionen.map(function (opt) {
           const an = opt.wert === aktiv;
-          return '<button type="button" class="seg ' + (an ? "aktiv" : "") + '" data-aktion="' + aktion + '" data-wert="' + opt.wert + '">' + opt.text + "</button>";
+          return '<button type="button" class="seg ' + (an ? "aktiv" : "") + '" data-aktion="' + aktion + '" data-wert="' + opt.wert + '"' + gesperrt + '>' + opt.text + "</button>";
         }).join("") + "</div></div>";
     }
     if (o.modus === "cricket") {
@@ -1625,7 +1620,9 @@
     const name = o ? o.nameEingabe : "";
     const code = o ? o.codeEingabe : "";
     const modus = o ? o.modus : "x01";
-    return '<section class="start start-online">' +
+    const bereit = onlineBereit();
+    const gesperrt = bereit ? "" : " disabled";
+    return '<section class="start start-online' + (bereit ? "" : " online-gesperrt") + '">' +
       '<div class="setup-kopf">' +
         '<button type="button" class="zurueck" data-aktion="online-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
         '<div class="setup-titel"><p class="ueber">Online · Beta</p><div class="titel-zeile"><h1>Mit Freunden online</h1></div>' +
@@ -1634,45 +1631,44 @@
       (o.fehler ? '<div class="warnung online-fehler" role="alert">' + esc(o.fehler) + "</div>" : "") +
       onlineServerKarteHtml(o) +
       '<div class="karte online-name-karte"><div class="feld"><label for="onlineName">Dein Name</label>' +
-        '<input class="eingabe" id="onlineName" maxlength="18" autocomplete="off" placeholder="z. B. Anna" value="' + esc(name) + '"></div></div>' +
+        '<input class="eingabe" id="onlineName" maxlength="18" autocomplete="off" placeholder="z. B. Anna" value="' + esc(name) + '"' + gesperrt + '></div></div>' +
       '<div class="online-grid">' +
         '<div class="karte online-karte">' +
           '<h2>Raum erstellen</h2>' +
           '<p class="hinweis">Du bist Gastgeber und wählst das Spiel. Freunde treten danach bei.</p>' +
           '<div class="online-modi">' + ONLINE_MODI.map(function (m) {
             const an = modus === m.id;
-            return '<button type="button" class="online-modus ' + (an ? "aktiv" : "") + '" data-aktion="online-modus" data-wert="' + m.id + '" aria-pressed="' + an + '">' +
+            return '<button type="button" class="online-modus ' + (an ? "aktiv" : "") + '" data-aktion="online-modus" data-wert="' + m.id + '" aria-pressed="' + an + '"' + gesperrt + '>' +
               '<strong>' + m.titel + '</strong><small>' + m.sub + "</small></button>";
           }).join("") + "</div>" +
           onlineVarianteHtml(o) +
           (modus === "x01-teams"
             ? '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Team-Spiel: immer ohne Elo, zählt nicht in Spielerstatistik und Rangliste.</span></div>'
             : '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
-              '<button type="button" class="schalter ' + (o.elo ? "an" : "") + '" data-aktion="online-elo" aria-pressed="' + !!o.elo + '"><span class="punkt"></span>' + (o.elo ? "An" : "Aus") + "</button></div>") +
+              '<button type="button" class="schalter ' + (o.elo ? "an" : "") + '" data-aktion="online-elo" aria-pressed="' + !!o.elo + '"' + gesperrt + '><span class="punkt"></span>' + (o.elo ? "An" : "Aus") + "</button></div>") +
           '<p class="hinweis">' + (modus === "x01-teams" || !o.elo ? "Ohne Elo: Das Ergebnis kommt in deinen Verlauf, aber nicht in die Rangliste." : "Mit Elo: Dein Ergebnis verändert nach dem Speichern deine Rangliste.") +
             (modus === "x01" ? ' <span class="legende-klein">Handicap für einzelne Spieler stellst du nach dem Erstellen im Wartebereich ein – das Spiel ist dann ohne Elo.</span>' : "") + "</p>" +
-          '<button type="button" class="knopf gold gross" data-aktion="online-erstellen" ' + (o.busy ? "disabled" : "") + '>Raum erstellen</button>' +
+          '<button type="button" class="knopf gold gross" data-aktion="online-erstellen" ' + ((o.busy || !bereit) ? "disabled" : "") + '>Raum erstellen</button>' +
         "</div>" +
         '<div class="karte online-karte">' +
           '<h2>Raum beitreten</h2>' +
           '<p class="hinweis">Gib den Code ein, den der Gastgeber dir zeigt.</p>' +
           '<div class="feld"><label for="onlineCode">Raumcode</label>' +
-            '<input class="eingabe online-code-eingabe" id="onlineCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. K7M2Q" value="' + esc(code) + '"></div>' +
-          '<button type="button" class="knopf gold gross" data-aktion="online-beitreten" ' + (o.busy ? "disabled" : "") + '>Beitreten</button>' +
+            '<input class="eingabe online-code-eingabe" id="onlineCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="z. B. K7M2Q" value="' + esc(code) + '"' + gesperrt + '></div>' +
+          '<button type="button" class="knopf gold gross" data-aktion="online-beitreten" ' + ((o.busy || !bereit) ? "disabled" : "") + '>Beitreten</button>' +
           '<p class="hinweis">Der Raumcode gilt, solange der Raum auf dem Server offen ist (mindestens bis zum Neustart des Servers).</p>' +
         "</div>" +
       "</div>" +
       '<div class="karte online-live-karte"><span class="fb-label">LIVE-LOBBY · QUIZ FÜR DIE GRUPPE</span><h2>Kahoot-Modus am Board</h2>' +
-        '<p class="hinweis">Ein Gerät wird zum großen Host-Bildschirm (Laptop oder TV), alle anderen treten mit dem Code am Handy bei. Checkout-Fragen und „Welche Zahl ist das?“ mit Countdown und Rangliste nach jeder Runde – läuft über den FlightBull-Server, also auch im gleichen WLAN ohne Internet.</p>' +
+        '<p class="hinweis">Ein Gerät wird zum großen Host-Bildschirm (Laptop oder TV), alle anderen treten mit dem Code am Handy bei. Checkout-Fragen und „Welche Zahl ist das?“ mit Countdown und Rangliste nach jeder Runde.</p>' +
         (o.liveFehler ? '<div class="warnung online-fehler" role="alert">' + esc(o.liveFehler) + '</div>' : "") +
         '<div class="online-live-aktionen">' +
-          '<button type="button" class="knopf gold gross" data-aktion="live-erstellen" ' + (o.liveBusy ? "disabled" : "") + '>Live-Lobby als Host starten</button>' +
-          '<div class="zeile"><input class="eingabe online-code-eingabe" id="liveCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Lobby-Code" aria-label="Lobby-Code" value="' + esc(o.liveCode || "") + '">' +
-          '<button type="button" class="knopf" data-aktion="live-beitreten" ' + (o.liveBusy ? "disabled" : "") + '>Beitreten</button></div>' +
+          '<button type="button" class="knopf gold gross" data-aktion="live-erstellen" ' + ((o.liveBusy || !bereit) ? "disabled" : "") + '>Live-Lobby als Host starten</button>' +
+          '<div class="zeile"><input class="eingabe online-code-eingabe" id="liveCode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Lobby-Code" aria-label="Lobby-Code" value="' + esc(o.liveCode || "") + '"' + gesperrt + '>' +
+          '<button type="button" class="knopf" data-aktion="live-beitreten" ' + ((o.liveBusy || !bereit) ? "disabled" : "") + '>Beitreten</button></div>' +
         '</div>' +
         '<p class="legende-klein">Der Name oben wird verwendet. Der Host zeigt den Code – die Spieler geben ihn hier ein.</p></div>' +
       onlineLigenLokalHtml() +
-      '<p class="start-tipp">Online-Spiele laufen über den FlightBull-Server. Ohne Serververbindung kannst du weiter offline spielen.</p>' +
     "</section>";
   }
 
@@ -1686,7 +1682,7 @@
     const name = String(o.nameEingabe || "").trim();
     o.liveFehler = "";
     if (!name) { o.liveFehler = "Bitte deinen Namen eingeben."; render(); return; }
-    if (!onlineBasis()) { o.serverBearbeiten = true; o.liveFehler = "Bitte zuerst den Online-Server eintragen."; render(); return; }
+    if (!onlineBereit()) return;
     o.liveBusy = true;
     render();
     try {
@@ -1720,7 +1716,7 @@
     o.liveFehler = "";
     if (!code) { o.liveFehler = "Bitte den Lobby-Code eingeben."; render(); return; }
     if (!name) { o.liveFehler = "Bitte deinen Namen eingeben."; render(); return; }
-    if (!onlineBasis()) { o.serverBearbeiten = true; o.liveFehler = "Bitte zuerst den Online-Server eintragen."; render(); return; }
+    if (!onlineBereit()) return;
     o.liveBusy = true;
     o.liveCode = code;
     render();
@@ -3593,9 +3589,6 @@
     }
     if (tab === "turnier") kameraStatus(false);
     if (tab === "spiel") kameraStatus(true);
-    if (tab === "spiel" && S.daten && S.daten.laufendesSpiel && S.daten.laufendesSpiel.autoScoring && S.daten.laufendesSpiel.sieger == null && !S.scorerStream) {
-      scorerStatusHolen(false).then(function (st) { if (st) scorerStreamStarten(); });
-    }
   }
 
   const KATEGORIEN = {
@@ -5138,10 +5131,10 @@
       wrappedEinstiegHtml() +
       '<button type="button" class="modus-zeile fb-scorer-zeile" data-aktion="scorer-oeffnen">' +
         '<span class="mz-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>' +
-        '<span class="mz-text"><span class="mz-titel">Kamera-Scorer</span><span class="mz-sub">Würfe automatisch eintragen lassen</span></span>' +
+        '<span class="mz-text"><span class="mz-titel">Live-Scanner</span><span class="mz-sub">Kamera wählen und Würfe automatisch eintragen lassen</span></span>' +
         '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
       '</button>' +
-      '<p class="fb-fussnote">Auto-Scoring ist optional. Alle Modi funktionieren auch von Hand.</p>' +
+      '<p class="fb-fussnote">Der Live-Scanner ist optional. Alle Modi funktionieren auch von Hand.</p>' +
     '</section>';
   }
 
@@ -5174,93 +5167,28 @@
   }
 
   function startScorerHtml() {
-    const sc = S.scorer;
-    const info = sc.info;
-    const verb = sc.status === "verbunden";
-    const url = scorerUrl();
-    const kal = info ? (info.kalibriert ? "Ja" : "Nein") : "–";
-    const ref = info ? (info.referenz ? "Ja" : "Nein") : "–";
-    const modus = info ? (info.simuliert ? "SIMULATION" : info.kameras + " KAMERAS") : "–";
+    const quelle = HANDY ? "Rückkamera oder eine andere Kamera des Handys" : "Laptop-Webcam oder USB-Webcam";
     return '<section class="start start-scorer">' +
       '<div class="setup-kopf">' +
         '<button type="button" class="zurueck" data-aktion="start-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
-        '<div class="setup-titel"><p class="ueber">Auto-Scoring</p><div class="titel-zeile"><h1>Kamera-Scorer</h1></div>' +
-          '<p class="unter">Der Live-Scanner läuft direkt im Browser – mit Laptop-Webcam, USB-Webcam oder Handy-Kamera. Der Python-Scorer-Dienst bleibt als optionaler zweiter Weg.</p></div>' +
+        '<div class="setup-titel"><p class="ueber">Kamera</p><div class="titel-zeile"><h1>Live-Scanner</h1></div>' +
+          '<p class="unter">Würfe direkt mit der Kamera erkennen – einfach starten, ohne Adresse und ohne Zusatzsoftware.</p></div>' +
       '</div>' +
       '<div class="karte fb-live-start">' +
-        '<span class="fb-label">EMPFOHLEN</span>' +
-        '<h2>Live-Scanner</h2>' +
-        '<p class="hinweis">Kamera im Browser auswählen und direkt loslegen. Einmal „Neu ausrichten“: 20 oben, 6 rechts, 3 unten, 11 links antippen, dann das leere Board bestätigen – fertig. Kein Python-Dienst, kein Kalibrierblatt. Die Einrichtung wird je Kamera gespeichert.</p>' +
-        '<div class="knopfreihe"><button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button></div>' +
-        '<p class="legende-klein">Ohne laufendes Spiel ist der Scanner nur Vorschau. Starte ein Spiel, um Treffer automatisch einzutragen.</p>' +
-      '</div>' +
-      '<h2 class="fb-abschnitt">Optional: Python-Scorer-Dienst</h2>' +
-      '<div class="karte fb-scorer-alt">' +
-        '<span class="fb-label">ZWEITER WEG · NUR WENN DU IHN NUTZT</span>' +
-        '<p class="hinweis">Der bisherige Weg über den Python-Scorer-Dienst und WLAN bleibt vollständig erhalten – zum Beispiel mit drei USB-Webcams an einem Mini-PC. Dafür verbindest du den Dienst unten, druckst das Kalibrierblatt und nutzt Testwurf, Vorschau und Messwerte. Für den Live-Scanner brauchst du nichts davon.</p>' +
-      '</div>' +
-      '<div class="karte scorer-status-karte">' +
-        '<div class="scorer-status-zeile">' +
-          '<span class="scorer-punkt" data-scorer-punkt data-zustand="' + esc(sc.status) + '"></span>' +
-          '<div class="scorer-status-text"><span class="fb-label">STATUS</span>' +
-            '<strong data-scorer-status data-zustand="' + esc(sc.status) + '">' + (verb ? "VERBUNDEN" : "GETRENNT") + '</strong>' +
-            '<p data-scorer-text role="status" aria-live="polite">' + esc(sc.text || "") + '</p></div>' +
-          '<span class="scorer-modus-chip">' + esc(modus) + '</span>' +
-        '</div>' +
-        '<div class="scorer-url-zeile">' +
-          '<label class="fb-label" for="scorerUrl">ADRESSE / PORT DES SCORERS</label>' +
-          '<div class="zeile"><input id="scorerUrl" class="eingabe" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://192.168.1.20:8765" value="' + esc(url) + '">' +
-          '<button type="button" class="knopf gold" data-aktion="scorer-verbinden" ' + (sc.busy ? "disabled" : "") + '>Verbinden</button></div>' +
-          '<p class="legende-klein">Beispiel: http://192.168.1.20:8765 · Standard: http://127.0.0.1:8765</p>' +
-        '</div>' +
+        '<span class="fb-label">LIVE-SCANNER</span>' +
+        '<h2>In drei Schritten startklar</h2>' +
+        '<ol class="fb-live-start-schritte">' +
+          '<li><b>Kamera wählen</b> – ' + quelle + '.</li>' +
+          '<li><b>Einmal ausrichten</b> – „Neu ausrichten“: 20 oben, 6 rechts, 3 unten, 11 links antippen, dann das leere Board bestätigen.</li>' +
+          '<li><b>Loslegen</b> – Die Einrichtung wird je Kamera gespeichert.</li>' +
+        '</ol>' +
         '<div class="knopfreihe">' +
-          '<button type="button" class="knopf" data-aktion="scorer-test" ' + (sc.busy ? "disabled" : "") + '>Verbindung testen</button>' +
-          '<button type="button" class="knopf leise" data-aktion="scorer-trennen">Trennen</button>' +
+          '<button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button>' +
+          '<button type="button" class="knopf leise" data-aktion="scannen">' + (HANDY ? "Foto scannen" : "Würfe scannen") + '</button>' +
         '</div>' +
-        '<p class="scorer-meldung" id="scorerMeldung" role="status" aria-live="polite" data-art="' + esc(sc.meldungArt || "") + '">' + esc(sc.meldung || "") + '</p>' +
-        (!verb ? '<p class="scorer-ohne-hinweis">Ohne Scorer bleibt die Handeingabe möglich – du kannst jedes Spiel normal von Hand eintragen.</p>' : '') +
+        '<p class="legende-klein">Pause, Weiter, Kamera wechseln und Handeingabe gehen jederzeit. Ohne laufendes Spiel ist der Scanner nur Vorschau.</p>' +
       '</div>' +
-      '<div class="scorer-raster">' +
-        '<div class="karte scorer-schritt">' +
-          '<span class="fb-label">SCHRITT 1</span><h2>Kalibrieren</h2>' +
-          '<p class="hinweis">Kalibrierblatt auf A4 mit 100 % drucken, mittig aufs Board legen (20 oben), dann kalibrieren. Danach Blatt entfernen, Board leeren und Referenz aufnehmen.</p>' +
-          '<div class="knopfreihe">' +
-            '<a class="knopf" href="' + esc(scorerKalibrierblattUrl()) + '" target="_blank" rel="noopener">Kalibrierblatt öffnen</a>' +
-            '<button type="button" class="knopf" data-aktion="scorer-kalibrieren" ' + (sc.busy ? "disabled" : "") + '>Kalibrieren</button>' +
-            '<button type="button" class="knopf" data-aktion="scorer-referenz" ' + (sc.busy ? "disabled" : "") + '>Referenz aufnehmen</button>' +
-          '</div>' +
-          '<p class="legende-klein">Kalibriert: ' + esc(kal) + ' · Referenz: ' + esc(ref) + '</p>' +
-        '</div>' +
-        '<div class="karte scorer-schritt">' +
-          '<span class="fb-label">SCHRITT 2</span><h2>Testwurf</h2>' +
-          '<p class="hinweis">Löse einen Testwurf aus. Der Dienst erkennt ihn mit denselben Schritten wie im Spiel.</p>' +
-          '<div class="knopfreihe">' +
-            '<button type="button" class="knopf" data-aktion="scorer-testwurf" data-wert="treffer" ' + (sc.busy ? "disabled" : "") + '>Testwurf Treffer</button>' +
-            '<button type="button" class="knopf" data-aktion="scorer-testwurf" data-wert="miss" ' + (sc.busy ? "disabled" : "") + '>Testwurf Miss</button>' +
-            '<button type="button" class="knopf" data-aktion="scorer-testwurf" data-wert="nicht_erkannt" ' + (sc.busy ? "disabled" : "") + '>Nicht erkannt</button>' +
-          '</div>' +
-          '<p class="scorer-letzter">Letzter Wurf: ' + esc(scorerLetzterText(sc.letzter)) + '</p>' +
-        '</div>' +
-        '<div class="karte scorer-schritt">' +
-          '<span class="fb-label">SCHRITT 3</span><h2>Kamera-Vorschau</h2>' +
-          '<p class="hinweis">Standbild einer Kamera. Im Simulationsmodus ist es ein synthetisches Bild.</p>' +
-          '<div class="scorer-vorschau">' + (sc.vorschauUrl
-            ? '<img class="scorer-vorschau-bild" src="' + esc(sc.vorschauUrl) + '" alt="Kamera-Standbild des Scorers">'
-            : '<div class="scorer-vorschau-leer">Noch kein Standbild geladen.</div>') + '</div>' +
-          '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="scorer-vorschau" ' + (sc.busy ? "disabled" : "") + '>Standbild laden</button></div>' +
-        '</div>' +
-        '<div class="karte scorer-schritt">' +
-          '<span class="fb-label">MESSWERTE</span><h2>Synthetische Messwerte</h2>' +
-          '<p class="hinweis">Selbsttest mit 60 synthetischen Würfen – kein Nachweis für echte Kameras.</p>' +
-          scorerMesswerteHtml(sc.messwerte) +
-          '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="scorer-messwerte" ' + (sc.busy ? "disabled" : "") + '>Messwerte laden</button></div>' +
-        '</div>' +
-      '</div>' +
-      '<div class="karte scorer-weiter">' +
-        '<span class="fb-label">SO GEHT ES WEITER</span>' +
-        '<p>Für den Live-Scanner startest du einfach ein Spiel und wählst „Live scannen“. Für den Scorer-Dienst verbindest du den Dienst, dann „Spiel vorbereiten“: Modus und Spieler wählen und starten. Jeder erkannte Wurf landet automatisch im laufenden Spiel. Fällt die Verbindung aus oder wird ein Wurf nicht erkannt, bleibt die manuelle Eingabe jederzeit nutzbar.</p>' +
-        '<button type="button" class="knopf gross fb-weiter" data-aktion="scorer-spiel"><span>Spiel vorbereiten</span><span class="start-pfeil" aria-hidden="true">→</span></button>' +
-      '</div>' +
+      '<p class="start-tipp">Fällt die Erkennung aus, kannst du jeden Wurf weiter von Hand eintragen.</p>' +
     '</section>';
   }
 
@@ -5418,9 +5346,6 @@
           '<button type="button" class="info-knopf" data-aktion="info" data-wert="' + setupInfoKey() + '" aria-label="Regeln von ' + esc(info.titel) + ' erklären">' + ICONS.info + '</button></div>' +
           '<p class="unter">' + info.text + "</p></div>" +
       '</div>' +
-      (S.scorerModus ? '<div class="karte scorer-setup-hinweis"><span class="fb-label">AUTO-SCORING AKTIV</span>' +
-        '<p>Verbinde den Kamera-Scorer, bevor du startest. Jeder erkannte Wurf wird automatisch eingetragen; von Hand geht immer.</p>' +
-        '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="scorer-oeffnen">Scorer einrichten</button></div></div>' : "") +
       '<div class="karte start-karte">' +
         '<div class="start-schritt">' +
           '<div class="schritt-kopf"><span class="schritt-nr" aria-hidden="true">1</span><h2>Spieler</h2></div>' +
@@ -5468,7 +5393,6 @@
     const onlineBadge = imOnline ? '<span class="badge online-badge">Online · ' + esc(S.online.code) + "</span>" : "";
     const ohneElo = !!(spiel.einstellungen && spiel.einstellungen.elo === false);
     const turnierBadge = spiel.turnier ? '<span class="badge gold">' + esc(spiel.turnier.name) + "</span>" : "";
-    const autoBadge = spiel.autoScoring ? '<span class="badge scorer-badge">Auto-Scoring</span>' : "";
     const seite = (spielOption("board") ? boardKarte(spiel) : "") + (spielOption("kamera") && !imOnline ? kameraKarte() : "");
     const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · ohne Elo", "");
     return '<section class="spiel">' +
@@ -5476,7 +5400,7 @@
         '<div class="spiel-titel-zeile"><h1>' + esc(L.modusName(spiel)) + '</h1>' +
         '<span class="spiel-status' + (imOnline ? " online" : "") + '"><i aria-hidden="true"></i>' + (imOnline ? "Online" : "Lokal") + '</span></div>' +
         '<p class="spiel-info">' + esc(kopfInfo) + '</p>' +
-        '<div class="badges">' + turnierBadge + onlineBadge + autoBadge +
+        '<div class="badges">' + turnierBadge + onlineBadge +
         (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
         (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "") +
       '</div></div><div class="spiel-kopf-knoepfe">' +
@@ -5487,7 +5411,6 @@
       (istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + "</div>") +
       (imOnline ? onlinePauseHtml() : "") +
       geistPanelHtml(spiel) +
-      (spiel.autoScoring ? scorerSpielPanelHtml(spiel) : "") +
       (spiel.modus === "cricket" ? cricketTabelle(spiel) : "") +
       (spiel.modus === "clock" ? uhrListe(spiel) : "") +
       (spiel.modus === "killer" ? killerListe(spiel) : "") +
@@ -5938,7 +5861,7 @@
       else if (!S.kamera.referenz) text = "Referenz vom leeren Board fehlt.";
       else { text = "Kamera bereit. Live-Bild starten und Darts werfen."; led = "an"; }
       if (S.kamera.fehler) fuss = S.kamera.fehler;
-      else if (S.kamera.laeuft) fuss = "Python-Scorer-Livebild aktiv";
+      else if (S.kamera.laeuft) fuss = "Livebild aktiv";
       else fuss = "Live-Scanner im Browser · Einrichtung pro Kamera";
     }
     return '<div class="karte kamera-karte"><h3>Kamera</h3><p>' + text + "</p>" +
@@ -6120,7 +6043,7 @@
     if (input) {
       const url = L.scorerUrlNormalisieren(input.value);
       if (!url) {
-        S.scorer.meldung = "Ungültige Adresse. Beispiel: http://192.168.1.20:8765";
+        S.scorer.meldung = "Ungültige Adresse.";
         S.scorer.meldungArt = "fehler";
         render();
         return;
@@ -6405,14 +6328,8 @@
       spiel.geist = L.klon(geist);
       spiel.geistSpieler = geist.spieler;
     }
-    spiel.autoScoring = !!S.scorerModus;
-    const autoScoring = spiel.autoScoring;
+    spiel.autoScoring = false;
     S.scorerModus = false;
-    if (autoScoring) {
-      S.scorer.hinweis = "";
-      S.scorer.meldung = "";
-      S.scorer.meldungArt = "";
-    }
     versteckeZugende();
     sprachReset();
     S.daten.laufendesSpiel = spiel;
@@ -6426,18 +6343,6 @@
     speichern();
     render();
     try { window.scrollTo(0, 0); } catch (e) {}
-    if (autoScoring) {
-      scorerStatusHolen(false).then(function (st) {
-        if (st) {
-          scorerStreamStarten();
-        } else {
-          S.scorer.hinweis = "Scorer nicht erreichbar – manuelle Eingabe bleibt möglich.";
-          S.scorer.meldung = S.scorer.hinweis;
-          S.scorer.meldungArt = "warn";
-          render();
-        }
-      });
-    }
   }
 
   /* ---------- Bots spielen automatisch ---------- */
@@ -9976,7 +9881,7 @@
 
   function datenKarten() {
     if (LOKAL) {
-      return '<div class="karte"><h2>Daten</h2><p class="hinweis">Alles wird direkt auf diesem Handy gespeichert. Es gibt keine Anmeldung. Für den Online-Modus brauchst du nur einen erreichbaren FlightBull-Server.</p>' +
+      return '<div class="karte"><h2>Daten</h2><p class="hinweis">Alles wird direkt auf diesem Handy gespeichert. Es gibt keine Anmeldung.</p>' +
         '<div class="status-box"><span>Speicher:</span><span class="pfad">Nur auf diesem Handy</span></div>' +
         '<p class="hinweis" style="margin-top:8px">Version ' + (S.info ? S.info.version : VERSION) + " · Handy-App · Die Kamera-Auswertung läuft auf dem Handy.</p>" +
       "</div>" +
@@ -10016,106 +9921,32 @@
   }
 
   function handyEinstellungenHtml() {
-    const kam = S.kamera;
-    const setUp = [
-      kam && kam.kalibriert ? "Board eingerichtet" : "Board noch nicht eingerichtet",
-      kam && kam.referenz ? "Referenz vom " + datum(kam.referenz) : "Keine Referenz"
-    ].join(" · ");
-    let statusText = "Kamera-Status wird geladen …";
-    let led = "";
-    if (!S.api) {
-      statusText = LOKAL ? "Der Speicher des Handys ist gerade nicht erreichbar." : "Keine Verbindung zum PC. Handy und PC müssen im gleichen WLAN sein.";
-      led = "fehler";
-    } else if (kam) {
-      if (!kam.verfuegbar) {
-        statusText = LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar." : "Auf dem PC fehlt die Kamera-Auswertung (opencv).";
-        led = "fehler";
-      } else if (!kam.kalibriert) {
-        statusText = "Noch keine Kamera eingerichtet – der Live-Scanner richtet sie direkt ein.";
-      } else if (!kam.referenz) {
-        statusText = "Referenz vom leeren Board fehlt.";
-      } else {
-        statusText = "Handy-Kamera ist bereit.";
-        led = "an";
-      }
-    }
     return '<section class="einstellungen"><div class="hero"><p class="ueber">Einstellungen</p><h1>Design, Kamera &amp; Daten</h1>' +
       '<p class="unter">Wähle dein Design. Die App läuft auf dem Handy und nutzt direkt die Kamera dieses Handys. Von Hand spielen geht immer.</p></div>' +
       ichProfilKarteHtml() +
       designKarteHtml() +
       tonKarteHtml() +
-      '<div class="karte"><h2>Live-Scanner</h2>' +
-        '<p class="hinweis">Der Live-Scanner öffnet die Handy-Kamera direkt in der App und trägt ruhige Darts automatisch ein. Sind mehrere Kameras da, wählst du sie im Scanner. Das Bild bleibt auf dem Gerät und wird nicht gespeichert. Einmal „Neu ausrichten“: vier Punkte antippen, leeres Board bestätigen – die Einrichtung wird je Kamera gespeichert.</p>' +
-        '<div class="knopfreihe" style="margin-top:12px">' +
-          '<button type="button" class="knopf gold" data-aktion="live-scannen">Live-Scanner starten</button>' +
+      '<div class="karte fb-live-start">' +
+        '<span class="fb-label">KAMERA</span>' +
+        '<h2>Live-Scanner</h2>' +
+        '<p class="hinweis">Der Live-Scanner öffnet die Handy-Kamera direkt in der App und trägt ruhige Darts automatisch ein. Sind mehrere Kameras da, wählst du sie im Scanner. Das Bild bleibt auf dem Gerät und wird nicht gespeichert.</p>' +
+        '<ol class="fb-live-start-schritte">' +
+          '<li><b>Kamera wählen</b> – Rückkamera oder eine andere Kamera des Handys.</li>' +
+          '<li><b>Einmal ausrichten</b> – „Neu ausrichten“: 20 oben, 6 rechts, 3 unten, 11 links antippen, dann das leere Board bestätigen.</li>' +
+          '<li><b>Loslegen</b> – Die Einrichtung wird je Kamera gespeichert.</li>' +
+        '</ol>' +
+        '<div class="knopfreihe">' +
+          '<button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button>' +
           '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>' +
-        "</div>" +
-        '<div class="status-box"><span class="led ' + led + '"></span><span>' + esc(statusText) + "</span></div>" +
-        '<p class="hinweis" style="margin-top:8px">' + esc(setUp) + "</p>" +
-        '<div class="knopfreihe" style="margin-top:10px">' +
-          '<button type="button" class="knopf" data-aktion="kamera-einrichten">Board einrichten</button>' +
-          '<button type="button" class="knopf leise" data-aktion="kamera-testen">Kamera testen</button>' +
-        "</div>" +
-        '<div class="knopfreihe" style="margin-top:10px">' +
-          '<button type="button" class="knopf leise" data-aktion="kamera-referenz" ' + (kam && kam.kalibriert ? "" : "disabled") + ">Referenz neu aufnehmen</button>" +
-          '<button type="button" class="knopf leise" data-aktion="kamera-reset" ' + (kam && (kam.kalibriert || kam.referenz) ? "" : "disabled") + ">Kamera zurücksetzen</button>" +
-        "</div>" +
-        '<p class="hinweis" style="margin-top:10px">Der Live-Scanner richtet die gewählte Kamera direkt ein: vier Punkte antippen, leeres Board bestätigen. Foto-Weg, Kamera-Test, Referenz und Zurücksetzen bleiben als zweiter Weg erhalten.</p>' +
-      "</div>" +
+        '</div>' +
+        '<p class="legende-klein">Falls die Kamera nicht verfügbar ist, kannst du Würfe per Foto scannen oder von Hand eintragen.</p>' +
+      '</div>' +
       zuschauerKarteHtml() +
       motivationKarteHtml() + dartSetsKarteHtml() + abzeichenProfilHtml() + backupKarteHtml() + datenKarten() + "</section>";
   }
 
   function einstellungenHtml() {
     if (HANDY) return handyEinstellungenHtml();
-    const k = S.daten.einstellungen.kamera;
-    const art = k.art === "handy" ? "handy" : k.art === "usb" ? "usb" : "webcam";
-    const kam = S.kamera;
-    const url = S.kameraUrl != null ? S.kameraUrl : k.url;
-    let statusText = "Kamera-Status unbekannt.";
-    let led = "";
-    if (!S.api) {
-      statusText = "Die Kamera gibt es nur in der Desktop-App.";
-      led = "fehler";
-    } else if (S.kameraSuche) {
-      statusText = "Suche angeschlossene Kameras …";
-    } else if (kam) {
-      if (!kam.verfuegbar) {
-        statusText = "Kamera nicht verfügbar. Ist opencv installiert?";
-        led = "fehler";
-      } else if (kam.fehler) {
-        statusText = kam.fehler;
-        led = "fehler";
-      } else if (kam.laeuft) {
-        statusText = "Kamera läuft" + (kam.aufloesung && kam.aufloesung.breite ? " · " + kam.aufloesung.breite + "×" + kam.aufloesung.hoehe : "");
-        led = "an";
-      } else {
-        statusText = "Kamera bereit. Sie startet beim Testen oder Scannen.";
-      }
-    }
-    const setUp = [
-      kam && kam.kalibriert ? "Board eingerichtet" : "Board noch nicht eingerichtet",
-      kam && kam.referenz ? "Referenz vom " + datum(kam.referenz) : "Keine Referenz"
-    ].join(" · ");
-    const gefunden = kam && Array.isArray(kam.kameras) ? kam.kameras : [];
-    const aktuelleNr = Number(k.index) || 0;
-    const optionen = gefunden.length
-      ? gefunden.map(function (c) {
-          return '<option value="' + c.index + '" ' + (Number(c.index) === aktuelleNr ? "selected" : "") + ">Kamera " + (c.index + 1) +
-            (c.hoehe ? " · " + c.hoehe + "p" : "") + "</option>";
-        }).join("")
-      : '<option value="' + aktuelleNr + '">' +
-        (kam && kam.verfuegbar === false ? "Kamera fehlt" : "Keine Kamera") + "</option>";
-    const indexFeld = '<div class="feld"><label for="kameraIndex">Gefundene Kamera</label>' +
-      '<div class="zeile"><select id="kameraIndex" class="eingabe" ' + (gefunden.length ? "" : "disabled") + ">" + optionen + "</select>" +
-      '<button type="button" class="knopf" data-aktion="kamera-suchen" ' + (S.kameraSuche ? "disabled" : "") + ">Kameras suchen</button></div>" +
-      '<p class="hinweis">Die App findet angeschlossene Kameras selbst und wählt eine funktionierende aus.</p></div>';
-    const usbHilfe = '<div class="kamera-hilfe"><b>So verbindest du das Handy per USB</b>' +
-      '<ol class="kamera-schritte">' +
-        "<li>Handy mit einem Datenkabel an den PC anschließen.</li>" +
-        "<li>Am Handy die USB-Meldung antippen und <b>Webcam</b> wählen. Das geht bei vielen Android-Handys ab Android 14 (zum Beispiel Pixel), aber nicht bei jedem Modell.</li>" +
-        "<li>Hier <b>Verbindung testen</b> drücken. Die App sucht das Handy selbst und wählt es aus.</li>" +
-      '</ol><p class="hinweis">Mit einem iPhone geht das am Windows-PC nicht. Nimm dann die Webcam am PC oder öffne die App direkt im Handy-Browser (siehe unten).</p></div>';
     const handyUrl = S.info && S.info.handy_url;
     return '<section class="einstellungen"><div class="hero"><p class="ueber">Einstellungen</p><h1>Design, Kamera &amp; Daten</h1>' +
       '<p class="unter">Wähle dein Design. Die Kamera ist ein Helfer. Von Hand spielen geht immer.</p></div>' +
@@ -10123,7 +9954,7 @@
       designKarteHtml() +
       tonKarteHtml() +
       '<div class="karte fb-live-start">' +
-        '<span class="fb-label">EMPFOHLEN · LAPTOP &amp; USB-WEBCAM</span>' +
+        '<span class="fb-label">KAMERA · LAPTOP &amp; USB-WEBCAM</span>' +
         '<h2>Live-Scanner</h2>' +
         '<p class="hinweis">Läuft direkt im Browser auf diesem Laptop – mit eingebauter Webcam oder USB-Webcam, ohne Zusatzsoftware. Sind mehrere Kameras angeschlossen, wählst du sie im Scanner. Das Bild bleibt auf dem Gerät.</p>' +
         '<ol class="fb-live-start-schritte">' +
@@ -10137,38 +9968,12 @@
         '</div>' +
         '<p class="fb-live-start-url">Im Browser nur über <b>http://localhost:3012</b> oder <b>http://127.0.0.1:3012</b> – dort erlaubt der Browser den Kamerazugriff.</p>' +
       '</div>' +
-      '<div class="karte"><h2>Kamera für den alten Weg</h2>' +
-        '<p class="hinweis"><b>Optional:</b> Foto-Scannen und Python-Scorer-Dienst (zum Beispiel mit mehreren USB-Webcams an einem Mini-PC). Für den Live-Scanner oben brauchst du diesen Weg nicht.</p>' +
-        '<div class="feld"><label>Quelle</label><div class="segmente kamera-quelle">' +
-          '<button type="button" class="seg ' + (art === "webcam" ? "aktiv" : "") + '" data-aktion="kamera-art" data-wert="webcam">Webcam am PC</button>' +
-          '<button type="button" class="seg ' + (art === "usb" ? "aktiv" : "") + '" data-aktion="kamera-art" data-wert="usb">Handy per USB</button>' +
-          '<button type="button" class="seg ' + (art === "handy" ? "aktiv" : "") + '" data-aktion="kamera-art" data-wert="handy">Handy im WLAN</button>' +
-        "</div></div>" +
-        (art === "handy"
-          ? '<div class="feld"><label for="kameraUrl">Videolink vom Handy</label>' +
-            '<input id="kameraUrl" class="eingabe" placeholder="http://192.168.1.20:8080/video" value="' + esc(url) + '">' +
-            '<p class="hinweis">Am Handy eine IP-Kamera-App starten (zum Beispiel „IP Webcam“) und den Videolink hier eintragen. Handy und PC müssen im gleichen WLAN sein.</p></div>'
-          : indexFeld + (art === "usb" ? usbHilfe : "")) +
-        '<div class="knopfreihe" style="margin-top:12px">' +
-          '<button type="button" class="knopf gold" data-aktion="kamera-testen">Verbindung testen</button>' +
-          '<button type="button" class="knopf" data-aktion="kamera-vorschau">Livebild</button>' +
-          '<button type="button" class="knopf" data-aktion="kamera-einrichten">Board einrichten</button>' +
-          '<button type="button" class="knopf leise" data-aktion="kamera-stopp">Kamera stoppen</button>' +
-        "</div>" +
-        '<div class="status-box"><span class="led ' + led + '"></span><span>' + esc(statusText) + "</span></div>" +
-        '<p class="hinweis" style="margin-top:8px">' + esc(setUp) + "</p>" +
-        '<div class="knopfreihe" style="margin-top:10px">' +
-          '<button type="button" class="knopf leise" data-aktion="kamera-referenz" ' + (kam && kam.kalibriert ? "" : "disabled") + ">Referenz neu aufnehmen</button>" +
-          '<button type="button" class="knopf leise" data-aktion="kamera-reset" ' + (kam && (kam.kalibriert || kam.referenz) ? "" : "disabled") + ">Kamera zurücksetzen</button>" +
-        "</div>" +
-        '<p class="hinweis" style="margin-top:10px">Einmal einrichten: Kamera fest vor dem Board, vier Punkte antippen, leeres Board aufnehmen. Danach Darts werfen und „Würfe scannen“ drücken.</p>' +
-      "</div>" +
       '<div class="karte"><h2>Am Handy spielen (optional)</h2>' +
         '<p class="hinweis">Zweiter Weg im WLAN: Öffne diese Adresse im Browser deines Handys. Handy und PC müssen im gleichen WLAN sein. Die App nutzt dann direkt die Kamera des Handys; für die automatische Erkennung nimm die FlightBull-App.</p>' +
         (handyUrl
           ? '<div class="status-box"><span class="pfad">' + esc(handyUrl) + "</span></div>"
           : '<p class="hinweis" style="margin-top:8px">' + (S.api ? "Die Adresse konnte nicht ermittelt werden." : "Nur in der Desktop-App verfügbar.") + "</p>") +
-        '<p class="hinweis" style="margin-top:8px">Beim ersten Öffnen fragt Windows vielleicht nach der Firewall. Erlaube den Zugriff für private Netzwerke. Die Daten bleiben auf dem PC.</p>' +
+        '<p class="hinweis" style="margin-top:10px">Beim ersten Öffnen fragt Windows vielleicht nach der Firewall. Erlaube den Zugriff für private Netzwerke. Die Daten bleiben auf dem PC.</p>' +
       "</div>" +
       zuschauerKarteHtml() +
       motivationKarteHtml() + dartSetsKarteHtml() + abzeichenProfilHtml() + backupKarteHtml() + datenKarten() + "</section>";
@@ -10694,13 +10499,12 @@
       return;
     }
     if (a === "scorer-oeffnen") {
-      S.scorerModus = true;
+      S.scorerModus = false;
       S.startAnsicht = "scorer";
       S.kategorie = null;
       S.tab = "spiel";
       render();
       try { window.scrollTo(0, 0); } catch (e) {}
-      if (S.scorer.verbunden) scorerStatusHolen(false);
       return;
     }
     if (a === "scorer-verbinden" || a === "scorer-test") { await scorerVerbinden(); return; }
@@ -11911,9 +11715,6 @@
       versteckeZugende();
       render();
       try { window.scrollTo(0, 0); } catch (e) {}
-      if (spiel.autoScoring && !S.scorerStream) {
-        scorerStatusHolen(false).then(function (st) { if (st) scorerStreamStarten(); });
-      }
       return;
     }
     if (f.quelle === "online") {
@@ -12099,9 +11900,6 @@
     infoLaden(false);
     kameraStatus(true);
     onlineWiederherstellen();
-    if (S.daten.laufendesSpiel && !S.fortsetzen && S.daten.laufendesSpiel.autoScoring && S.daten.laufendesSpiel.sieger == null) {
-      scorerStatusHolen(false).then(function (st) { if (st) scorerStreamStarten(); });
-    }
     if (!HANDY && S.api) {
       const art = S.daten.einstellungen.kamera.art;
       if (art === "webcam" || art === "usb") {

@@ -4366,13 +4366,25 @@
   body[data-theme="flightbull"] .karte.fb-scorer-alt p { margin: 6px 0 0; }
   body[data-theme="flightbull"] .start-scorer .fb-abschnitt { margin-top: 20px; }
 </style>
+<style id="flightbull-4-9">
+  /* ---------- Runde 4.9: Online-Hinweis, Kamera ohne Adresse ---------- */
+  .online-offline-karte { border-style: solid; border-color: var(--linie2); }
+  .online-offline-karte .fb-label { color: var(--leise); }
+  .online-offline-karte h2 { margin: 4px 0 6px; }
+  .online-offline-karte .hinweis { margin: 0; }
+  body[data-theme="flightbull"] .online-gesperrt .eingabe:disabled { opacity: .6; color: var(--leise); }
+  body[data-theme="flightbull"] .online-gesperrt .online-modus:disabled,
+  body[data-theme="flightbull"] .online-gesperrt .seg:disabled,
+  body[data-theme="flightbull"] .online-gesperrt .schalter:disabled { opacity: .45; cursor: not-allowed; }
+  body[data-theme="flightbull"] .start-scorer .fb-live-start .knopfreihe .knopf.gross { flex: 1 1 100%; min-height: 54px; font-size: 17px; }
+</style>
 </head>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.8</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.9</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>
