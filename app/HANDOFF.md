@@ -1,4 +1,15 @@
-# FlightBull – Handoff (Stand: Version 3.0, Runde 3.4)
+# FlightBull – Handoff (Stand: Version 4.0, Runde 4.0)
+
+## Runde 4.0 – Ruhigeres Design und größere Bedienung (Version 4.0, versionCode 23)
+
+- **Version 4.0 / `versionCode 23`** in App, Web-App, Server und Build (`app.py`, `web/ui.js`, `web/lokal.js`, `handy-app/bauen.sh`). Paket `de.dartabend.app`, `minSdk 24`, `targetSdk 36`, unverändert.
+- **Lesbarkeit und Tippflächen:** Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert. Knöpfe, Zeilen und Tab-Leiste sind mindestens 48 px hoch (Tab-Leiste 64 px). Alle 7 Reiter bleiben.
+- **Startbildschirm:** klares Hauptziel „Spiel starten“ mit vier großen Modus-Kacheln (X01, Cricket, Training, Gruppenspiele), „Weitere Modi“ (Online, Bots & Karten), Fortschritt als eine ruhige Karte, Daily Checkout, Wrapped und dezenter Kamera-Scorer-Link. Keine Funktion entfernt.
+- **Alle Bildschirme:** ruhigere Abschnitte, normale Überschriften, mehr Abstand, flache Karten mit dünnen Rahmen, Schwarz/Weiß/Rot mit Rot unter ca. 10 %, offizielle Dartboard-Farben auf der Heatmap, Safe-Areas aus 3.3, keine Ads. Logo-SVGs byte-identisch.
+- **Prüfung 390/360 px:** 96 Galerie-Seiten und 7 Store-Motive bei 390 px bzw. 360 px: `small=0 targets=0 overflow=0 clipped=0 errors=0`; 0 Konsolenfehler. Zusätzlich Kopfzeile für 360 px einzeilig, Dialog-Knöpfe nicht mehr gestreckt, Wettverlauf mobil zweizeilig.
+- **Assets:** 96 Screenshots in `designs/flightbull/` neu (plus `logo.png` unverändert = 97), `designs/index.html` neu mit 97 Seiten; 7 Store-Screenshots (`store/screenshots/01-start.png` … `07-wrapped.png`, 1080 × 1920) und `store/feature-grafik.png` (1024 × 500) neu; Größen: 160.365 / 124.311 / 284.582 / 187.556 / 172.437 / 161.391 / 76.019 B bzw. 28.942 B.
+- **Tests:** `test_logik.cjs` 154, `test_lokal.cjs` 7, `test_live.py` 11, `test_vision.py` 7, `scorer/test_scorer.py` 17, `scorer/test_client.py` 21, `scorer/dienst.py --selftest` OK.
+- **Pakete:** `FlightBull.apk` 428.833 B, SHA-256 `618e2b73a72bb18b96565912263e3657053b4fa9248390b175a4eb6d2a80cf82`; `FlightBull.aab` 420.639 B, SHA-256 `5699d37414a5f80309f1380e1bba00310cbc52dd97379853f5b55e5bf6825046`. Signiert mit dem alten Schlüssel (Zertifikat SHA-256 `ba698b5989e75bcbfceb88d5ae237c44c52a7a274381a31b2faf83ba27d1ea0d`); kein Schlüssel/Passwort im Repo. Nichts veröffentlicht, nichts bezahlt.
 
 ## Runde 3.4 – Umzug ins öffentliche Repo (17.12.2026)
 

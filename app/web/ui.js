@@ -6,12 +6,12 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "3.0";
+  const VERSION = "4.0";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
   const THEMEN = {
-    flightbull: { name: "FlightBull", bg: "#08090a", karte: "#101113", akzent: "#e1251b", gold: "#f2f0eb", text: "#f2f0eb" }
+    flightbull: { name: "FlightBull", bg: "#08090a", karte: "#101113", akzent: "#e63e4a", gold: "#f4f5f7", text: "#f4f5f7" }
   };
   const LAYOUTS = { technik: "Technik" };
   const DESIGN_IDS = ["flightbull"];
@@ -150,6 +150,7 @@
     rekordModus: "",
     neueRekorde: null,
     botFilter: "alle",
+    botKatalogOffen: false,
     live: null,
     verlaufFilter: { spieler: "", modus: "", ergebnis: "" },
     replay: null,
@@ -3339,7 +3340,7 @@
 
   const KATEGORIEN = {
     training: {
-      titel: "Trainingsspiele",
+      titel: "Training",
       unter: "Gezielt werfen und sicherer werden – allein, gegen Bots oder mit Freunden.",
       icon: "training",
       modi: ["training121", "clock", "bobs27", "catch40", "shanghai"]
@@ -3787,13 +3788,16 @@
         "</div>" +
         '<button type="button" class="knopf bot-add" data-aktion="bot-add" data-ziel="' + ziel + '">+ Bot</button>' +
       "</div>" +
-      '<div class="bot-katalog">' +
-        '<div class="bot-katalog-kopf"><span class="fb-label">BOT-REIHE</span><span class="legende-klein">' + reihe.length + ' Bots · von sehr leicht bis sehr stark · Elo steigt mit der Stärke</span></div>' +
-        '<div class="bot-katalog-liste">' + reihe.map(chip).join("") + '</div>' +
-        '<div class="bot-katalog-kopf pro-kopf"><span class="fb-label">PROFI-BOTS</span><span class="legende-klein">Echte Profis · sortiert nach Stärke</span></div>' +
-        '<div class="bot-katalog-liste pro-liste">' + pro.map(chip).join("") + '</div>' +
-        '<p class="bot-pro-hinweis">' + esc(L.PRO_BOT_HINWEIS) + ' ≈ = Näherung, wo kein exakter Saisonwert vorlag.</p>' +
-      '</div>' +
+      '<details class="bot-katalog"' + (S.botKatalogOffen ? " open" : "") + '>' +
+        '<summary class="bot-katalog-summary"><span class="label">Bot-Katalog</span><span class="legende-klein bot-katalog-zu">Anzeigen</span><span class="legende-klein bot-katalog-auf">Ausblenden</span></summary>' +
+        '<div class="bot-katalog-inhalt">' +
+          '<div class="bot-katalog-kopf"><span class="fb-label">Bot-Reihe</span><span class="legende-klein">' + reihe.length + ' Bots · von sehr leicht bis sehr stark</span></div>' +
+          '<div class="bot-katalog-liste">' + reihe.map(chip).join("") + '</div>' +
+          '<div class="bot-katalog-kopf pro-kopf"><span class="fb-label">Profi-Bots</span><span class="legende-klein">Echte Profis · sortiert nach Stärke</span></div>' +
+          '<div class="bot-katalog-liste pro-liste">' + pro.map(chip).join("") + '</div>' +
+          '<p class="bot-pro-hinweis">' + esc(L.PRO_BOT_HINWEIS) + ' ≈ = Näherung, wo kein exakter Saisonwert vorlag.</p>' +
+        '</div>' +
+      '</details>' +
     '</div>';
   }
 
@@ -3856,21 +3860,18 @@
 
   function dailyKarteHtml() {
     const heute = heuteDatum();
-    const auf = L.dailyAufgaben(heute);
     const daily = L.normalisiereDaily(S.daten.daily);
     const serie = L.dailySerie(daily, heute);
-    const stufen = L.DAILY_STUFEN.map(function (st) {
+    const geloest = L.DAILY_STUFEN.filter(function (st) {
       const e = daily.ergebnisse[heute] && daily.ergebnisse[heute][st.key];
-      const geloest = !!(e && e.geloest);
-      return '<span class="fb-daily-stufe ' + (geloest ? "geloest" : "") + '"><b>' + esc(st.name) + '</b><small>' + (geloest ? "✓ " + e.darts.length + " Darts" : "Rest " + auf.stufen[st.key].rest) + '</small></span>';
-    }).join("");
-    const alle = L.DAILY_STUFEN.every(function (st) { return daily.ergebnisse[heute] && daily.ergebnisse[heute][st.key] && daily.ergebnisse[heute][st.key].geloest; });
+      return !!(e && e.geloest);
+    }).length;
     return '<button type="button" class="fb-daily-karte" data-aktion="daily-oeffnen">' +
-      '<span class="fb-daily-karte-kopf"><span class="fb-label">DAILY CHECKOUT · ' + esc(heute.split("-").reverse().join(".")) + '</span>' +
-      '<span class="fb-daily-serie-chip">' + (serie.aktuell > 0 ? "🔥 " + serie.aktuell + " Tage" : "Serie starten") + '</span></span>' +
-      '<strong>' + (alle ? "Alle drei Aufgaben gelöst" : "Drei Checkouts warten auf dich") + '</strong>' +
-      '<span class="fb-daily-stufen">' + stufen + '</span>' +
-      '<span class="fb-daily-karte-fuss">Jetzt spielen <span aria-hidden="true">→</span></span></button>';
+      '<span class="fb-daily-karte-kopf"><span class="fb-label">Daily Checkout · ' + esc(heute.split("-").reverse().join(".")) + '</span>' +
+      '<span class="fb-daily-serie-chip">' + (serie.aktuell > 0 ? "Serie " + serie.aktuell + " Tage" : "Serie starten") + '</span></span>' +
+      '<strong>' + (geloest === L.DAILY_STUFEN.length ? "Alle drei Aufgaben gelöst" : "Drei Checkouts warten auf dich") + '</strong>' +
+      '<small class="fb-daily-karte-sub">' + (geloest ? geloest + " von " + L.DAILY_STUFEN.length + " gelöst" : "Leicht, mittel und schwer – jeden Tag neu") + '</small>' +
+      '<span class="fb-daily-karte-fuss">Spielen <span aria-hidden="true">→</span></span></button>';
   }
 
   function fortschrittKarteHtml() {
@@ -3881,11 +3882,11 @@
     const wl = L.wochenligaTabelle(S.daten, { woche: L.isoWoche(heute) });
     const freeze = L.streakFreezeMoeglich(S.daten, name, heute);
     return '<div class="fb-fortschritt">' +
-      '<div class="fb-fortschritt-karte"><span class="fb-label">STREAK</span><b>' + streak.aktuell + '</b><small>Tage in Folge' + (streak.best > streak.aktuell ? " · Best " + streak.best : "") + '</small>' +
-        (freeze.moeglich ? '<button type="button" class="knopf leise klein" data-aktion="freeze-anwenden">Freeze (' + freeze.kosten + ' Coins)</button>' : '') + '</div>' +
-      '<div class="fb-fortschritt-karte"><span class="fb-label">TAGESZIEL</span><b>' + ziel.wert + ' / ' + ziel.ziel + '</b><small>' + esc(ziel.artName) + ' · ' + esc(name) + '</small><div class="fb-balken"><i style="width:' + ziel.prozent + '%"></i></div></div>' +
-      '<button type="button" class="fb-fortschritt-karte fb-liga-mini" data-aktion="wochenliga-oeffnen"><span class="fb-label">WOCHENLIGA</span><b>' + esc(wl.stufeName) + '</b><small>Platz ' + wl.eigene.platz + ' · ' + wl.eigene.punkte + ' Punkte</small></button>' +
-    '</div>';
+      '<div class="fb-fortschritt-spalte"><span class="fb-label">Streak</span><b>' + streak.aktuell + '</b><small>Tage in Folge' + (streak.best > streak.aktuell ? " · Best " + streak.best : "") + '</small></div>' +
+      '<div class="fb-fortschritt-spalte"><span class="fb-label">Tagesziel</span><b>' + ziel.wert + ' / ' + ziel.ziel + '</b><small>' + esc(ziel.artName) + ' · ' + esc(name) + '</small><div class="fb-balken"><i style="width:' + ziel.prozent + '%"></i></div></div>' +
+      '<button type="button" class="fb-fortschritt-spalte fb-liga-mini" data-aktion="wochenliga-oeffnen"><span class="fb-label">Wochenliga</span><b>' + esc(wl.stufeName) + '</b><small>Platz ' + wl.eigene.platz + ' · ' + wl.eigene.punkte + ' Punkte</small></button>' +
+    '</div>' +
+    (freeze.moeglich ? '<div class="fb-freeze-zeile"><button type="button" class="knopf leise" data-aktion="freeze-anwenden">Freeze (' + freeze.kosten + ' Coins)</button></div>' : '');
   }
 
   function dailyKopfHtml(unter) {
@@ -4155,13 +4156,13 @@
     x.strokeStyle = "rgba(255,255,255,0.05)"; x.lineWidth = 2;
     for (let gx = 0; gx <= 1080; gx += 72) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 1350); x.stroke(); }
     for (let gy = 0; gy <= 1350; gy += 72) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1080, gy); x.stroke(); }
-    x.fillStyle = "#e1251b"; x.fillRect(0, 0, 1080, 16);
+    x.fillStyle = "#e63e4a"; x.fillRect(0, 0, 1080, 16);
     x.textBaseline = "top";
-    x.fillStyle = "#a3a19b"; x.font = '700 30px ' + cond;
+    x.fillStyle = "#a8aab0"; x.font = '700 30px ' + cond;
     x.fillText("FLIGHTBULL JAHRESRÜCKBLICK", 64, 62);
-    x.fillStyle = "#f2f0eb"; x.font = '800 150px ' + cond;
+    x.fillStyle = "#f4f5f7"; x.font = '800 150px ' + cond;
     x.fillText(String(r.jahr), 60, 96);
-    x.fillStyle = "#a3a19b"; x.font = '600 30px ' + body;
+    x.fillStyle = "#a8aab0"; x.font = '600 30px ' + body;
     x.fillText(r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er", 64, 262);
     x.fillStyle = "#26272b"; x.fillRect(64, 316, 952, 2);
     const folien = w.folien.slice(0, 8);
@@ -4169,19 +4170,19 @@
     const zeilenH = Math.min(116, Math.floor((1350 - startY - 56) / Math.max(1, folien.length)));
     folien.forEach(function (f, i) {
       const y = startY + i * zeilenH;
-      x.fillStyle = "#e1251b"; x.fillRect(64, y + 8, 6, zeilenH - 30);
-      x.fillStyle = "#a3a19b"; x.font = '700 24px ' + cond;
+      x.fillStyle = "#e63e4a"; x.fillRect(64, y + 8, 6, zeilenH - 30);
+      x.fillStyle = "#a8aab0"; x.font = '700 24px ' + cond;
       x.fillText(String(f.label).toUpperCase(), 90, y + 4);
       const wert = String(f.wert) + (f.einheit ? " " + f.einheit : "");
-      x.fillStyle = "#f2f0eb"; x.font = '800 ' + (f.motto ? 42 : 50) + 'px ' + cond;
+      x.fillStyle = "#f4f5f7"; x.font = '800 ' + (f.motto ? 42 : 50) + 'px ' + cond;
       x.fillText(wert.length > 36 ? wert.slice(0, 35) + "…" : wert, 90, y + 32);
       if (f.text) {
-        x.fillStyle = "#a3a19b"; x.font = '600 22px ' + body;
+        x.fillStyle = "#a8aab0"; x.font = '600 22px ' + body;
         const txt = String(f.text);
         x.fillText(txt.length > 62 ? txt.slice(0, 61) + "…" : txt, 90, y + 32 + (f.motto ? 48 : 56));
       }
     });
-    x.fillStyle = "#a3a19b"; x.font = '700 24px ' + cond;
+    x.fillStyle = "#a8aab0"; x.font = '700 24px ' + cond;
     x.fillText("FLIGHTBULL · DART SCORER", 64, 1302);
     return c;
   }
@@ -4349,7 +4350,7 @@
     x.strokeStyle = "rgba(255,255,255,0.05)"; x.lineWidth = 2;
     for (let gx = 0; gx <= 1080; gx += 72) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
     for (let gy = 0; gy <= H; gy += 72) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1080, gy); x.stroke(); }
-    x.fillStyle = "#e1251b"; x.fillRect(0, 0, 1080, 16);
+    x.fillStyle = "#e63e4a"; x.fillRect(0, 0, 1080, 16);
     x.textBaseline = "top";
 
     function passend(text, weight, groesse, maxBreite, x0, y0, farbe, minGroesse) {
@@ -4373,25 +4374,25 @@
       return t.replace(/\s+$/, "") + "…";
     }
 
-    x.fillStyle = "#e1251b"; x.fillRect(64, 54, 18, 44);
-    x.fillStyle = "#f2f0eb"; x.font = "800 46px " + cond; x.fillText("FLIGHTBULL", 96, 50);
+    x.fillStyle = "#e63e4a"; x.fillRect(64, 54, 18, 44);
+    x.fillStyle = "#f4f5f7"; x.font = "800 46px " + cond; x.fillText("FLIGHTBULL", 96, 50);
     const statusText = k.art === "abbruch" ? "ABGEBROCHEN" : k.art === "leg" ? "LEG BEENDET" : "SPIEL BEENDET";
-    x.fillStyle = "#a3a19b"; x.font = "700 28px " + cond; x.textAlign = "right";
+    x.fillStyle = "#a8aab0"; x.font = "700 28px " + cond; x.textAlign = "right";
     x.fillText(statusText, 1016, 62);
     x.textAlign = "left";
     x.fillStyle = "#26272b"; x.fillRect(64, 116, 952, 2);
 
     const datumText = datum(spiel.beendet || k.zeitpunkt || new Date().toISOString());
     const meta = ergebnisKarteModusText(spiel) + (k.art === "leg" && k.legNummer ? " · Leg " + k.legNummer : "") + (datumText ? " · " + datumText : "");
-    x.fillStyle = "#a3a19b"; x.font = "700 28px " + cond;
+    x.fillStyle = "#a8aab0"; x.font = "700 28px " + cond;
     x.fillText(elide(meta, "700", 28, 952), 64, 148);
-    passend(ergebnisKarteTitel(k), "800", 104, 952, 64, 196, "#f2f0eb", 54);
+    passend(ergebnisKarteTitel(k), "800", 104, 952, 64, 196, "#f4f5f7", 54);
     const ergebnisZeile = (k.art === "abbruch" || k.art === "leg" ? "Stand: " : "") + ergebnisKarteErgebnisText(k);
-    passend(ergebnisZeile, "700", 42, 952, 64, 316, "#e1251b", 30);
+    passend(ergebnisZeile, "700", 42, 952, 64, 316, "#e63e4a", 30);
     x.fillStyle = "#26272b"; x.fillRect(64, 380, 952, 2);
 
     const scoreLabel = ergebnisEinheit(spiel);
-    x.fillStyle = "#a3a19b"; x.font = "700 22px " + cond;
+    x.fillStyle = "#a8aab0"; x.font = "700 22px " + cond;
     x.textAlign = "left"; x.fillText("SPIELER", 64, 396);
     x.textAlign = "right"; x.fillText(scoreLabel.toUpperCase(), 1016, 396); x.textAlign = "left";
     const legGewinnerName = k.art === "leg" ? (k.legGewinner || "") : "";
@@ -4400,20 +4401,20 @@
       const y = ySpieler + i * rowH;
       const name = ergebnisKarteName(p, i);
       const istSieger = (siegerName && name === siegerName && spiel.modus !== "x01-teams") || (k.art === "leg" && legGewinnerName === name);
-      x.fillStyle = istSieger ? "#e1251b" : "#26272b";
+      x.fillStyle = istSieger ? "#e63e4a" : "#26272b";
       x.fillRect(64, y + 10, 6, rowH - 24);
-      passend(name, "700", 46, 700, 88, y + 12, istSieger ? "#f2f0eb" : "#d8d6d0", 28);
+      passend(name, "700", 46, 700, 88, y + 12, istSieger ? "#f4f5f7" : "#d8d9dd", 28);
       const unter = [];
       if (p.bot) unter.push("Bot");
       if (p.handicapStart != null) unter.push("Start " + p.handicapStart);
       else if (p.extraDarts) unter.push((3 + p.extraDarts) + " Darts/Aufnahme");
       if (k.art === "abbruch" && spiel.modus === "x01" && typeof p.punkte === "number") unter.push("Rest " + p.punkte);
       if (unter.length) {
-        x.fillStyle = "#a3a19b"; x.font = "600 21px " + body;
+        x.fillStyle = "#a8aab0"; x.font = "600 21px " + body;
         x.fillText(elide(unter.join(" · "), "600", 21, 700, body), 88, y + 64);
       }
       x.textAlign = "right";
-      x.fillStyle = istSieger ? "#f2f0eb" : "#a3a19b";
+      x.fillStyle = istSieger ? "#f4f5f7" : "#a8aab0";
       x.font = "800 64px " + cond;
       x.fillText(String(ergebnisKennzahl(spiel, p)), 1016, y + 8);
       x.textAlign = "left";
@@ -4423,15 +4424,15 @@
     let y = yNachSpieler;
     if (hcText) {
       x.fillStyle = "#141518"; x.fillRect(64, y, 952, 46);
-      x.fillStyle = "#e1251b"; x.fillRect(64, y, 6, 46);
-      x.fillStyle = "#e1251b"; x.font = "700 23px " + cond;
+      x.fillStyle = "#e63e4a"; x.fillRect(64, y, 6, 46);
+      x.fillStyle = "#e63e4a"; x.font = "700 23px " + cond;
       x.fillText(elide(hcText, "700", 23, 910), 86, y + 12);
       y += 62;
     }
-    x.fillStyle = "#e1251b"; x.font = "700 24px " + cond;
+    x.fillStyle = "#e63e4a"; x.font = "700 24px " + cond;
     x.fillText("STATISTIK", 64, y);
     const colName = 64, colAvg = 360, colCheck = 540, colTurn = 720;
-    x.fillStyle = "#a3a19b"; x.font = "700 20px " + cond;
+    x.fillStyle = "#a8aab0"; x.font = "700 20px " + cond;
     x.fillText("SPIELER", colName, yStatsKopf);
     x.fillText("AVG", colAvg, yStatsKopf);
     x.fillText("CHECKOUT", colCheck, yStatsKopf);
@@ -4446,7 +4447,7 @@
       const cq = st.checkoutVersuche ? (st.checkouts || 0) / st.checkoutVersuche : null;
       const turn = st.beste ? st.beste : null;
       const besteDarts = ergebnisBesteDarts(spiel, p.name);
-      x.fillStyle = "#f2f0eb"; x.font = "600 30px " + cond;
+      x.fillStyle = "#f4f5f7"; x.font = "600 30px " + cond;
       x.fillText(elide(name, "600", 30, 270), colName, yy + 14);
       x.font = "700 34px " + cond;
       x.fillText(avg != null ? avg.toFixed(1).replace(".", ",") : "–", colAvg, yy + 12);
@@ -4457,7 +4458,7 @@
       yy += 60;
     });
     x.fillStyle = "#26272b"; x.fillRect(64, H - 104, 952, 2);
-    x.fillStyle = "#a3a19b"; x.font = "700 24px " + cond;
+    x.fillStyle = "#a8aab0"; x.font = "700 24px " + cond;
     x.fillText("FLIGHTBULL · DART SCORER", 64, H - 72);
     x.textAlign = "right";
     x.fillText(datumText || "FLIGHTBULL", 1016, H - 72);
@@ -4844,20 +4845,16 @@
     return '<section class="home fb-home">' +
       '<div class="fb-hero">' +
         '<img class="fb-logo" src="flightbull-mark-white.svg" alt="FlightBull Logo">' +
-        '<div class="fb-hero-text"><h1 class="fb-wort">FLIGHTBULL</h1>' +
-        '<p class="fb-unter">DART SCORER · V ' + VERSION + '</p></div>' +
+        '<div class="fb-hero-text"><p class="fb-wort">FLIGHTBULL</p>' +
+        '<p class="fb-unter">Dart Scorer · Version ' + VERSION + '</p></div>' +
       '</div>' +
       weiterKarteHtml() +
-      fortschrittKarteHtml() +
-      dailyKarteHtml() +
-      '<button type="button" class="fb-hauptaktion" data-aktion="scorer-oeffnen">' +
-        '<span class="fb-haupt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>' +
-        '<span class="fb-haupt-text"><span class="fb-label">AUTO-SCORING</span><strong>Kamera-Scorer verbinden</strong><small>Treffer automatisch eintragen · 3 Kameras · ohne Tippen</small></span>' +
-        '<span class="fb-pfeil" aria-hidden="true">→</span>' +
-      '</button>' +
-      '<p class="fb-abschnitt">MODI</p>' +
+      '<div class="fb-start-kopf"><h1>Spiel starten</h1><p>Wähle einen Modus und wirf los.</p></div>' +
       '<div class="home-modi fb-modi">' +
         modusZeile("x01") + modusZeile("cricket") + kategorieZeile("training") + kategorieZeile("group") +
+      '</div>' +
+      '<h2 class="fb-abschnitt">Weitere Modi</h2>' +
+      '<div class="home-modi fb-mehr">' +
         '<button type="button" class="modus-zeile online-einstieg" data-aktion="online-oeffnen">' +
           '<span class="mz-ico" aria-hidden="true">' + ICONS.online + '</span>' +
           '<span class="mz-text"><span class="mz-titel">Online spielen</span><span class="mz-sub">Online-Raum &amp; Live-Lobby für die Gruppe · Beta</span></span>' +
@@ -4869,8 +4866,16 @@
           '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
         '</button>' +
       '</div>' +
+      '<h2 class="fb-abschnitt">Dein Fortschritt</h2>' +
+      fortschrittKarteHtml() +
+      dailyKarteHtml() +
       wrappedEinstiegHtml() +
-      '<p class="fb-fussnote">Ohne Scorer: Modus antippen und von Hand eintragen. Auto-Scoring ist der Hauptweg.</p>' +
+      '<button type="button" class="modus-zeile fb-scorer-zeile" data-aktion="scorer-oeffnen">' +
+        '<span class="mz-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>' +
+        '<span class="mz-text"><span class="mz-titel">Kamera-Scorer</span><span class="mz-sub">Würfe automatisch eintragen lassen</span></span>' +
+        '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
+      '</button>' +
+      '<p class="fb-fussnote">Auto-Scoring ist optional. Alle Modi funktionieren auch von Hand.</p>' +
     '</section>';
   }
 
@@ -7827,9 +7832,9 @@
 
   function designKarteHtml() {
     return '<div class="karte design-karte"><h2>Design</h2>' +
-      '<p class="hinweis">Ein Design: FlightBull in Schwarz, Weiß und Rot. Flache Kacheln, kondensierte Zahlen, dezentes Raster.</p>' +
+      '<p class="hinweis">Ein Design: FlightBull in Schwarz, Weiß und Rot. Ruhige Flächen, große Schrift und ein klares Raster.</p>' +
       '<div class="design-grid">' +
-        '<div class="design-wahl aktiv" style="--pv-bg:#08090a;--pv-karte:#101113;--pv-akzent:#e1251b;--pv-gold:#f2f0eb;--pv-text:#f2f0eb">' +
+        '<div class="design-wahl aktiv" style="--pv-bg:#08090a;--pv-karte:#101113;--pv-akzent:#e63e4a;--pv-gold:#f4f5f7;--pv-text:#f4f5f7">' +
           '<span class="dw-vorschau"><span class="dw-zeilen"><i></i><i></i><i></i></span><span class="dw-punkt a"></span><span class="dw-punkt b"></span></span>' +
           '<span class="dw-name">FlightBull</span><span class="dw-layout">Technik · Schwarz / Weiß / Rot</span>' +
         '</div>' +
@@ -10144,6 +10149,9 @@
     });
   });
 
+  document.addEventListener("toggle", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("bot-katalog")) S.botKatalogOffen = !!e.target.open;
+  }, true);
   document.addEventListener("input", function (e) {
     const id = e.target.id;
     if (id === "wettEinsatz") {
