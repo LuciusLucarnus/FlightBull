@@ -1,0 +1,12 @@
+.venv/
+daten/
+build/
+__pycache__/
+*.spec
+*.log
+*.pid
+handy-app/build/
+handy-app/assets/
+keystore.properties
+*.jks
+*.keystore

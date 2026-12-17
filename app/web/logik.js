@@ -1,0 +1,5645 @@
+/* FlightBull – reine Spiellogik.
+   Läuft im Browser (window.Logik) und in Node für die Tests. */
+(function (root, factory) {
+  const Logik = factory();
+  if (typeof module === "object" && module.exports) module.exports = Logik;
+  else root.Logik = Logik;
+})(typeof globalThis !== "undefined" ? globalThis : this, function () {
+  "use strict";
+
+  const SEGMENTE = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+  const CRICKET_ZAHLEN = [20, 19, 18, 17, 16, 15, 25];
+  const UHR_ZIELE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25];
+  const KILLER_ZAHLEN = [20, 19, 18, 17, 16, 15, 14, 13];
+  const KILLER_LEBEN = 5;
+  const TRAINING121_START = 121;
+  const TRAINING121_DARTS = 9;
+  const TRAINING121_VERSUCHE = 10;
+  const BOBS_START = 27;
+  const CATCH_VON = 61;
+  const CATCH_BIS = 100;
+  const SHANGHAI_RUNDEN = 20;
+  const FESTE_MODI = ["shanghai", "bobs27", "catch40", "training121"];
+  const WURFBILD_MODI = ["x01", "clock", "bobs27", "catch40", "shanghai", "training121"];
+  const HANDICAP_MAX_EXTRA = 2;
+  const ZUG_ENDE_SEKUNDEN = 4;
+
+  function istFesterModus(modus) {
+    return FESTE_MODI.indexOf(modus) >= 0;
+  }
+
+  function leererWurfbild() {
+    return { gesamt: 0, daneben: 0, seg: {} };
+  }
+
+  function dartsProAufnahme(spiel, p) {
+    if (!spiel || spiel.modus !== "x01" || !p) return 3;
+    const extra = Math.max(0, Math.min(HANDICAP_MAX_EXTRA, Math.floor(Number(p.extraDarts) || 0)));
+    return 3 + extra;
+  }
+
+  const MODUS_NAME = {
+    x01: "501/301",
+    cricket: "Cricket",
+    clock: "Around the Clock",
+    killer: "Killer",
+    elimination: "Elimination",
+    shanghai: "Shanghai",
+    bobs27: "Bob's 27",
+    catch40: "Catch 40",
+    "x01-teams": "X01 Teams",
+    training121: "121"
+  };
+
+  function modusName(spiel) {
+    if (!spiel) return "";
+    const e = spiel.einstellungen || {};
+    if (spiel.modus === "clock" && e.nurDoppel) return "Doppel-Training";
+    if (spiel.modus === "cricket" && e.variante === "cutthroat") return "Cricket · Cut Throat";
+    return MODUS_NAME[spiel.modus] || spiel.modus || "";
+  }
+
+  function istTeamModus(spiel) {
+    return !!spiel && spiel.modus === "x01-teams";
+  }
+
+  function teamPunkte(spiel, team, wert) {
+    spiel.spieler.forEach(function (p, i) { if (i % 2 === team) p.punkte = wert; });
+  }
+
+  function teamEingestiegen(spiel, team, an) {
+    spiel.spieler.forEach(function (p, i) { if (i % 2 === team) p.eingestiegen = !!an; });
+  }
+
+  function teamLegs(spiel, team) {
+    return spiel.spieler.reduce(function (summe, p, i) {
+      return summe + (i % 2 === team ? p.legs || 0 : 0);
+    }, 0);
+  }
+
+  function alleFertig(spiel) {
+    return spiel.spieler.every(function (p) { return !!p.fertig; });
+  }
+
+  function besterIndex(spiel, feld) {
+    let best = 0;
+    spiel.spieler.forEach(function (p, i) {
+      if ((p[feld] || 0) > (spiel.spieler[best][feld] || 0)) best = i;
+    });
+    return best;
+  }
+
+  function spielerRaus(spiel, p) {
+    if (spiel.modus === "killer") return p.leben <= 0;
+    if (istFesterModus(spiel.modus)) return !!p.fertig;
+    return false;
+  }
+
+  /* ---------- Bots ---------- */
+
+  const BOT_STUFEN = {
+    1: { name: "Leicht", sigma: 28, doppel: 1, checkout: 1, elo: 900 },
+    2: { name: "Mittel", sigma: 17, doppel: 1, checkout: 1, elo: 1200 },
+    3: { name: "Stark", sigma: 9, doppel: 1, checkout: 1, elo: 1500 }
+  };
+
+  /* Benannte Bot-Reihe: eigene Namen, Profile und klar steigende Stärke.
+     sigma = Streuung in mm (kleiner = genauer), doppel = Doppel-Trefferfaktor,
+     checkout = Checkout-Qualität (wirkt auf Finishes). Elo bleibt fest. */
+  const BOT_REIHE = [
+    { name: "Milo Mücke", elo: 760, stufe: 1, sigma: 40, doppel: 0.45, checkout: 0.55, profil: "Frisch am Board. Wirft gern auf die 20, landet aber oft daneben." },
+    { name: "Toni Tüftler", elo: 850, stufe: 1, sigma: 33, doppel: 0.55, checkout: 0.65, profil: "Probiert jeden Checkout-Weg aus – auch wenn der Umweg länger ist." },
+    { name: "Lena Locker", elo: 950, stufe: 1, sigma: 26, doppel: 0.68, checkout: 0.78, profil: "Nimmt jeden Wurf mit Humor. Trifft öfter, sobald sie warmgelaufen ist." },
+    { name: "Ben Bumerang", elo: 1050, stufe: 2, sigma: 21.5, doppel: 0.8, checkout: 0.86, profil: "Wirft schnell und findet meistens zurück ins Feld. Solider Freizeitgegner." },
+    { name: "Nora Nervenstark", elo: 1150, stufe: 2, sigma: 18, doppel: 0.95, checkout: 0.95, profil: "Bleibt unter Druck ruhig. Ihre Doppel sitzen öfter als ihr Scoring." },
+    { name: "Paul Präzise", elo: 1250, stufe: 2, sigma: 14.5, doppel: 1.0, checkout: 1.0, profil: "Sauberer Wurf, klare Linie. Kaum Streuung, aber wenig Risiko." },
+    { name: "Sven Scharf", elo: 1350, stufe: 3, sigma: 12.5, doppel: 1.1, checkout: 1.05, profil: "Zielt auf die Triples und bestraft kleine Fehler sofort." },
+    { name: "Mara Meisterhand", elo: 1450, stufe: 3, sigma: 10.5, doppel: 1.18, checkout: 1.1, profil: "Erfahrene Vereinspielerin. Scoret konstant und checkt zuverlässig." },
+    { name: "Kai Kontrolliert", elo: 1540, stufe: 3, sigma: 9.6, doppel: 1.22, checkout: 1.12, profil: "Spielt jedes Leg ruhig herunter und lässt sich nicht aus der Fassung bringen." },
+    { name: "Ida Eisern", elo: 1630, stufe: 3, sigma: 9.0, doppel: 1.26, checkout: 1.15, profil: "Harte Finishes, kühler Kopf. Doppel sind ihre Spezialität." },
+    { name: "Oskar Ohnefehler", elo: 1720, stufe: 3, sigma: 8.6, doppel: 1.3, checkout: 1.17, profil: "Kaum Busts, kaum Streuung. Gegen ihn muss man selbst fehlerfrei spielen." },
+    { name: "Zara Zen", elo: 1810, stufe: 3, sigma: 7.9, doppel: 1.34, checkout: 1.18, profil: "Die stärkste Hausmarke: präzise auf die 20, eiskalt auf die Doppel." }
+  ];
+
+  /* Pro-Bots nach öffentlichen Saisonwerten (OcheData 2025/2026, Sporting News 2025).
+     avg = 3-Dart-Average, checkoutQuote in %, rate180 = 180er pro Leg.
+     Werte sind Näherungen; naeherung markiert geschätzte Einzelwerte. */
+  const PRO_BOTS = [
+    { name: "Luke Littler", elo: 1880, sigma: 6.9, doppel: 1.45, checkout: 1.12, avg: 101.04, checkoutQuote: 43.9, rate180: 0.445, quelle: "OcheData 2025/2026", naeherung: false, naeherungHinweis: "", profil: "Junger Weltklassespieler: höchster Average, viele 180er, eiskalter Checkout." },
+    { name: "Luke Humphries", elo: 1825, sigma: 7.2, doppel: 1.42, checkout: 1.1, avg: 98.78, checkoutQuote: 41.3, rate180: 0.337, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Weltmeister 2024: konstant hoher Score und starke Finishes." },
+    { name: "Gian van Veen", elo: 1818, sigma: 7.3, doppel: 1.46, checkout: 1.14, avg: 98.54, checkoutQuote: 46.5, rate180: 0.30, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "180-Rate geschätzt", profil: "Niederländisches Ausnahmetalent mit sehr hoher Checkout-Quote." },
+    { name: "Gerwyn Price", elo: 1812, sigma: 7.3, doppel: 1.4, checkout: 1.1, avg: 98.43, checkoutQuote: 41.7, rate180: 0.318, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Der „Iceman“: wuchtiger Score und routinierte Doppel." },
+    { name: "Stephen Bunting", elo: 1808, sigma: 7.35, doppel: 1.38, checkout: 1.08, avg: 98.39, checkoutQuote: 40.0, rate180: 0.28, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "Checkout-Quote und 180-Rate geschätzt", profil: "„The Bullet“: schneller Rhythmus und starkes Scoring." },
+    { name: "Josh Rock", elo: 1804, sigma: 7.35, doppel: 1.38, checkout: 1.08, avg: 98.36, checkoutQuote: 40.3, rate180: 0.29, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "180-Rate geschätzt", profil: "„Rocky“: jung, aggressiv, viele 180er." },
+    { name: "Chris Dobey", elo: 1788, sigma: 7.5, doppel: 1.33, checkout: 1.05, avg: 97.87, checkoutQuote: 35.0, rate180: 0.30, quelle: "OcheData 2025/2026", naeherung: true, naeherungHinweis: "180-Rate geschätzt; Average 2026, Checkout-Quote 2025", profil: "„Hollywood“: konstantes Scoring und ruhige Finishes." },
+    { name: "Gary Anderson", elo: 1782, sigma: 7.55, doppel: 1.33, checkout: 1.05, avg: 97.63, checkoutQuote: 40.4, rate180: 0.25, quelle: "OcheData 2026", naeherung: true, naeherungHinweis: "180-Rate geschätzt; Average 2026", profil: "„The Flying Scotsman“: erfahrener Champion mit sauberem Wurf." },
+    { name: "Michael van Gerwen", elo: 1768, sigma: 7.65, doppel: 1.38, checkout: 1.1, avg: 97.08, checkoutQuote: 42.3, rate180: 0.286, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "Niederländische Legende: hohes Tempo und gefürchtete Checkouts." },
+    { name: "Rob Cross", elo: 1748, sigma: 7.8, doppel: 1.31, checkout: 1.05, avg: 96.22, checkoutQuote: 40.7, rate180: 0.220, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "„Voltage“: ehemaliger Weltmeister mit starker Konstanz." },
+    { name: "Damon Heta", elo: 1735, sigma: 7.95, doppel: 1.34, checkout: 1.08, avg: 95.8, checkoutQuote: 43.6, rate180: 0.222, quelle: "OcheData 2025", naeherung: true, naeherungHinweis: "Average geschätzt", profil: "„The Heat“: publikumsnah und stark auf die Doppel." },
+    { name: "Nathan Aspinall", elo: 1728, sigma: 8.0, doppel: 1.3, checkout: 1.05, avg: 95.81, checkoutQuote: 38.5, rate180: 0.371, quelle: "OcheData 2025", naeherung: false, naeherungHinweis: "", profil: "„The Asp“: kämpferisch, viele 180er, unangenehmer Gegner." }
+  ];
+
+  const PRO_BOT_HINWEIS = "Werte beruhen auf öffentlichen Statistiken (OcheData 2025/2026, Sporting News) und sind Näherungen.";
+
+  function botReihe() {
+    return BOT_REIHE.map(function (b) { return Object.assign({ pro: false, bot: true, stufeName: BOT_STUFEN[b.stufe].name }, b); });
+  }
+
+  function proBots() {
+    return PRO_BOTS.map(function (b) { return Object.assign({ pro: true, bot: true, stufe: 3, stufeName: "Profi" }, b); });
+  }
+
+  function botInfo(name) {
+    const roh = String(name || "").trim();
+    const m = /^Bot (Leicht|Mittel|Stark)(?: \d+)?$/.exec(roh);
+    if (m) {
+      const stufe = m[1] === "Leicht" ? 1 : m[1] === "Stark" ? 3 : 2;
+      const s = BOT_STUFEN[stufe];
+      return { name: roh, stufe: stufe, stufeName: m[1], elo: s.elo, sigma: s.sigma, doppel: s.doppel, checkout: s.checkout, pro: false, profil: "", quelle: "" };
+    }
+    const alle = BOT_REIHE.concat(PRO_BOTS);
+    for (let i = 0; i < alle.length; i++) {
+      if (alle[i].name === roh) {
+        const b = alle[i];
+        const pro = !!(b.avg || b.checkoutQuote || b.rate180);
+        return Object.assign({ stufe: pro ? 3 : 2 }, b, { bot: true, pro: pro, stufeName: pro ? "Profi" : BOT_STUFEN[b.stufe].name });
+      }
+    }
+    return null;
+  }
+
+  function istBotName(name) {
+    return !!botInfo(name);
+  }
+
+  function botName(stufe, vorhandene) {
+    const nr = BOT_STUFEN[Number(stufe)] ? Number(stufe) : 2;
+    const basis = "Bot " + BOT_STUFEN[nr].name;
+    const namen = (vorhandene || []).map(function (n) { return typeof n === "string" ? n : (n && n.name) || ""; });
+    if (namen.indexOf(basis) < 0) return basis;
+    for (let i = 2; i < 100; i++) {
+      if (namen.indexOf(basis + " " + i) < 0) return basis + " " + i;
+    }
+    return basis + " " + Date.now();
+  }
+
+  /* Würde ein Dart an dieser Stelle (Millimeter, Mitte = 0,0, y nach oben) landen? */
+  function feldAusWurf(x, y) {
+    const r = Math.hypot(x, y);
+    if (r > 170) return { daneben: true };
+    const winkel = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+    const idx = Math.floor((winkel + 9) / 18) % 20;
+    const seg = SEGMENTE[idx];
+    if (r <= 6.35) return { segment: 25, mult: 2 };
+    if (r <= 15.9) return { segment: 25, mult: 1 };
+    if (r > 162) return { segment: seg, mult: 2 };
+    if (r >= 99 && r <= 107) return { segment: seg, mult: 3 };
+    return { segment: seg, mult: 1 };
+  }
+
+  function botZiel(spiel, p) {
+    if (spiel.modus === "x01" || spiel.modus === "elimination" || spiel.modus === "x01-teams") {
+      if (spiel.einstellungen.doubleIn && !p.eingestiegen) return { segment: 20, mult: 2 };
+      const weg = checkout(p.punkte, spiel.einstellungen.doubleOut);
+      if (weg) return { segment: weg[0].segment, mult: weg[0].mult };
+      return { segment: 20, mult: 3 };
+    }
+    if (spiel.modus === "shanghai") {
+      const ziel = p.ziel || 1;
+      if (!p.shS) return { segment: ziel, mult: 1 };
+      if (!p.shD) return { segment: ziel, mult: 2 };
+      return { segment: ziel, mult: 3 };
+    }
+    if (spiel.modus === "bobs27") {
+      if (p.ziel <= 19) return { segment: p.ziel + 1, mult: 2 };
+      return { segment: 25, mult: 2 };
+    }
+    if (spiel.modus === "catch40" || spiel.modus === "training121") {
+      const weg = checkout(p.punkte, true);
+      if (weg) return { segment: weg[0].segment, mult: weg[0].mult };
+      return { segment: 20, mult: 3 };
+    }
+    if (spiel.modus === "cricket") {
+      for (let i = 0; i < CRICKET_ZAHLEN.length; i++) {
+        const n = CRICKET_ZAHLEN[i];
+        if ((p.marks[String(n)] || 0) < 3) return { segment: n, mult: n === 25 ? 2 : 3 };
+      }
+      for (let i = 0; i < CRICKET_ZAHLEN.length; i++) {
+        const n = CRICKET_ZAHLEN[i];
+        const offen = spiel.spieler.some(function (q, j) {
+          return j !== spiel.aktiv && (q.marks[String(n)] || 0) < 3;
+        });
+        if (offen) return { segment: n, mult: n === 25 ? 2 : 3 };
+      }
+      return { segment: 20, mult: 3 };
+    }
+    if (spiel.modus === "clock") {
+      const ziel = UHR_ZIELE[p.ziel];
+      if (ziel == null) return { segment: 20, mult: 1 };
+      const doppel = !!spiel.einstellungen.nurDoppel;
+      if (ziel === 25) return { segment: 25, mult: doppel ? 2 : 1 };
+      return { segment: ziel, mult: doppel ? 2 : 1 };
+    }
+    if (spiel.modus === "killer") {
+      if (!p.killer) return { segment: p.zahl, mult: 1 };
+      let opfer = null;
+      spiel.spieler.forEach(function (q, i) {
+        if (i === spiel.aktiv || q.leben <= 0) return;
+        if (!opfer || q.leben < opfer.leben) opfer = q;
+      });
+      if (opfer) return { segment: opfer.zahl, mult: 3 };
+      return { segment: p.zahl, mult: 1 };
+    }
+    return { segment: 20, mult: 1 };
+  }
+
+  function zufallGauss(rng) {
+    let u = 0;
+    let v = 0;
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  }
+
+  /** Ein Dart eines Bots. rng ist optional (für Tests). */
+  function botWurf(spiel, rng) {
+    const zufall = typeof rng === "function" ? rng : Math.random;
+    const p = spiel.spieler[spiel.aktiv];
+    if (!p) return { daneben: true };
+    const info = botInfo(p.name);
+    const stufe = BOT_STUFEN[p.stufe] ? p.stufe : (info && BOT_STUFEN[info.stufe] ? info.stufe : 2);
+    const basis = BOT_STUFEN[stufe];
+    const sigma = info && typeof info.sigma === "number" ? info.sigma : basis.sigma;
+    const doppelF = info && typeof info.doppel === "number" ? info.doppel : 1;
+    const checkoutF = info && typeof info.checkout === "number" ? info.checkout : 1;
+    const ziel = botZiel(spiel, p);
+    let r = 0;
+    let winkel = 0;
+    if (ziel.segment === 25) {
+      r = 0;
+      winkel = zufall() * 360;
+    } else {
+      const idx = SEGMENTE.indexOf(ziel.segment);
+      winkel = (idx < 0 ? 0 : idx) * 18;
+      r = ziel.mult === 3 ? 103 : ziel.mult === 2 ? 166 : 130;
+    }
+    const a = (winkel * Math.PI) / 180;
+    const sigmaEff = ziel.mult === 2 ? sigma / Math.max(0.25, doppelF * checkoutF) : sigma;
+    const x = Math.sin(a) * r + zufallGauss(zufall) * sigmaEff;
+    const y = Math.cos(a) * r + zufallGauss(zufall) * sigmaEff;
+    return feldAusWurf(x, y);
+  }
+
+  /* ---------- Elo wie im Schach ---------- */
+
+  const ELO_START = 1200;
+  const ELO_K = 32;
+  const ELO_K_NEU = 40;
+  const ELO_NEU_SPIELE = 10;
+
+  function eloStart(name) {
+    const info = botInfo(name);
+    if (info) {
+      if (typeof info.elo === "number") return info.elo;
+      return info.stufe === 1 ? 900 : info.stufe === 3 ? 1500 : 1200;
+    }
+    return ELO_START;
+  }
+
+  function eloErwartung(a, b) {
+    return 1 / (1 + Math.pow(10, (b - a) / 400));
+  }
+
+  function eloK(spiele) {
+    return spiele < ELO_NEU_SPIELE ? ELO_K_NEU : ELO_K;
+  }
+
+  /* Elo-Ligen (Ränge): Jede Liga beginnt ab einer festen Elo-Zahl. */
+  const ELOLIGEN = [
+    { key: "bronze", name: "Bronze", ab: 0 },
+    { key: "silber", name: "Silber", ab: 1050 },
+    { key: "gold", name: "Gold", ab: 1150 },
+    { key: "platin", name: "Platin", ab: 1300 },
+    { key: "diamant", name: "Diamant", ab: 1450 },
+    { key: "legende", name: "Legende", ab: 1600 }
+  ];
+
+  function eloLiga(elo) {
+    const wert = Math.round(Number(elo) || 0);
+    let index = 0;
+    for (let i = 0; i < ELOLIGEN.length; i++) {
+      if (wert >= ELOLIGEN[i].ab) index = i;
+    }
+    const liga = ELOLIGEN[index];
+    const naechste = ELOLIGEN[index + 1] || null;
+    return {
+      key: liga.key,
+      name: liga.name,
+      ab: liga.ab,
+      index: index,
+      anzahl: ELOLIGEN.length,
+      naechste: naechste ? { key: naechste.key, name: naechste.name, ab: naechste.ab } : null,
+      bis: naechste ? Math.max(0, naechste.ab - wert) : 0,
+      fortschritt: naechste ? Math.max(0, Math.min(1, (wert - liga.ab) / (naechste.ab - liga.ab))) : 1
+    };
+  }
+
+  function eloLigen() {
+    return ELOLIGEN.map(function (l, i) {
+      return {
+        key: l.key,
+        name: l.name,
+        ab: l.ab,
+        bis: i + 1 < ELOLIGEN.length ? ELOLIGEN[i + 1].ab - 1 : null
+      };
+    });
+  }
+
+  /**
+   * Rechnet alle Elo-Zahlen aus dem Verlauf neu. So bleibt Elo immer
+   * passend, auch wenn ein Spiel gelöscht wird. Mehrspieler: Der Sieger
+   * gewinnt gegen jeden anderen, die übrigen Spieler trennen sich unentschieden.
+   * Bots haben je nach Stärke eine feste Elo und ändern sie nie.
+   */
+  function eloBerechnen(verlauf) {
+    const spieler = {};
+    function eintrag(name) {
+      if (!spieler[name]) {
+        const start = eloStart(name);
+        spieler[name] = {
+          name: name,
+          elo: start,
+          start: start,
+          hoechstes: start,
+          spiele: 0,
+          siege: 0,
+          bot: istBotName(name),
+          verlauf: []
+        };
+      }
+      return spieler[name];
+    }
+    const spiele = (verlauf || [])
+      .map(function (g, i) { return { g: g, i: i }; })
+      .sort(function (a, b) {
+        const ta = String((a.g && a.g.beendet) || "");
+        const tb = String((b.g && b.g.beendet) || "");
+        if (ta !== tb) return ta < tb ? -1 : 1;
+        return b.i - a.i;
+      });
+    spiele.forEach(function (eintragG) {
+      const g = eintragG.g;
+      if (!g) return;
+      // Unrated-Spiele (Elo aus, z. B. gegen Freunde) und Team-Spiele bleiben im
+      // Verlauf, zählen aber nicht für Rangliste, Ligen und Spielzahlen.
+      if (g.elo === false || g.modus === "x01-teams") return;
+      const namen = [];
+      (g.spieler || []).forEach(function (p) {
+        if (p && p.name && namen.indexOf(p.name) < 0) namen.push(p.name);
+      });
+      namen.forEach(function (n) { eintrag(n); });
+      if (namen.length < 2) {
+        namen.forEach(function (n) {
+          const e = spieler[n];
+          e.spiele += 1;
+          if (g.sieger === n) e.siege += 1;
+        });
+        return;
+      }
+      const vorher = {};
+      const k = {};
+      const delta = {};
+      namen.forEach(function (n) {
+        vorher[n] = spieler[n].elo;
+        k[n] = eloK(spieler[n].spiele);
+        delta[n] = 0;
+      });
+      for (let i = 0; i < namen.length; i++) {
+        for (let j = i + 1; j < namen.length; j++) {
+          const a = namen[i];
+          const b = namen[j];
+          let sa = 0.5;
+          if (g.sieger === a) sa = 1;
+          else if (g.sieger === b) sa = 0;
+          const ea = eloErwartung(vorher[a], vorher[b]);
+          // Bots behalten ihre feste Elo (Leicht 900, Mittel 1200, Stark 1500).
+          if (!spieler[a].bot) delta[a] += k[a] * (sa - ea);
+          if (!spieler[b].bot) delta[b] += k[b] * ((1 - sa) - (1 - ea));
+        }
+      }
+      namen.forEach(function (n) {
+        const e = spieler[n];
+        e.spiele += 1;
+        if (g.sieger === n) e.siege += 1;
+        const neu = e.bot ? e.start : Math.round(vorher[n] + delta[n]);
+        e.elo = neu;
+        if (neu > e.hoechstes) e.hoechstes = neu;
+        e.verlauf.push({
+          spielId: g.id || null,
+          datum: g.beendet || g.gestartet || null,
+          modus: g.modus || null,
+          delta: neu - vorher[n],
+          elo: neu,
+          gegner: namen.filter(function (x) { return x !== n; })
+        });
+      });
+    });
+    const liste = Object.keys(spieler).map(function (k) { return spieler[k]; }).sort(function (a, b) {
+      if (b.elo !== a.elo) return b.elo - a.elo;
+      if (b.siege !== a.siege) return b.siege - a.siege;
+      if (b.spiele !== a.spiele) return b.spiele - a.spiele;
+      return a.name.localeCompare(b.name, "de");
+    });
+    return { spieler: spieler, liste: liste, start: ELO_START };
+  }
+
+  /**
+   * Automatische Handicap-Vorgabe aus Elo.
+   * Vorgabe = runde(Elountererschied / 2); der schwächere Spieler bekommt die
+   * Vorgabe als niedrigeren Startrest (z. B. 501 - 90 = 411). Ohne Elo-Daten
+   * (Spieler ohne gewertete Spiele, die keine Bots sind) bleibt der Vorschlag leer.
+   */
+  function eloHandicap(verlauf, spielerListe, startWert) {
+    const start = Math.max(2, Math.floor(Number(startWert) || 501));
+    const liste = Array.isArray(spielerListe) ? spielerListe : [];
+    const basis = { ok: false, grund: "spieler", start: start, spieler: {}, fehlend: [], eloDiff: 0, vorgabe: 0, hatVorgabe: false, staerker: null, schwaecher: null };
+    if (liste.length < 2) return basis;
+    const berechnet = eloBerechnen(verlauf);
+    const daten = {};
+    const fehlend = [];
+    for (let i = 0; i < liste.length; i++) {
+      const p = liste[i];
+      const name = String(typeof p === "string" ? p : (p && p.name) || "").trim();
+      if (!name) return basis;
+      const bot = !!(p && typeof p === "object" && (p.bot || p.stufe)) || istBotName(name);
+      const eintrag = berechnet.spieler[name];
+      let elo = null;
+      if (eintrag && eintrag.spiele > 0) elo = eintrag.elo;
+      else if (bot) elo = eloStart(name);
+      if (elo == null || !Number.isFinite(Number(elo))) {
+        if (fehlend.indexOf(name) < 0) fehlend.push(name);
+        continue;
+      }
+      daten[name] = { name: name, elo: Math.round(Number(elo)), bot: bot, spiele: eintrag ? eintrag.spiele : 0 };
+    }
+    if (fehlend.length || Object.keys(daten).length !== liste.length) {
+      return Object.assign({}, basis, { grund: "daten", fehlend: fehlend });
+    }
+    const namen = Object.keys(daten);
+    let maxElo = -Infinity;
+    let minElo = Infinity;
+    let staerker = namen[0];
+    let schwaecher = namen[0];
+    namen.forEach(function (n) {
+      if (daten[n].elo > maxElo) { maxElo = daten[n].elo; staerker = n; }
+      if (daten[n].elo < minElo) { minElo = daten[n].elo; schwaecher = n; }
+    });
+    let hatVorgabe = false;
+    namen.forEach(function (n) {
+      const d = daten[n];
+      const diff = Math.max(0, maxElo - d.elo);
+      const wunsch = Math.round(diff / 2);
+      let startRest = start;
+      let vorgabe = 0;
+      if (wunsch > 0) {
+        startRest = Math.max(2, start - wunsch);
+        vorgabe = start - startRest;
+        if (vorgabe > 0) hatVorgabe = true;
+      }
+      d.eloDiff = diff;
+      d.vorgabe = vorgabe;
+      d.startRest = startRest;
+    });
+    return {
+      ok: true,
+      grund: hatVorgabe ? "vorgabe" : "gleichstand",
+      start: start,
+      spieler: daten,
+      fehlend: [],
+      eloDiff: maxElo - minElo,
+      vorgabe: daten[schwaecher].vorgabe,
+      hatVorgabe: hatVorgabe,
+      staerker: staerker,
+      schwaecher: schwaecher
+    };
+  }
+
+  /**
+   * Elo-Verlauf eines Spielers für das Diagramm in der Statistik.
+   * Liefert die gewerteten Spiele in zeitlicher Reihenfolge, den aktuellen
+   * Wert, den Höchstwert und die Veränderung der letzten 10 Spiele.
+   * Unrated- und Team-Spiele zählen nicht mit (wie in eloBerechnen).
+   */
+  function eloVerlauf(verlauf, name, opt) {
+    const n = String(name == null ? "" : name);
+    const berechnet = eloBerechnen(verlauf);
+    const eintrag = berechnet.spieler[n] || null;
+    const maxPunkte = opt && Number(opt.maxPunkte) > 0 ? Math.floor(Number(opt.maxPunkte)) : 0;
+    const alle = eintrag ? eintrag.verlauf.map(function (v) {
+      return {
+        spielId: v.spielId || null,
+        datum: v.datum || null,
+        modus: v.modus || null,
+        elo: Number(v.elo),
+        delta: Number(v.delta) || 0,
+        gegner: Array.isArray(v.gegner) ? v.gegner.slice() : []
+      };
+    }) : [];
+    const punkte = maxPunkte && alle.length > maxPunkte ? alle.slice(alle.length - maxPunkte) : alle;
+    const letzte10 = alle.slice(Math.max(0, alle.length - 10));
+    const delta10 = letzte10.reduce(function (s, p) { return s + p.delta; }, 0);
+    let hinweis = "";
+    if (!eintrag || !alle.length) hinweis = "Noch kein gewertetes Spiel – der Elo-Verlauf startet mit dem ersten Spiel.";
+    else if (alle.length === 1) hinweis = "Erst ein gewertetes Spiel – der Elo-Verlauf erscheint ab dem zweiten Spiel.";
+    return {
+      ok: !!(eintrag && alle.length),
+      name: n,
+      anzahl: alle.length,
+      punkte: punkte,
+      allePunkte: alle.length,
+      start: eintrag ? eintrag.start : eloStart(n),
+      aktuell: eintrag ? eintrag.elo : null,
+      bester: eintrag ? eintrag.hoechstes : null,
+      delta10: delta10,
+      letzte10: letzte10.length,
+      hinweis: hinweis
+    };
+  }
+
+  function klon(o) {
+    return JSON.parse(JSON.stringify(o));
+  }
+
+  function jetzt() {
+    return new Date().toISOString();
+  }
+
+  function neueId(prefix) {
+    return (prefix || "id") + "_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+  }
+
+  function leererStats() {
+    return {
+      aufnahmen: 0,
+      darts: 0,
+      punkte: 0,
+      beste: 0,
+      genau180: 0,
+      ueber100: 0,
+      checkouts: 0,
+      checkoutVersuche: 0,
+      hoechstesFinish: 0
+    };
+  }
+
+  function leereMarks() {
+    const m = {};
+    CRICKET_ZAHLEN.forEach(function (n) { m[String(n)] = 0; });
+    return m;
+  }
+
+  function dartLabel(d) {
+    if (!d || d.daneben) return "Daneben";
+    if (d.segment === 25) return d.mult === 2 ? "D-Bull" : "Bull";
+    return (d.mult === 3 ? "T" : d.mult === 2 ? "D" : "S") + d.segment;
+  }
+
+  function dartWert(d) {
+    if (!d || d.daneben) return 0;
+    return d.segment * d.mult;
+  }
+
+  function istDoppel(d) {
+    return !!d && !d.daneben && d.mult === 2;
+  }
+
+  /* ---------- Checkout ---------- */
+
+  const FINISH_DOPPEL = [20, 16, 8, 12, 10, 18, 14, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1, 25];
+  const START_REIHENFOLGE = [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 25];
+
+  function optionen() {
+    const list = [];
+    START_REIHENFOLGE.forEach(function (s) {
+      [3, 2, 1].forEach(function (m) {
+        if (s === 25 && m === 3) return;
+        list.push({ segment: s, mult: m, score: s * m, label: dartLabel({ segment: s, mult: m }) });
+      });
+    });
+    return list;
+  }
+
+  const OPTIONEN = optionen();
+
+  function startRang(d) {
+    const i = START_REIHENFOLGE.indexOf(d.segment);
+    const mRang = d.mult === 3 ? 0 : d.mult === 2 ? 2 : 4;
+    return i * 10 + mRang;
+  }
+
+  function doppelRang(seg) {
+    const i = FINISH_DOPPEL.indexOf(seg);
+    return i < 0 ? 99 : i;
+  }
+
+  function sortiereRouten(routen) {
+    routen.sort(function (a, b) {
+      if (a.length !== b.length) return a.length - b.length;
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const ra = startRang(a[i]);
+        const rb = startRang(b[i]);
+        if (ra !== rb) return ra - rb;
+      }
+      const da = doppelRang(a[a.length - 1].segment);
+      const db = doppelRang(b[b.length - 1].segment);
+      return da - db;
+    });
+    return routen;
+  }
+
+  const CHECKOUT_WEGE_CACHE = {};
+
+  function checkoutDart(o) {
+    return { label: o.label, score: o.score, segment: o.segment, mult: o.mult };
+  }
+
+  /**
+   * Alle Finish-Wege mit höchstens maxDarts (1 bis 3) Darts, beste zuerst.
+   * @returns {Array<Array<{label:string, score:number, segment:number, mult:number}>>}
+   */
+  function checkoutWege(rest, maxDarts, doubleOut) {
+    const max = Math.max(1, Math.min(3, Math.floor(Number(maxDarts) || 3)));
+    const key = rest + "|" + max + "|" + !!doubleOut;
+    if (Object.prototype.hasOwnProperty.call(CHECKOUT_WEGE_CACHE, key)) return CHECKOUT_WEGE_CACHE[key];
+    if (!Number.isFinite(rest) || rest <= 0 || (doubleOut && rest > 170) || (!doubleOut && rest > 180)) {
+      CHECKOUT_WEGE_CACHE[key] = [];
+      return [];
+    }
+    const routen = [];
+
+    // Ein Dart
+    OPTIONEN.forEach(function (o) {
+      if (o.score !== rest) return;
+      if (doubleOut && o.mult !== 2) return;
+      routen.push([checkoutDart(o)]);
+    });
+
+    // Zwei Darts
+    if (max >= 2 && rest > 1) {
+      OPTIONEN.forEach(function (a) {
+        const rueck = rest - a.score;
+        if (rueck <= 0) return;
+        OPTIONEN.forEach(function (b) {
+          if (b.score !== rueck) return;
+          if (doubleOut && b.mult !== 2) return;
+          routen.push([checkoutDart(a), checkoutDart(b)]);
+        });
+      });
+    }
+
+    // Drei Darts
+    if (max >= 3 && rest > 2) {
+      OPTIONEN.forEach(function (a) {
+        const r1 = rest - a.score;
+        if (r1 <= 1) return;
+        OPTIONEN.forEach(function (b) {
+          const r2 = r1 - b.score;
+          if (r2 <= 0) return;
+          OPTIONEN.forEach(function (c) {
+            if (c.score !== r2) return;
+            if (doubleOut && c.mult !== 2) return;
+            routen.push([checkoutDart(a), checkoutDart(b), checkoutDart(c)]);
+          });
+        });
+      });
+    }
+
+    sortiereRouten(routen);
+    CHECKOUT_WEGE_CACHE[key] = routen;
+    return routen;
+  }
+
+  /**
+   * Findet einen Finish-Weg mit höchstens 3 Darts.
+   * @returns {Array<{label:string, score:number, segment:number, mult:number}>|null}
+   */
+  function checkout(rest, doubleOut) {
+    const routen = checkoutWege(rest, 3, doubleOut);
+    return routen.length ? routen[0] : null;
+  }
+
+  /* ---------- Spiel ---------- */
+
+  /* Startwerte der festen Trainingsmodi – beim neuen Spiel und beim Leg-Neustart. */
+  function festeWerte(p, modus) {
+    if (modus === "shanghai") {
+      p.punkte = 0;
+      p.ziel = 1;
+      p.shS = false;
+      p.shD = false;
+      p.shT = false;
+      p.fertig = false;
+    } else if (modus === "bobs27") {
+      p.punkte = BOBS_START;
+      p.ziel = 0;
+      p.bobTreffer = false;
+      p.fertig = false;
+    } else if (modus === "catch40") {
+      p.punkte = CATCH_VON;
+      p.ziel = CATCH_VON;
+      p.catchDarts = 0;
+      p.catchBesuche = 0;
+      p.gesamt = 0;
+      p.fertig = false;
+    } else if (modus === "training121") {
+      p.punkte = TRAINING121_START;
+      p.ziel = TRAINING121_START;
+      p.hoechstes = 0;
+      p.dartsImZiel = 0;
+      p.versuche = 0;
+      p.fertig = false;
+    }
+  }
+
+  function neuesSpiel(o) {
+    o = o || {};
+    const modus = o.modus || "x01";
+    const start = Number(o.start) || 501;
+    const wurfbildAn = WURFBILD_MODI.indexOf(modus) >= 0 && !!o.wurfbild;
+    const spieler = (o.spieler || []).slice(0, 8).map(function (eintrag, index) {
+      const roh = typeof eintrag === "string" ? { name: eintrag } : (eintrag || {});
+      const name = String(roh.name || ("Spieler " + (index + 1))).trim().slice(0, 24) || ("Spieler " + (index + 1));
+      const info = botInfo(name);
+      const bot = roh.bot != null ? !!roh.bot : !!info;
+      const stufe = bot ? (BOT_STUFEN[Number(roh.stufe)] ? Number(roh.stufe) : (info ? info.stufe : 2)) : 0;
+      const p = {
+        name: name,
+        bot: bot,
+        stufe: stufe,
+        punkte: modus === "x01" || modus === "elimination" || modus === "x01-teams" ? start : 0,
+        legs: 0,
+        marks: leereMarks(),
+        ziel: 0,
+        eingestiegen: false,
+        leben: modus === "killer" ? KILLER_LEBEN : undefined,
+        killer: modus === "killer" ? false : undefined,
+        zahl: modus === "killer" ? KILLER_ZAHLEN[index] : undefined,
+        stats: leererStats()
+      };
+      if (modus === "x01") {
+        const hs = Number(roh.handicapStart);
+        const hcStart = Number.isFinite(hs) && Math.floor(hs) === hs && hs >= 2 && hs < start ? hs : null;
+        const hx = Number(roh.extraDarts);
+        const extra = Number.isFinite(hx) ? Math.max(0, Math.min(HANDICAP_MAX_EXTRA, Math.floor(hx))) : 0;
+        p.startPunkte = hcStart != null ? hcStart : start;
+        p.punkte = p.startPunkte;
+        p.handicapStart = hcStart != null ? hcStart : undefined;
+        p.extraDarts = extra;
+        p.handicap = hcStart != null || extra > 0 ? true : undefined;
+      } else if (modus === "elimination" || modus === "x01-teams") {
+        p.startPunkte = start;
+      }
+      if (wurfbildAn) p.wurfbild = leererWurfbild();
+      if (modus === "x01-teams") p.team = index % 2;
+      festeWerte(p, modus);
+      return p;
+    });
+    if (spieler.length < 2) throw new Error("Mindestens zwei Spieler nötig.");
+    if (modus === "x01-teams" && spieler.length !== 4 && spieler.length !== 6) {
+      throw new Error("X01 Teams braucht 4 oder 6 Spieler (zwei Teams zu zweit oder zu dritt).");
+    }
+    if (modus === "elimination" && spieler.length < 3) {
+      throw new Error("Elimination braucht 3 bis 8 Spieler.");
+    }
+    const hatHandicap = modus === "x01" && spieler.some(function (p) { return !!p.handicap; });
+    const handicapAuto = hatHandicap && o.handicapAuto && typeof o.handicapAuto === "object" ? klon(o.handicapAuto) : null;
+    const spiel = {
+      id: neueId("sp"),
+      modus: modus,
+      erstellt: jetzt(),
+      beendet: null,
+      einstellungen: {
+        start: start,
+        doubleOut: o.doubleOut !== false,
+        doubleIn: !!o.doubleIn,
+        legs: istFesterModus(modus) ? 1 : Math.max(1, Number(o.legs) || 1),
+        nurDoppel: modus === "clock" && !!o.nurDoppel,
+        variante: modus === "cricket" && o.variante === "cutthroat" ? "cutthroat" : "standard",
+        verfehlt: o.verfehlt === "bleiben" ? "bleiben" : "zurueck",
+        handicap: hatHandicap,
+        wurfbild: wurfbildAn,
+        elo: modus === "x01-teams" || hatHandicap ? false : o.elo !== false
+      },
+      spieler: spieler,
+      aktiv: 0,
+      leg: 1,
+      aufnahme: [],
+      letzteAufnahme: null,
+      aufnahmeStart: null,
+      hinweis: null,
+      sieger: null,
+      legVerlauf: [],
+      legBasis: spieler.map(function () { return { darts: 0, punkte: 0, aufnahmen: 0, checkouts: 0, checkoutVersuche: 0 }; }),
+      legStartZeit: Date.now(),
+      aufnahmenLog: [],
+      handicapAuto: handicapAuto,
+      turnier: o.turnier || null
+    };
+    spiel.aufnahmeStart = startWerte(spiel);
+    return spiel;
+  }
+
+  function startWerte(spiel) {
+    const p = spiel.spieler[spiel.aktiv];
+    return {
+      punkte: p.punkte,
+      eingestiegen: !!p.eingestiegen,
+      ziel: p.ziel
+    };
+  }
+
+  function turnStatistik(spiel, summe, sieg, bust) {
+    const p = spiel.spieler[spiel.aktiv];
+    const start = spiel.aufnahmeStart || {};
+    p.stats.aufnahmen += 1;
+    p.stats.darts += spiel.aufnahme.length;
+    if (spiel.modus === "x01" || spiel.modus === "elimination") {
+      p.stats.punkte += bust ? 0 : summe;
+      if (!bust && summe > p.stats.beste) p.stats.beste = summe;
+      if (!bust && summe === 180) p.stats.genau180 += 1;
+      if (!bust && summe >= 100) p.stats.ueber100 += 1;
+      if (spiel.einstellungen.doubleOut && start.punkte <= 170 && checkout(start.punkte, true)) {
+        p.stats.checkoutVersuche += 1;
+        if (sieg) {
+          p.stats.checkouts += 1;
+          if (start.punkte > p.stats.hoechstesFinish) p.stats.hoechstesFinish = start.punkte;
+        }
+      }
+    } else if (spiel.modus === "cricket") {
+      const zuwachs = Math.max(0, p.punkte - (start.punkte || 0));
+      p.stats.punkte += zuwachs;
+      if (zuwachs > p.stats.beste) p.stats.beste = zuwachs;
+    } else if (spiel.modus === "clock") {
+      const zuwachs = Math.max(0, p.ziel - (start.ziel || 0));
+      p.stats.punkte += zuwachs;
+      if (zuwachs > p.stats.beste) p.stats.beste = zuwachs;
+    } else if (spiel.modus === "killer") {
+      const zuwachs = Math.max(0, p.punkte - (start.punkte || 0));
+      p.stats.punkte += zuwachs;
+      if (zuwachs > p.stats.beste) p.stats.beste = zuwachs;
+    }
+  }
+
+  function turnBeenden(spiel, opt) {
+    opt = opt || {};
+    const p = spiel.spieler[spiel.aktiv];
+    const start = spiel.aufnahmeStart || {};
+    let summe = 0;
+    if (spiel.modus === "x01" || spiel.modus === "elimination" || spiel.modus === "x01-teams") {
+      summe = Math.max(0, (start.punkte || 0) - p.punkte);
+    }
+    turnStatistik(spiel, summe, !!opt.sieg, !!opt.bust);
+    if (!Array.isArray(spiel.aufnahmenLog)) spiel.aufnahmenLog = [];
+    spiel.aufnahmenLog.push({ leg: spiel.leg || 1, spieler: spiel.aktiv, darts: spiel.aufnahme.slice() });
+    spiel.letzteAufnahme = { spieler: spiel.aktiv, darts: spiel.aufnahme.slice() };
+    spiel.aufnahme = [];
+    spiel.aufnahmeStart = null;
+    return summe;
+  }
+
+  function zumNaechsten(spiel) {
+    const n = spielerAnzahl(spiel);
+    for (let k = 0; k < n; k++) {
+      spiel.aktiv = (spiel.aktiv + 1) % n;
+      if (!spielerRaus(spiel, spiel.spieler[spiel.aktiv])) break;
+    }
+    spiel.aufnahmeStart = startWerte(spiel);
+  }
+
+  function spielerAnzahl(spiel) {
+    return spiel.spieler.length;
+  }
+
+  function legZuruecksetzen(spiel) {
+    spiel.spieler.forEach(function (p) {
+      if (spiel.modus === "x01" || spiel.modus === "elimination" || spiel.modus === "x01-teams") {
+        p.punkte = spiel.modus === "x01" && typeof p.startPunkte === "number" ? p.startPunkte : (p.startPunkte || spiel.einstellungen.start);
+        p.eingestiegen = false;
+      } else if (spiel.modus === "cricket") {
+        p.punkte = 0;
+        p.marks = leereMarks();
+      } else if (spiel.modus === "clock") {
+        p.ziel = 0;
+      } else if (spiel.modus === "killer") {
+        p.punkte = 0;
+        p.leben = KILLER_LEBEN;
+        p.killer = false;
+      } else if (istFesterModus(spiel.modus)) {
+        festeWerte(p, spiel.modus);
+      }
+    });
+    spiel.aufnahme = [];
+    spiel.letzteAufnahme = null;
+    spiel.aufnahmeStart = null;
+    spiel.letzterZug = null;
+  }
+
+  function legAbschluss(spiel, gewinner, ergebnis) {
+    const startPunkte = spiel.aufnahmeStart ? spiel.aufnahmeStart.punkte : null;
+    if (spiel.modus === "x01") spiel.spieler[gewinner].punkte = 0;
+    if (spiel.aufnahme.length) turnBeenden(spiel, { sieg: true });
+    spiel.spieler[gewinner].legs += 1;
+    ergebnis.legGewinner = gewinner;
+    ergebnis.checkout = startPunkte;
+    ergebnis.legs = spiel.spieler.map(function (p) { return p.legs; });
+    const legDauer = Math.max(0, Math.round((Date.now() - (spiel.legStartZeit || Date.now())) / 1000));
+    const legBasis = Array.isArray(spiel.legBasis) ? spiel.legBasis : [];
+    if (!Array.isArray(spiel.legVerlauf)) spiel.legVerlauf = [];
+    spiel.legVerlauf.push({
+      leg: spiel.leg,
+      dauer: legDauer,
+      gewinner: spiel.modus === "x01-teams"
+        ? "Team " + String.fromCharCode(65 + (gewinner % 2))
+        : (spiel.spieler[gewinner] ? spiel.spieler[gewinner].name : ""),
+      spieler: spiel.spieler.map(function (p, i) {
+        const b = legBasis[i] || {};
+        const darts = Math.max(0, (p.stats.darts || 0) - (b.darts || 0));
+        const punkte = Math.max(0, (p.stats.punkte || 0) - (b.punkte || 0));
+        const aufnahmen = Math.max(0, (p.stats.aufnahmen || 0) - (b.aufnahmen || 0));
+        const checkouts = Math.max(0, (p.stats.checkouts || 0) - (b.checkouts || 0));
+        const checkoutVersuche = Math.max(0, (p.stats.checkoutVersuche || 0) - (b.checkoutVersuche || 0));
+        return {
+          name: p.name,
+          darts: darts,
+          aufnahmen: aufnahmen,
+          punkte: punkte,
+          average: darts > 0 ? (punkte * 3) / darts : 0,
+          checkouts: checkouts,
+          checkoutVersuche: checkoutVersuche,
+          checkoutQuote: checkoutVersuche > 0 ? checkouts / checkoutVersuche : null
+        };
+      })
+    });
+    ergebnis.legDauer = legDauer;
+    spiel.legStartZeit = Date.now();
+    spiel.legBasis = spiel.spieler.map(function (p) {
+      return { darts: p.stats.darts || 0, punkte: p.stats.punkte || 0, aufnahmen: p.stats.aufnahmen || 0, checkouts: p.stats.checkouts || 0, checkoutVersuche: p.stats.checkoutVersuche || 0 };
+    });
+    const gewinnerLegs = spiel.modus === "x01-teams" ? teamLegs(spiel, gewinner % 2) : spiel.spieler[gewinner].legs;
+    if (gewinnerLegs >= spiel.einstellungen.legs) {
+      spiel.sieger = gewinner;
+      spiel.beendet = jetzt();
+      spiel.hinweis = null;
+      ergebnis.ereignis = "spiel";
+      return;
+    }
+    spiel.leg += 1;
+    const alt = spiel.aktiv;
+    legZuruecksetzen(spiel);
+    spiel.aktiv = spiel.modus === "x01-teams"
+      ? (spiel.leg - 1) % spielerAnzahl(spiel)
+      : (gewinner + 1) % spielerAnzahl(spiel);
+    spiel.aufnahmeStart = startWerte(spiel);
+    spiel.hinweis = {
+      art: "leg",
+      gewinner: gewinner,
+      vorherigerSpieler: alt,
+      leg: spiel.leg - 1,
+      legs: spiel.spieler.map(function (p) { return p.legs; })
+    };
+    ergebnis.ereignis = "leg";
+  }
+
+  /**
+   * Ein Dart. Gibt ein neues Spiel und ein Ereignis zurück.
+   * ereignis: "weiter" | "bust" | "leg" | "spiel"
+   */
+  function wurf(spielAlt, d) {
+    const spiel = klon(spielAlt);
+    if (spiel.sieger !== null && spiel.sieger !== undefined) {
+      return { spiel: spiel, ereignis: "fertig" };
+    }
+    if (!spiel.aufnahmeStart) spiel.aufnahmeStart = startWerte(spiel);
+    const p = spiel.spieler[spiel.aktiv];
+    const dart = d && d.daneben
+      ? { segment: 0, mult: 0, daneben: true }
+      : { segment: Number(d.segment) || 0, mult: Number(d.mult) || 1, daneben: false };
+    const treffer = dartWert(dart);
+    const doppel = istDoppel(dart);
+    spiel.aufnahme.push(dart);
+    if (spiel.einstellungen && spiel.einstellungen.wurfbild && WURFBILD_MODI.indexOf(spiel.modus) >= 0) {
+      if (!p.wurfbild || typeof p.wurfbild !== "object") p.wurfbild = leererWurfbild();
+      p.wurfbild.gesamt = (p.wurfbild.gesamt || 0) + 1;
+      if (dart.daneben) p.wurfbild.daneben = (p.wurfbild.daneben || 0) + 1;
+      else {
+        if (!p.wurfbild.seg || typeof p.wurfbild.seg !== "object") p.wurfbild.seg = {};
+        const key = String(dart.segment);
+        const ziel = p.wurfbild.seg[key] || (p.wurfbild.seg[key] = { 1: 0, 2: 0, 3: 0 });
+        ziel[dart.mult] = (ziel[dart.mult] || 0) + 1;
+      }
+    }
+    const ergebnis = { ereignis: "weiter" };
+    let bust = false;
+    let bustGrund = "";
+    let legEnde = false;
+    let legGewinner = spiel.aktiv;
+
+    if (spiel.modus === "x01" || spiel.modus === "elimination" || spiel.modus === "x01-teams") {
+      const team = spiel.aktiv % 2;
+      if (spiel.modus === "elimination" && !dart.daneben && treffer > 0) {
+        spiel.spieler.forEach(function (q, i) {
+          if (i !== spiel.aktiv && q.punkte === treffer) {
+            q.punkte = q.startPunkte || spiel.einstellungen.start;
+            q.eingestiegen = false;
+            ergebnis.reset = (ergebnis.reset || []).concat([i]);
+          }
+        });
+      }
+      if (spiel.einstellungen.doubleIn && !p.eingestiegen && !doppel) {
+        // Vor dem ersten Doppel zählt nichts.
+      } else {
+        if (spiel.einstellungen.doubleIn && !p.eingestiegen) {
+          p.eingestiegen = true;
+          if (spiel.modus === "x01-teams") teamEingestiegen(spiel, team, true);
+        }
+        const rest = p.punkte;
+        const neu = rest - treffer;
+        if (neu < 0 || (spiel.einstellungen.doubleOut && neu === 1)) {
+          bust = true;
+          bustGrund = "ueberworfen";
+        } else if (neu === 0) {
+          if (!spiel.einstellungen.doubleOut || doppel) {
+            if (spiel.modus === "x01-teams") teamPunkte(spiel, team, 0);
+            else p.punkte = 0;
+            legEnde = true;
+          } else {
+            bust = true;
+            bustGrund = "kein_double";
+          }
+        } else {
+          if (spiel.modus === "x01-teams") teamPunkte(spiel, team, neu);
+          else p.punkte = neu;
+        }
+      }
+      if (bust) {
+        const startP = spiel.aufnahmeStart.punkte;
+        const startE = spiel.aufnahmeStart.eingestiegen;
+        if (spiel.modus === "x01-teams") {
+          teamPunkte(spiel, team, startP);
+          teamEingestiegen(spiel, team, startE);
+        } else {
+          p.punkte = startP;
+          p.eingestiegen = startE;
+        }
+      }
+    } else if (spiel.modus === "cricket") {
+      if (!dart.daneben) {
+        const zahl = dart.segment === 25 ? 25 : dart.segment;
+        if (CRICKET_ZAHLEN.indexOf(zahl) >= 0) {
+          const key = String(zahl);
+          const cut = spiel.einstellungen.variante === "cutthroat";
+          const offen = 3 - (p.marks[key] || 0);
+          const schliessen = Math.min(offen, dart.mult);
+          p.marks[key] = (p.marks[key] || 0) + schliessen;
+          const ueberzaehlig = dart.mult - schliessen;
+          if (ueberzaehlig > 0) {
+            if (cut) {
+              // Cut Throat: Punkte werden als Strafpunkte auf offene Gegner verteilt.
+              spiel.spieler.forEach(function (q, i) {
+                if (i !== spiel.aktiv && (q.marks[key] || 0) < 3) q.punkte += ueberzaehlig * zahl;
+              });
+            } else {
+              const gegnerOffen = spiel.spieler.some(function (q, i) {
+                return i !== spiel.aktiv && (q.marks[key] || 0) < 3;
+              });
+              if (gegnerOffen) p.punkte += ueberzaehlig * zahl;
+            }
+          }
+          const alle = CRICKET_ZAHLEN.every(function (n) {
+            return (p.marks[String(n)] || 0) >= 3;
+          });
+          if (cut) {
+            if (alle) {
+              legEnde = true;
+              // Cut Throat: Wer alle Felder zu hat, beendet das Spiel – die wenigsten Punkte gewinnen.
+              let best = 0;
+              for (let i = 1; i < spiel.spieler.length; i++) {
+                const qi = spiel.spieler[i].punkte;
+                const qb = spiel.spieler[best].punkte;
+                if (qi < qb || (qi === qb && i === spiel.aktiv && best !== spiel.aktiv)) best = i;
+              }
+              legGewinner = best;
+            }
+          } else {
+            const hoechsteAndere = spiel.spieler.reduce(function (max, q, i) {
+              return i === spiel.aktiv ? max : Math.max(max, q.punkte);
+            }, 0);
+            if (alle && p.punkte >= hoechsteAndere) legEnde = true;
+          }
+        }
+      }
+    } else if (spiel.modus === "clock") {
+      const ziel = UHR_ZIELE[p.ziel];
+      const nurDoppel = !!spiel.einstellungen.nurDoppel;
+      if (!dart.daneben && ziel && dart.segment === ziel && (!nurDoppel || dart.mult === 2)) {
+        p.ziel += 1;
+        if (p.ziel >= UHR_ZIELE.length) legEnde = true;
+      }
+    } else if (spiel.modus === "killer") {
+      if (!dart.daneben) {
+        if (!p.killer && dart.segment === p.zahl) {
+          p.killer = true;
+          ergebnis.killer = spiel.aktiv;
+        } else if (p.killer) {
+          const opfer = spiel.spieler.findIndex(function (q, i) {
+            return i !== spiel.aktiv && q.leben > 0 && q.zahl === dart.segment;
+          });
+          if (opfer >= 0) {
+            const schaden = Math.min(spiel.spieler[opfer].leben, dart.mult === 3 ? 3 : dart.mult === 2 ? 2 : 1);
+            spiel.spieler[opfer].leben -= schaden;
+            p.punkte += schaden;
+            ergebnis.schaden = { opfer: opfer, schaden: schaden, leben: spiel.spieler[opfer].leben };
+          }
+        }
+      }
+      const lebendig = spiel.spieler.filter(function (q) { return q.leben > 0; });
+      if (lebendig.length <= 1) {
+        legEnde = true;
+        legGewinner = spiel.spieler.indexOf(lebendig[0] || p);
+      }
+    } else if (spiel.modus === "shanghai") {
+      if (!dart.daneben && dart.segment === p.ziel) {
+        p.punkte += dart.segment * dart.mult;
+        if (dart.mult === 3) p.shT = true;
+        else if (dart.mult === 2) p.shD = true;
+        else if (dart.mult === 1) p.shS = true;
+        if (p.shS && p.shD && p.shT) {
+          legEnde = true;
+          legGewinner = spiel.aktiv;
+          ergebnis.shanghai = true;
+        }
+      }
+    } else if (spiel.modus === "bobs27") {
+      if (!dart.daneben) {
+        if (p.ziel <= 19) {
+          if (dart.segment === p.ziel + 1 && dart.mult === 2) {
+            p.punkte += 2 * (p.ziel + 1);
+            p.bobTreffer = true;
+          }
+        } else if (dart.segment === 25) {
+          p.punkte += dart.mult === 2 ? 50 : 25;
+          p.bobTreffer = true;
+        }
+      }
+    } else if (spiel.modus === "catch40") {
+      p.catchDarts = (p.catchDarts || 0) + 1;
+      const neu = p.punkte - treffer;
+      if (treffer > 0 && (neu < 0 || neu === 1)) {
+        bust = true;
+        bustGrund = "ueberworfen";
+        p.punkte = spiel.aufnahmeStart.punkte;
+      } else if (treffer > 0 && neu === 0) {
+        if (!doppel) {
+          bust = true;
+          bustGrund = "kein_double";
+          p.punkte = spiel.aufnahmeStart.punkte;
+        } else {
+          const darts = p.catchDarts;
+          let punkte = 1;
+          if (darts <= 2) punkte = 3;
+          else if (darts === 3) punkte = p.ziel === 99 ? 3 : 2;
+          p.gesamt = (p.gesamt || 0) + punkte;
+          p.catchDarts = 0;
+          p.catchBesuche = 0;
+          ergebnis.checkout = true;
+          ergebnis.aufnahmeBeenden = true;
+          if (p.ziel >= CATCH_BIS) {
+            p.fertig = true;
+            p.punkte = 0;
+            if (alleFertig(spiel)) {
+              legEnde = true;
+              legGewinner = besterIndex(spiel, "gesamt");
+            }
+          } else {
+            p.ziel += 1;
+            p.punkte = p.ziel;
+          }
+        }
+      } else {
+        p.punkte = neu;
+      }
+    } else if (spiel.modus === "training121") {
+      p.dartsImZiel = (p.dartsImZiel || 0) + 1;
+      const neu = p.punkte - treffer;
+      if (treffer > 0 && (neu < 0 || neu === 1)) {
+        bust = true;
+        bustGrund = "ueberworfen";
+        p.punkte = spiel.aufnahmeStart.punkte;
+      } else if (treffer > 0 && neu === 0) {
+        if (!doppel) {
+          bust = true;
+          bustGrund = "kein_double";
+          p.punkte = spiel.aufnahmeStart.punkte;
+        } else {
+          p.hoechstes = Math.max(p.hoechstes || 0, p.ziel);
+          p.versuche = (p.versuche || 0) + 1;
+          p.dartsImZiel = 0;
+          ergebnis.checkout = true;
+          ergebnis.aufnahmeBeenden = true;
+          if (p.versuche >= TRAINING121_VERSUCHE) {
+            p.fertig = true;
+            p.punkte = 0;
+            if (alleFertig(spiel)) {
+              legEnde = true;
+              legGewinner = besterIndex(spiel, "hoechstes");
+            }
+          } else {
+            p.ziel += 1;
+            p.punkte = p.ziel;
+          }
+        }
+      } else {
+        p.punkte = neu;
+      }
+    }
+
+    if (bust) {
+      const dartsInVisit = spiel.aufnahme.length;
+      const werfer = spiel.aktiv;
+      const legNr = spiel.leg || 1;
+      const zugDarts = spiel.aufnahme.slice();
+      const geworfen = zugDarts.reduce(function (a, x) { return a + dartWert(x); }, 0);
+      turnBeenden(spiel, { bust: true });
+      const vu = aufnahmeEnde(spiel, ergebnis, true, dartsInVisit);
+      if (vu && vu.legEnde) {
+        legAbschluss(spiel, vu.legGewinner, ergebnis);
+        return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+      }
+      zumNaechsten(spiel);
+      ergebnis.ereignis = "bust";
+      ergebnis.summe = 0;
+      ergebnis.zugEnde = true;
+      ergebnis.geworfen = geworfen;
+      ergebnis.bustGrund = bustGrund || "ueberworfen";
+      ergebnis.bustText = ergebnis.bustGrund === "kein_double" ? "Kein Double" : "Überworfen";
+      spiel.letzterZug = { leg: legNr, spieler: werfer, darts: zugDarts, summe: geworfen, bust: true, grund: ergebnis.bustText };
+      return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+    }
+
+    if (legEnde) {
+      legAbschluss(spiel, legGewinner, ergebnis);
+      return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+    }
+
+    if (spiel.aufnahme.length >= dartsProAufnahme(spiel, p) || ergebnis.aufnahmeBeenden) {
+      const werfer = spiel.aktiv;
+      const legNr = spiel.leg || 1;
+      const zugDarts = spiel.aufnahme.slice();
+      const geworfen = zugDarts.reduce(function (a, x) { return a + dartWert(x); }, 0);
+      const summe = turnBeenden(spiel);
+      const vu = aufnahmeEnde(spiel, ergebnis);
+      if (vu && vu.legEnde) {
+        legAbschluss(spiel, vu.legGewinner, ergebnis);
+        return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+      }
+      zumNaechsten(spiel);
+      ergebnis.summe = summe;
+      ergebnis.zugEnde = true;
+      ergebnis.geworfen = geworfen;
+      spiel.letzterZug = { leg: legNr, spieler: werfer, darts: zugDarts, summe: geworfen, bust: false, grund: "" };
+    }
+    return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+  }
+
+  /* Ende einer Aufnahme für die festen Trainingsmodi (Ziel wechselt, Fehlwurf zählt). */
+  function aufnahmeEnde(spiel, ergebnis, warBust, dartsInVisit) {
+    const p = spiel.spieler[spiel.aktiv];
+    if (spiel.modus === "shanghai") {
+      p.shS = false;
+      p.shD = false;
+      p.shT = false;
+      if (p.ziel >= SHANGHAI_RUNDEN) p.fertig = true;
+      else p.ziel += 1;
+      if (p.fertig && alleFertig(spiel)) return { legEnde: true, legGewinner: besterIndex(spiel, "punkte") };
+    } else if (spiel.modus === "bobs27") {
+      if (!p.bobTreffer) p.punkte -= p.ziel <= 19 ? 2 * (p.ziel + 1) : 25;
+      p.bobTreffer = false;
+      if (p.ziel >= 20) p.fertig = true;
+      else p.ziel += 1;
+      if (p.fertig && alleFertig(spiel)) return { legEnde: true, legGewinner: besterIndex(spiel, "punkte") };
+    } else if (spiel.modus === "catch40") {
+      if (!ergebnis.checkout) {
+        // Bei einem Überwerfen verfallen die restlichen Darts der Aufnahme und zählen mit.
+        if (warBust) p.catchDarts = 3;
+        p.catchBesuche = (p.catchBesuche || 0) + 1;
+        if (p.catchBesuche >= 2) {
+          p.catchDarts = 0;
+          p.catchBesuche = 0;
+          if (p.ziel >= CATCH_BIS) {
+            p.fertig = true;
+            p.punkte = 0;
+          } else {
+            p.ziel += 1;
+            p.punkte = p.ziel;
+          }
+        } else if (warBust) {
+          // Zweite Aufnahme nach Überwerfen: wieder von vorn auf das Ziel.
+          p.punkte = p.ziel;
+        }
+        if (p.fertig && alleFertig(spiel)) return { legEnde: true, legGewinner: besterIndex(spiel, "gesamt") };
+      }
+    } else if (spiel.modus === "training121") {
+      if (!ergebnis.checkout) {
+        // Auch verworfene Darts einer Bust-Aufnahme zählen zu den 9 Darts.
+        if (warBust) p.dartsImZiel = (p.dartsImZiel || 0) + Math.max(0, 3 - (dartsInVisit || 0));
+        if ((p.dartsImZiel || 0) >= TRAINING121_DARTS) {
+          p.versuche = (p.versuche || 0) + 1;
+          p.dartsImZiel = 0;
+          if (spiel.einstellungen.verfehlt !== "bleiben") {
+            p.ziel = Math.max(TRAINING121_START, p.ziel - 1);
+          }
+          if (p.versuche >= TRAINING121_VERSUCHE) {
+            p.fertig = true;
+            p.punkte = 0;
+          } else {
+            p.punkte = p.ziel;
+          }
+          if (p.fertig && alleFertig(spiel)) return { legEnde: true, legGewinner: besterIndex(spiel, "hoechstes") };
+        }
+      }
+    }
+    return null;
+  }
+
+  function wurfSerie(spiel, darts) {
+    let s = spiel;
+    let letztes = { ereignis: "weiter" };
+    for (let i = 0; i < darts.length; i++) {
+      const r = wurf(s, darts[i]);
+      s = r.spiel;
+      letztes = r;
+      if (r.ereignis === "leg" || r.ereignis === "spiel") break;
+    }
+    return { spiel: s, ereignis: letztes.ereignis, ergebnis: letztes.ergebnis || null };
+  }
+
+  /* ---------- Wurfbild, Rückgängig, Korrektur und Revanche ---------- */
+
+  function wurfbildAuswerten(verlauf, name) {
+    const seg = {};
+    function leeresSeg() { return { 1: 0, 2: 0, 3: 0 }; }
+    for (let n = 1; n <= 20; n++) seg[String(n)] = leeresSeg();
+    seg["25"] = leeresSeg();
+    let gesamt = 0;
+    let daneben = 0;
+    let spiele = 0;
+    (verlauf || []).forEach(function (g) {
+      if (!g || !Array.isArray(g.spieler)) return;
+      let dabei = false;
+      g.spieler.forEach(function (p) {
+        if (!p || (name && p.name !== name)) return;
+        const b = p.wurfbild;
+        if (!b || typeof b !== "object") return;
+        const bGesamt = Math.max(0, Number(b.gesamt) || 0);
+        if (!bGesamt) return;
+        dabei = true;
+        gesamt += bGesamt;
+        daneben += Math.min(bGesamt, Math.max(0, Number(b.daneben) || 0));
+        Object.keys(b.seg || {}).forEach(function (k) {
+          if (!seg[k]) seg[k] = leeresSeg();
+          const q = b.seg[k] || {};
+          [1, 2, 3].forEach(function (m) {
+            seg[k][m] += Math.max(0, Number(q[m]) || 0);
+          });
+        });
+      });
+      if (dabei) spiele += 1;
+    });
+    const treffer = Math.max(0, gesamt - daneben);
+    const ringe = { 1: 0, 2: 0, 3: 0 };
+    const segmente = [];
+    for (let n = 1; n <= 20; n++) segmente.push(n);
+    segmente.push(25);
+    const liste = segmente.map(function (n) {
+      const q = seg[String(n)];
+      const anzahl = q[1] + q[2] + q[3];
+      ringe[1] += q[1];
+      ringe[2] += q[2];
+      ringe[3] += q[3];
+      return {
+        segment: n,
+        anzahl: anzahl,
+        single: q[1],
+        doppel: q[2],
+        triple: q[3],
+        anteil: gesamt > 0 ? anzahl / gesamt : 0,
+        quote: gesamt > 0 ? anzahl / gesamt : 0
+      };
+    });
+    return {
+      name: name || "",
+      gesamt: gesamt,
+      daneben: daneben,
+      treffer: treffer,
+      quote: gesamt > 0 ? treffer / gesamt : 0,
+      ringe: ringe,
+      segmente: liste,
+      spiele: spiele
+    };
+  }
+
+  function wurfbildSpieler(verlauf) {
+    const namen = [];
+    (verlauf || []).forEach(function (g) {
+      (g && Array.isArray(g.spieler) ? g.spieler : []).forEach(function (p) {
+        if (!p || !p.wurfbild || !(Number(p.wurfbild.gesamt) > 0)) return;
+        if (namen.indexOf(p.name) < 0) namen.push(p.name);
+      });
+    });
+    return namen;
+  }
+
+  // Nimmt den letzten Spielstand zurück, der nicht gerade einen Bot am Zug hatte.
+  // So führt ein Tipp auch nach einem Bust (und nach Bot-Würfen) dorthin zurück.
+  function undoZiel(stapel) {
+    if (!Array.isArray(stapel) || !stapel.length) return null;
+    let ziel = null;
+    while (stapel.length) {
+      const vor = stapel.pop();
+      if (!vor || !Array.isArray(vor.spieler)) continue;
+      ziel = vor;
+      const p = vor.spieler[vor.aktiv];
+      if (!p || !p.bot) break;
+    }
+    return ziel;
+  }
+
+  function spielerFuerNeues(spiel) {
+    return spiel.spieler.map(function (p) {
+      const roh = { name: p.name, bot: !!p.bot, stufe: p.stufe || 0 };
+      if (spiel.modus === "x01") {
+        if (p.handicapStart != null) roh.handicapStart = p.handicapStart;
+        if (p.extraDarts) roh.extraDarts = p.extraDarts;
+      }
+      return roh;
+    });
+  }
+
+  function neuesAusEinstellungen(spiel) {
+    const e = spiel.einstellungen || {};
+    return neuesSpiel({
+      modus: spiel.modus,
+      nurDoppel: !!e.nurDoppel,
+      variante: e.variante,
+      verfehlt: e.verfehlt,
+      spieler: spielerFuerNeues(spiel),
+      start: e.start,
+      doubleOut: e.doubleOut !== false,
+      doubleIn: !!e.doubleIn,
+      legs: e.legs,
+      elo: e.elo !== false,
+      wurfbild: !!e.wurfbild,
+      handicapAuto: spiel.handicapAuto || null
+    });
+  }
+
+  function revancheSpiel(spiel) {
+    if (!spiel) throw new Error("Kein Spiel vorhanden.");
+    return neuesAusEinstellungen(spiel);
+  }
+
+  /**
+   * Ersetzt eine bereits abgeschlossene Aufnahme und spielt das Spiel neu ab.
+   * Die laufende Teil-Aufnahme bleibt erhalten. Gibt das neue Spiel zurück.
+   */
+  function korrigiereAufnahme(spiel, index, neueDarts) {
+    if (!spiel || !Array.isArray(spiel.aufnahmenLog) || !spiel.aufnahmenLog.length) {
+      throw new Error("Für dieses Spiel sind keine Aufnahmen gespeichert.");
+    }
+    if (!Number.isInteger(index) || index < 0 || index >= spiel.aufnahmenLog.length) {
+      throw new Error("Diese Aufnahme gibt es nicht.");
+    }
+    if (!Array.isArray(neueDarts) || !neueDarts.length) {
+      throw new Error("Mindestens einen Dart eingeben.");
+    }
+    const log = spiel.aufnahmenLog.map(function (x, i) {
+      return { leg: x.leg, spieler: x.spieler, darts: i === index ? neueDarts.slice() : (x.darts || []).slice() };
+    });
+    const aktuell = Array.isArray(spiel.aufnahme) ? spiel.aufnahme.slice() : [];
+    const s = neuesAusEinstellungen(spiel);
+    s.id = spiel.id;
+    s.erstellt = spiel.erstellt;
+    s.turnier = spiel.turnier || null;
+    let z = s;
+    function spieleAufnahme(werfer, darts) {
+      if (z.sieger != null || !z.spieler[werfer]) return;
+      z.aktiv = werfer;
+      z.aufnahme = [];
+      z.aufnahmeStart = startWerte(z);
+      for (let k = 0; k < darts.length; k++) {
+        if (z.sieger != null) break;
+        const r = wurf(z, darts[k]);
+        z = r.spiel;
+      }
+      // Eine Aufnahme endet nach genug Darts, Bust oder Checkout. Fehlende Darts auffüllen,
+      // falls die Korrektur kürzer als das Aufnahme-Limit ist.
+      let schutz = 0;
+      while (z.sieger == null && z.aktiv === werfer && z.aufnahme.length > 0 && schutz < 8) {
+        schutz += 1;
+        const r = wurf(z, { daneben: true });
+        z = r.spiel;
+      }
+    }
+    for (let i = 0; i < log.length; i++) {
+      if (z.sieger != null) break;
+      spieleAufnahme(log[i].spieler, log[i].darts);
+    }
+    if (z.sieger == null) {
+      z.aktiv = spiel.aktiv;
+      z.aufnahme = [];
+      z.aufnahmeStart = startWerte(z);
+      for (let k = 0; k < aktuell.length; k++) {
+        if (z.sieger != null) break;
+        const r = wurf(z, aktuell[k]);
+        z = r.spiel;
+      }
+    }
+    // Bereits gespielte Leg-Dauern aus dem alten Verlauf übernehmen.
+    const altLegs = Array.isArray(spiel.legVerlauf) ? spiel.legVerlauf : [];
+    (z.legVerlauf || []).forEach(function (lv) {
+      const alt = altLegs.find(function (x) { return x.leg === lv.leg; });
+      if (alt && typeof alt.dauer === "number") lv.dauer = alt.dauer;
+    });
+    return z;
+  }
+
+  /* ---------- Verlauf und Statistik ---------- */
+
+  function archivEintrag(spiel) {
+    return {
+      id: spiel.id,
+      modus: spiel.modus,
+      gestartet: spiel.erstellt,
+      beendet: spiel.beendet || jetzt(),
+      einstellungen: klon(spiel.einstellungen),
+      handicapAuto: spiel.handicapAuto && typeof spiel.handicapAuto === "object" ? klon(spiel.handicapAuto) : undefined,
+      elo: spiel.modus === "x01-teams" ? false : !(spiel.einstellungen && spiel.einstellungen.elo === false),
+      team: spiel.modus === "x01-teams" ? true : undefined,
+      spieler: spiel.spieler.map(function (p) {
+        return {
+          name: p.name,
+          bot: !!p.bot,
+          stufe: p.stufe || 0,
+          legs: p.legs,
+          stats: klon(p.stats),
+          punkte: typeof p.punkte === "number" ? p.punkte : undefined,
+          team: spiel.modus === "x01-teams" ? p.team : undefined,
+          hoechstes: spiel.modus === "training121" ? (p.hoechstes || 0) : undefined,
+          gesamt: spiel.modus === "catch40" ? (p.gesamt || 0) : undefined,
+          marks: spiel.modus === "cricket" ? klon(p.marks) : undefined,
+          leben: spiel.modus === "killer" ? p.leben : undefined,
+          zahl: spiel.modus === "killer" ? p.zahl : undefined,
+          killer: spiel.modus === "killer" ? !!p.killer : undefined,
+          handicapStart: spiel.modus === "x01" && p.handicapStart != null ? p.handicapStart : undefined,
+          extraDarts: spiel.modus === "x01" && p.extraDarts ? p.extraDarts : undefined,
+          wurfbild: p.wurfbild && typeof p.wurfbild === "object" ? klon(p.wurfbild) : undefined
+        };
+      }),
+      legVerlauf: Array.isArray(spiel.legVerlauf) && spiel.legVerlauf.length ? klon(spiel.legVerlauf) : undefined,
+      sieger: spiel.sieger !== null && spiel.spieler[spiel.sieger] ? spiel.spieler[spiel.sieger].name : null,
+      legs: spiel.spieler.map(function (p) { return p.legs; }),
+      turnier: spiel.turnier ? { id: spiel.turnier.id, name: spiel.turnier.name, matchId: spiel.turnier.matchId } : null,
+      dartSet: spiel.dartSet && spiel.dartSet.name ? klon(spiel.dartSet) : undefined,
+      aufnahmenLog: Array.isArray(spiel.aufnahmenLog) && spiel.aufnahmenLog.length ? klon(spiel.aufnahmenLog) : undefined
+    };
+  }
+
+  function statistik(verlauf) {
+    const map = {};
+    function eintrag(name) {
+      if (!map[name]) {
+        map[name] = {
+          name: name,
+          spiele: 0,
+          siege: 0,
+          legs: 0,
+          modi: { x01: 0, cricket: 0, clock: 0, killer: 0 },
+          x01: { darts: 0, punkte: 0, aufnahmen: 0, beste: 0, genau180: 0, ueber100: 0, checkouts: 0, checkoutVersuche: 0, hoechstesFinish: 0 }
+        };
+      }
+      return map[name];
+    }
+    (verlauf || []).forEach(function (g) {
+      // Team-Spiele haben einen geteilten Punktestand und sind niemandes persönliche Statistik.
+      if (g.modus === "x01-teams") return;
+      (g.spieler || []).forEach(function (p) {
+        const s = eintrag(p.name);
+        s.spiele += 1;
+        s.legs += p.legs || 0;
+        if (g.sieger === p.name) s.siege += 1;
+        s.modi[g.modus] = (s.modi[g.modus] || 0) + 1;
+        if (g.modus === "x01" || g.modus === "elimination") {
+          const st = p.stats || {};
+          s.x01.darts += st.darts || 0;
+          s.x01.punkte += st.punkte || 0;
+          s.x01.aufnahmen += st.aufnahmen || 0;
+          s.x01.beste = Math.max(s.x01.beste, st.beste || 0);
+          s.x01.genau180 += st.genau180 || 0;
+          s.x01.ueber100 += st.ueber100 || 0;
+          s.x01.checkouts += st.checkouts || 0;
+          s.x01.checkoutVersuche += st.checkoutVersuche || 0;
+          s.x01.hoechstesFinish = Math.max(s.x01.hoechstesFinish, st.hoechstesFinish || 0);
+        }
+      });
+    });
+    return Object.keys(map).map(function (k) {
+      const s = map[k];
+      s.schnitt = s.x01.darts > 0 ? (s.x01.punkte * 3) / s.x01.darts : 0;
+      return s;
+    }).sort(function (a, b) {
+      if (b.siege !== a.siege) return b.siege - a.siege;
+      if (b.schnitt !== a.schnitt) return b.schnitt - a.schnitt;
+      return a.name.localeCompare(b.name, "de");
+    });
+  }
+
+  /* ---------- Turnier ---------- */
+
+  function naechsteZweierpotenz(n) {
+    let p = 2;
+    while (p < n) p *= 2;
+    return p;
+  }
+
+  function seedReihenfolge(size) {
+    if (size <= 1) return [1];
+    const vor = seedReihenfolge(size / 2);
+    const out = [];
+    vor.forEach(function (s) {
+      out.push(s);
+      out.push(size + 1 - s);
+    });
+    return out;
+  }
+
+  function koMatches(spieler) {
+    const size = naechsteZweierpotenz(spieler.length);
+    const seeds = seedReihenfolge(size);
+    const runden = Math.log2(size);
+    const matches = [];
+    for (let r = 0; r < runden; r++) {
+      for (let pos = 0; pos < size / Math.pow(2, r + 1); pos++) {
+        matches.push({
+          id: "m" + r + "-" + pos,
+          runde: r,
+          position: pos,
+          a: null,
+          b: null,
+          legsA: 0,
+          legsB: 0,
+          sieger: null,
+          spielId: null
+        });
+      }
+    }
+    for (let pos = 0; pos < size / 2; pos++) {
+      const a = spieler[seeds[pos * 2] - 1] || null;
+      const b = spieler[seeds[pos * 2 + 1] - 1] || null;
+      const m = matches.find(function (x) { return x.runde === 0 && x.position === pos; });
+      m.a = a;
+      m.b = b;
+      if (a && !b) { m.sieger = a; m.freilos = true; }
+      if (b && !a) { m.sieger = b; m.freilos = true; }
+    }
+    return matches;
+  }
+
+  function koWeiter(turnier) {
+    const runden = Math.max.apply(null, turnier.matches.map(function (m) { return m.runde; })) + 1;
+    for (let r = 0; r < runden; r++) {
+      const ms = turnier.matches.filter(function (m) { return m.runde === r; })
+        .sort(function (a, b) { return a.position - b.position; });
+      ms.forEach(function (m) {
+        if (!m.sieger) return;
+        if (r === runden - 1) {
+          turnier.sieger = m.sieger;
+          turnier.fertig = true;
+          return;
+        }
+        const ziel = turnier.matches.find(function (x) {
+          return x.runde === r + 1 && x.position === Math.floor(m.position / 2);
+        });
+        if (!ziel) return;
+        if (m.position % 2 === 0) {
+          if (!ziel.a) ziel.a = m.sieger;
+        } else if (!ziel.b) {
+          ziel.b = m.sieger;
+        }
+      });
+    }
+  }
+
+  /* Doppel-K.O.: Gewinnerrunde, Verliererrunde, großes Finale und ggf. Entscheidungsspiel. */
+  function doppelkoMatches(spieler) {
+    const size = naechsteZweierpotenz(spieler.length);
+    const runden = Math.log2(size);
+    const wb = koMatches(spieler).map(function (m) {
+      m.bereich = "wb";
+      if (m.sieger) m.entschieden = true;
+      return m;
+    });
+    const matches = wb.slice();
+    function quelle(bereich, runde, position, art) {
+      return { bereich: bereich, runde: runde, position: position, art: art };
+    }
+    function lbMatch(runde, position, qa, qb) {
+      const m = {
+        id: "l" + runde + "-" + position,
+        runde: runde,
+        position: position,
+        bereich: "lb",
+        a: null, b: null, legsA: 0, legsB: 0, sieger: null, spielId: null,
+        freilos: false, entschieden: false, quelleA: qa, quelleB: qb
+      };
+      matches.push(m);
+      return m;
+    }
+    if (runden >= 2) {
+      for (let j = 0; j < size / 4; j++) {
+        lbMatch(0, j, quelle("wb", 0, 2 * j, "verlierer"), quelle("wb", 0, 2 * j + 1, "verlierer"));
+      }
+      if (runden === 2) {
+        lbMatch(1, 0, quelle("lb", 0, 0, "sieger"), quelle("wb", 1, 0, "verlierer"));
+      } else {
+        for (let j = 0; j < size / 4; j++) {
+          lbMatch(1, j, quelle("lb", 0, j, "sieger"), quelle("wb", 1, size / 4 - 1 - j, "verlierer"));
+        }
+        lbMatch(2, 0, quelle("lb", 1, 0, "sieger"), quelle("lb", 1, 1, "sieger"));
+        lbMatch(3, 0, quelle("lb", 2, 0, "sieger"), quelle("wb", 2, 0, "verlierer"));
+      }
+    }
+    const letzteLbRunde = runden === 2 ? 1 : 3;
+    matches.push({
+      id: "f-0", runde: 0, position: 0, bereich: "final",
+      a: null, b: null, legsA: 0, legsB: 0, sieger: null, spielId: null,
+      freilos: false, entschieden: false,
+      quelleA: runden === 1 ? quelle("wb", 0, 0, "sieger") : quelle("wb", runden - 1, 0, "sieger"),
+      quelleB: runden === 1 ? quelle("wb", 0, 0, "verlierer") : quelle("lb", letzteLbRunde, 0, "sieger")
+    });
+    return matches;
+  }
+
+  function quelleWert(turnier, quelle) {
+    const m = turnier.matches.find(function (x) {
+      return x.bereich === quelle.bereich && x.runde === quelle.runde && x.position === quelle.position;
+    });
+    if (!m) return { fertig: true, name: null };
+    const fertig = m.entschieden || !!m.sieger;
+    if (!fertig) return { fertig: false, name: null };
+    if (quelle.art === "sieger") return { fertig: true, name: m.sieger || null };
+    if (!m.a || !m.b || !m.sieger) return { fertig: true, name: null };
+    return { fertig: true, name: m.sieger === m.a ? m.b : m.a };
+  }
+
+  function doppelkoWeiter(turnier) {
+    const wbMs = turnier.matches.filter(function (m) { return m.bereich === "wb"; });
+    const wbRunden = Math.max.apply(null, wbMs.map(function (m) { return m.runde; })) + 1;
+    for (let r = 0; r < wbRunden - 1; r++) {
+      const ms = wbMs.filter(function (m) { return m.runde === r; }).sort(function (a, b) { return a.position - b.position; });
+      ms.forEach(function (m) {
+        if (!m.sieger) return;
+        const ziel = wbMs.find(function (x) { return x.runde === r + 1 && x.position === Math.floor(m.position / 2); });
+        if (!ziel) return;
+        if (m.position % 2 === 0) { if (!ziel.a) ziel.a = m.sieger; }
+        else if (!ziel.b) ziel.b = m.sieger;
+      });
+    }
+    let geaendert = true;
+    let schutz = 0;
+    while (geaendert && schutz++ < 80) {
+      geaendert = false;
+      turnier.matches.forEach(function (m) {
+        if (m.bereich === "wb" || m.entschieden || !m.quelleA || !m.quelleB) return;
+        const wa = m.a ? { fertig: true, name: m.a } : quelleWert(turnier, m.quelleA);
+        const wb = m.b ? { fertig: true, name: m.b } : quelleWert(turnier, m.quelleB);
+        if (!m.a && wa.fertig && wa.name) { m.a = wa.name; geaendert = true; }
+        if (!m.b && wb.fertig && wb.name) { m.b = wb.name; geaendert = true; }
+        const aF = !!m.a || wa.fertig;
+        const bF = !!m.b || wb.fertig;
+        if (!aF || !bF || (m.a && m.b)) return;
+        m.entschieden = true;
+        if (m.a || m.b) {
+          m.sieger = m.a || m.b;
+          m.freilos = true;
+        }
+        geaendert = true;
+      });
+    }
+    const wbFinale = wbMs.find(function (m) { return m.runde === wbRunden - 1; });
+    const wbSieger = wbFinale ? wbFinale.sieger : null;
+    const finale = turnier.matches.find(function (m) { return m.bereich === "final"; });
+    if (finale && finale.entschieden && finale.sieger) {
+      if (finale.sieger === wbSieger) {
+        turnier.sieger = wbSieger;
+        turnier.fertig = true;
+      } else {
+        let reset = turnier.matches.find(function (m) { return m.bereich === "reset"; });
+        if (!reset) {
+          reset = {
+            id: "f-1", runde: 1, position: 0, bereich: "reset",
+            a: finale.a, b: finale.b, legsA: 0, legsB: 0, sieger: null, spielId: null,
+            freilos: false, entschieden: false, quelleA: null, quelleB: null
+          };
+          turnier.matches.push(reset);
+        } else if (reset.entschieden && reset.sieger) {
+          turnier.sieger = reset.sieger;
+          turnier.fertig = true;
+        }
+      }
+    }
+  }
+
+  function turnierErstellen(o) {
+    o = o || {};
+    const spieler = (o.spieler || []).slice(0, 8);
+    if (spieler.length < 2) throw new Error("Mindestens zwei Spieler nötig.");
+    const format = o.format === "liga" ? "liga" : o.format === "doppelko" ? "doppelko" : "ko";
+    const t = {
+      id: neueId("tu"),
+      name: o.name || "Dart-Turnier",
+      format: format,
+      bestOf: Math.max(1, Number(o.bestOf) || 1),
+      elo: o.elo !== false,
+      erstellt: jetzt(),
+      spieler: spieler,
+      matches: [],
+      sieger: null,
+      fertig: false
+    };
+    if (format === "liga") {
+      let n = 0;
+      for (let i = 0; i < spieler.length; i++) {
+        for (let j = i + 1; j < spieler.length; j++) {
+          t.matches.push({
+            id: "l" + n++,
+            runde: 0,
+            position: t.matches.length,
+            a: spieler[i],
+            b: spieler[j],
+            legsA: 0,
+            legsB: 0,
+            sieger: null,
+            spielId: null
+          });
+        }
+      }
+    } else if (format === "doppelko") {
+      t.matches = doppelkoMatches(spieler);
+      doppelkoWeiter(t);
+    } else {
+      t.matches = koMatches(spieler);
+      koWeiter(t);
+    }
+    return t;
+  }
+
+  function turnierStarten(turnier, matchId, spielId) {
+    const t = klon(turnier);
+    const m = t.matches.find(function (x) { return x.id === matchId; });
+    if (!m || m.sieger) return t;
+    m.spielId = spielId || "laeuft";
+    return t;
+  }
+
+  function turnierAbbrechen(turnier, matchId) {
+    const t = klon(turnier);
+    const m = t.matches.find(function (x) { return x.id === matchId; });
+    if (m) m.spielId = null;
+    return t;
+  }
+
+  function turnierErgebnis(turnier, matchId, o) {
+    o = o || {};
+    const t = klon(turnier);
+    const m = t.matches.find(function (x) { return x.id === matchId; });
+    if (!m || m.sieger) return t;
+    m.sieger = o.siegerName || null;
+    m.legsA = Number(o.legsA) || 0;
+    m.legsB = Number(o.legsB) || 0;
+    m.spielId = null;
+    if (m.sieger) m.entschieden = true;
+    if (t.format === "ko") {
+      koWeiter(t);
+    } else if (t.format === "doppelko") {
+      t.fertig = false;
+      t.sieger = null;
+      doppelkoWeiter(t);
+    } else {
+      t.fertig = t.matches.every(function (x) { return !!x.sieger; });
+      if (t.fertig) {
+        const tab = ligaTabelle(t);
+        t.sieger = tab.length ? tab[0].name : null;
+      }
+    }
+    return t;
+  }
+
+  function ligaTabelle(turnier) {
+    const rows = {};
+    turnier.spieler.forEach(function (name) {
+      rows[name] = { name: name, spiele: 0, siege: 0, legsFuer: 0, legsGegen: 0, diff: 0, punkte: 0 };
+    });
+    turnier.matches.forEach(function (m) {
+      if (!m.sieger) return;
+      const a = rows[m.a];
+      const b = rows[m.b];
+      if (!a || !b) return;
+      a.spiele += 1;
+      b.spiele += 1;
+      a.legsFuer += m.legsA;
+      a.legsGegen += m.legsB;
+      b.legsFuer += m.legsB;
+      b.legsGegen += m.legsA;
+      if (m.sieger === m.a) {
+        a.siege += 1;
+        a.punkte += 2;
+      } else {
+        b.siege += 1;
+        b.punkte += 2;
+      }
+    });
+    Object.keys(rows).forEach(function (k) {
+      rows[k].diff = rows[k].legsFuer - rows[k].legsGegen;
+    });
+    return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) {
+      if (b.punkte !== a.punkte) return b.punkte - a.punkte;
+      if (b.diff !== a.diff) return b.diff - a.diff;
+      if (b.legsFuer !== a.legsFuer) return b.legsFuer - a.legsFuer;
+      return a.name.localeCompare(b.name, "de");
+    });
+  }
+
+
+  /* ---------- Sprach-Eingabe ---------- */
+
+  const DE_EINER = { null: 0, ein: 1, eins: 1, zwei: 2, drei: 3, vier: 4, fuenf: 5, "fünf": 5, sechs: 6, sieben: 7, acht: 8, neun: 9 };
+  const DE_ZEHNER = {
+    zehn: 10, elf: 11, zwoelf: 12, "zwölf": 12, dreizehn: 13, vierzehn: 14, fuenfzehn: 15, "fünfzehn": 15,
+    sechzehn: 16, siebzehn: 17, achtzehn: 18, neunzehn: 19, zwanzig: 20, dreissig: 30, "dreißig": 30,
+    vierzig: 40, fuenfzig: 50, "fünfzig": 50, sechzig: 60, siebzig: 70, achtzig: 80, neunzig: 90
+  };
+  const EN_EINER = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+  const EN_ZEHNER = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+
+  function deBasis(w) {
+    if (!w) return null;
+    if (Object.prototype.hasOwnProperty.call(DE_EINER, w)) return DE_EINER[w];
+    if (Object.prototype.hasOwnProperty.call(DE_ZEHNER, w)) return DE_ZEHNER[w];
+    const m = /^(.+)und(.+)$/.exec(w);
+    if (m && Object.prototype.hasOwnProperty.call(DE_EINER, m[1]) && DE_EINER[m[1]] > 0 && Object.prototype.hasOwnProperty.call(DE_ZEHNER, m[2]) && DE_ZEHNER[m[2]] >= 20) {
+      return DE_ZEHNER[m[2]] + DE_EINER[m[1]];
+    }
+    return null;
+  }
+
+  function deZahl(w) {
+    if (!w) return null;
+    if (w.indexOf("tausend") >= 0) {
+      const teile = w.split("tausend");
+      if (teile.length !== 2) return null;
+      const links = teile[0] === "" || teile[0] === "ein" || teile[0] === "eins" ? 1 : deZahl(teile[0]);
+      const rechts = teile[1] === "" ? 0 : deZahl(teile[1]);
+      if (links == null || links < 1 || links > 9 || rechts == null || rechts >= 1000) return null;
+      return links * 1000 + rechts;
+    }
+    if (w.indexOf("hundert") >= 0) {
+      const teile = w.split("hundert");
+      if (teile.length !== 2) return null;
+      const links = teile[0] === "" || teile[0] === "ein" || teile[0] === "eins" ? 1 : deBasis(teile[0]);
+      const rechts = teile[1] === "" ? 0 : deBasis(teile[1]);
+      if (links == null || links < 1 || links > 9 || rechts == null || rechts >= 100) return null;
+      return links * 100 + rechts;
+    }
+    return deBasis(w);
+  }
+
+  function parseZahl(text) {
+    const roh = String(text == null ? "" : text).toLowerCase().trim();
+    if (!roh) return null;
+    const sauber = roh.replace(/[.,!?;:]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+    if (!sauber) return null;
+    if (/^\d{1,3}$/.test(sauber)) {
+      const n = parseInt(sauber, 10);
+      return isFinite(n) ? n : null;
+    }
+    const en = sauber.split(" ").filter(Boolean);
+    let enGueltig = en.length > 0, enWert = 0, enAktuell = 0, enZahl = false;
+    for (let i = 0; i < en.length && enGueltig; i++) {
+      const w = en[i];
+      if (w === "and") continue;
+      if (w === "hundred") { enAktuell = (enAktuell || 1) * 100; enZahl = true; }
+      else if (w === "thousand") { enWert += (enAktuell || 1) * 1000; enAktuell = 0; enZahl = true; }
+      else if (Object.prototype.hasOwnProperty.call(EN_EINER, w)) { enAktuell += EN_EINER[w]; enZahl = true; }
+      else if (Object.prototype.hasOwnProperty.call(EN_ZEHNER, w)) { enAktuell += EN_ZEHNER[w]; enZahl = true; }
+      else enGueltig = false;
+    }
+    if (enGueltig && enZahl) return enWert + enAktuell;
+    const de = sauber.replace(/ /g, "");
+    const n = deZahl(de);
+    return n == null ? null : n;
+  }
+
+  function parseSprachBefehl(text) {
+    const original = String(text == null ? "" : text).trim();
+    const t = original.toLowerCase().replace(/[.,!?;:"'-]/g, " ").replace(/\s+/g, " ").trim();
+    if (!t) return { typ: "unbekannt", text: original, eingabe: original };
+    function ergebnis(o) {
+      o.text = original;
+      o.eingabe = original;
+      o.normalisiert = t;
+      return o;
+    }
+    if (/(^|\s)(bust|busted|überworfen|ueberworfen|uberworfen|too many|zu viel|zuviel)(\s|$)/.test(t)) return ergebnis({ typ: "bust" });
+    if (/(^|\s)(kein(en|e)?\s*(score|punkte?|wurf|treffer)|no\s+score|nichts|nix|zero|null|leer)(\s|$)/.test(t) || t === "0") {
+      return ergebnis({ typ: "keinScore" });
+    }
+    if (/\b(fehlwurf|fehlwuerfe|fehlwürfe|fehlschuss|daneben|vorbei|miss|missed|off\s*board|offboard)\b/.test(t)) {
+      return ergebnis({ typ: "miss" });
+    }
+    function dart(segment, mult) {
+      if (!Number.isInteger(segment) || !Number.isInteger(mult)) return null;
+      if (segment >= 1 && segment <= 20 && mult >= 1 && mult <= 3) return ergebnis({ typ: "dart", dart: { segment: segment, mult: mult } });
+      if (segment === 25 && (mult === 1 || mult === 2)) return ergebnis({ typ: "dart", dart: { segment: 25, mult: mult } });
+      return null;
+    }
+    const kompakt = t.replace(/\s+/g, "");
+    let mk = /^([tds])(\d{1,2})$/.exec(kompakt);
+    if (mk) {
+      const mult = mk[1] === "t" ? 3 : mk[1] === "d" ? 2 : 1;
+      const r = dart(parseInt(mk[2], 10), mult);
+      if (r) return r;
+    }
+    if (/^(bull|bullen|bulls|singlebull)$/.test(kompakt)) return dart(25, 1);
+    if (/^(bullseye|doublebull|doppelbull|dbull)$/.test(kompakt)) return dart(25, 2);
+    let mult = 0;
+    let rest = t;
+    const regeln = [
+      [/\b(triple|treble|dreifach|dreier|tripel)\b/, 3],
+      [/\b(double|doppel|doppelt)\b/, 2],
+      [/\b(single|einfach)\b/, 1]
+    ];
+    for (let i = 0; i < regeln.length; i++) {
+      if (regeln[i][0].test(rest)) {
+        mult = regeln[i][1];
+        rest = rest.replace(regeln[i][0], " ").replace(/\s+/g, " ").trim();
+        break;
+      }
+    }
+    if (mult) {
+      rest = rest.replace(/\b(auf|die|der|den|das|the|a|on|number|zahl|feld)\b/g, " ").replace(/\s+/g, " ").trim();
+      if (/^(bull|bullen|bulls|bullseye)$/.test(rest.replace(/\s+/g, ""))) return dart(25, mult === 1 ? 1 : 2);
+      const seg = parseZahl(rest);
+      if (seg != null) {
+        const r = dart(seg, mult);
+        if (r) return r;
+      }
+      return ergebnis({ typ: "unbekannt", grund: "dart" });
+    }
+    const zahl = parseZahl(t);
+    if (zahl != null && zahl >= 0 && zahl <= 180) return ergebnis({ typ: "score", wert: zahl });
+    return ergebnis({ typ: "unbekannt" });
+  }
+
+  function dartFuerWert(v) {
+    if (v === 0) return { daneben: true };
+    if (v <= 20) return { segment: v, mult: 1 };
+    if (v === 25) return { segment: 25, mult: 1 };
+    if (v === 50) return { segment: 25, mult: 2 };
+    if (v <= 40 && v % 2 === 0) return { segment: v / 2, mult: 2 };
+    if (v <= 60 && v % 3 === 0) return { segment: v / 3, mult: 3 };
+    return null;
+  }
+
+  function doppelDartFuerWert(v) {
+    if (v === 50) return { segment: 25, mult: 2 };
+    if (v >= 2 && v <= 40 && v % 2 === 0) return { segment: v / 2, mult: 2 };
+    return null;
+  }
+
+  function wertMoeglich(v) {
+    return v === 0 || dartFuerWert(v) !== null;
+  }
+
+  function scoreFolgeBesser(a, b) {
+    if (!b) return true;
+    let za = 0, zb = 0, ea = 0, eb = 0;
+    const bevorzugt = [40, 50, 60];
+    for (let i = 0; i < a.length; i++) {
+      const va = a[i].wert, vb = b[i].wert;
+      if (va === 0) za++; else if (va > 20 && bevorzugt.indexOf(va) < 0) ea++;
+      if (vb === 0) zb++; else if (vb > 20 && bevorzugt.indexOf(vb) < 0) eb++;
+    }
+    if (za !== zb) return za < zb;
+    if (ea !== eb) return ea < eb;
+    const sa = a.map(function (x) { return x.wert; }).sort(function (x, y) { return y - x; });
+    const sb = b.map(function (x) { return x.wert; }).sort(function (x, y) { return y - x; });
+    for (let i = 0; i < sa.length; i++) {
+      if (sa[i] !== sb[i]) return sa[i] > sb[i];
+    }
+    return false;
+  }
+
+  function scoreZuDarts(wert, anzahl, rest, doubleOut) {
+    const ziel = Math.floor(Number(wert));
+    const plaetze = Math.floor(Number(anzahl));
+    if (!isFinite(ziel) || !isFinite(plaetze) || ziel < 0 || plaetze < 1 || plaetze > 6) return null;
+    if (ziel > 60 * plaetze) return null;
+    const restZahl = rest == null ? null : Math.floor(Number(rest));
+    const letzterDouble = !!doubleOut && restZahl != null && ziel === restZahl;
+    if (letzterDouble && ziel < 2) return null;
+    const werte = [];
+    for (let v = 0; v <= 60; v++) if (wertMoeglich(v)) werte.push(v);
+    const memo = {};
+    function suche(r, platz) {
+      if (platz === 0) return r === 0 ? [] : null;
+      if (r < 0 || r > 60 * platz) return null;
+      if (platz === 1) {
+        if (letzterDouble) {
+          const dd = doppelDartFuerWert(r);
+          return dd ? [{ wert: r, dart: dd }] : null;
+        }
+        return wertMoeglich(r) ? [{ wert: r, dart: dartFuerWert(r) }] : null;
+      }
+      const key = platz + ":" + r;
+      if (Object.prototype.hasOwnProperty.call(memo, key)) return memo[key];
+      let best = null;
+      for (let i = 0; i < werte.length; i++) {
+        const v = werte[i];
+        if (v > r) continue;
+        const tail = suche(r - v, platz - 1);
+        if (!tail) continue;
+        const kandidat = [{ wert: v, dart: v === 0 ? { daneben: true } : dartFuerWert(v) }].concat(tail);
+        if (scoreFolgeBesser(kandidat, best)) best = kandidat;
+      }
+      memo[key] = best;
+      return best;
+    }
+    const folge = suche(ziel, plaetze);
+    if (!folge) return null;
+    return folge.map(function (x) { return x.dart; });
+  }
+
+  function bustAusloesen(spielAlt) {
+    const spiel = klon(spielAlt);
+    if (!spiel || spiel.sieger != null) return { spiel: spiel, ereignis: "fertig" };
+    const p = spiel.spieler[spiel.aktiv];
+    if (!p) return { spiel: spiel, ereignis: "leer" };
+    const start = spiel.aufnahmeStart || startWerte(spiel);
+    if (spiel.modus === "x01" || spiel.modus === "elimination") {
+      p.punkte = start.punkte;
+      p.eingestiegen = !!start.eingestiegen;
+    } else if (spiel.modus === "x01-teams") {
+      teamPunkte(spiel, spiel.aktiv % 2, start.punkte);
+      teamEingestiegen(spiel, spiel.aktiv % 2, !!start.eingestiegen);
+    } else if (spiel.modus === "catch40" || spiel.modus === "training121") {
+      p.punkte = start.punkte;
+    }
+    const dartsInVisit = spiel.aufnahme.length;
+    const werfer = spiel.aktiv;
+    const legNr = spiel.leg || 1;
+    const zugDarts = spiel.aufnahme.slice();
+    const geworfen = zugDarts.reduce(function (a, x) { return a + dartWert(x); }, 0);
+    turnBeenden(spiel, { bust: true });
+    const ergebnis = { ereignis: "bust", summe: 0, bust: true, geworfen: geworfen, bustGrund: "ueberworfen", bustText: "Überworfen" };
+    const vu = aufnahmeEnde(spiel, ergebnis, true, dartsInVisit);
+    if (vu && vu.legEnde) {
+      legAbschluss(spiel, vu.legGewinner, ergebnis);
+      return { spiel: spiel, ereignis: ergebnis.ereignis, ergebnis: ergebnis };
+    }
+    zumNaechsten(spiel);
+    ergebnis.zugEnde = true;
+    spiel.letzterZug = { leg: legNr, spieler: werfer, darts: zugDarts, summe: geworfen, bust: true, grund: "Überworfen" };
+    return { spiel: spiel, ereignis: "bust", ergebnis: ergebnis };
+  }
+
+  /* ---------- Zug-Ende-Anzeige (2.3) ---------- */
+
+  /**
+   * Reiner Countdown für die Zug-Ende-Anzeige: 4 Sekunden, dann geht es von selbst weiter.
+   * sekunden zählt 4, 3, 2, 1 – bei restMs 0 ist der Zug vorbei (fertig).
+   */
+  function zugEndeStand(verstrichenMs, dauerSekunden) {
+    const dauer = Math.max(1, Number(dauerSekunden) || ZUG_ENDE_SEKUNDEN) * 1000;
+    const v = Math.max(0, Number(verstrichenMs) || 0);
+    const rest = Math.max(0, dauer - v);
+    return {
+      fertig: rest <= 0,
+      restMs: rest,
+      sekunden: Math.ceil(rest / 1000),
+      anteil: Math.max(0, Math.min(1, rest / dauer)),
+      dauerMs: dauer
+    };
+  }
+
+  /**
+   * Anzeige-Daten für das Zug-Ende aus dem letzten Zug eines Spiels.
+   * art "normal": großer Wert = Summe, Label GEWORFEN.
+   * art "bust": großer Text BUST, Grund (Überworfen / Kein Double), geworfene Summe klein.
+   */
+  function zugEndeInfo(spiel, zug) {
+    if (!spiel || !zug || typeof zug !== "object") return null;
+    const darts = Array.isArray(zug.darts) ? zug.darts.map(function (d) {
+      return { segment: d && d.segment ? Number(d.segment) : 0, mult: d && d.mult ? Number(d.mult) : 1, daneben: !!(d && d.daneben) };
+    }) : [];
+    const summe = typeof zug.summe === "number" && isFinite(zug.summe)
+      ? zug.summe
+      : darts.reduce(function (a, d) { return a + dartWert(d); }, 0);
+    const bust = !!zug.bust;
+    const werfer = spiel.spieler && spiel.spieler[zug.spieler] ? spiel.spieler[zug.spieler] : null;
+    const naechster = spiel.spieler && spiel.spieler[spiel.aktiv] ? spiel.spieler[spiel.aktiv] : null;
+    const dartsText = darts.map(function (d) { return dartLabel(d); }).join(" · ");
+    const grund = bust ? (zug.grund || "Überworfen") : "";
+    return {
+      art: bust ? "bust" : "normal",
+      spieler: zug.spieler,
+      name: werfer ? werfer.name : "",
+      summe: summe,
+      gross: bust ? "BUST" : String(summe),
+      label: bust ? "" : "GEWORFEN",
+      grund: grund,
+      klein: bust ? "GEWORFEN " + summe : "",
+      bust: bust,
+      darts: darts,
+      dartsText: dartsText,
+      naechster: spiel.aktiv,
+      naechsterName: naechster ? naechster.name : "",
+      leg: zug.leg || spiel.leg || 1
+    };
+  }
+
+  /**
+   * Zug-Ende-Anzeige für Daily Checkout: gelöst / nicht gelöst plus Grund und geworfene Summe.
+   */
+  function zugEndeDaily(rest, darts, maxDarts) {
+    const pruefung = checkoutPruefen(rest, darts, maxDarts);
+    const liste = Array.isArray(darts) ? darts.filter(function (d) { return d && typeof d === "object"; }).slice(0, 3) : [];
+    return {
+      geloest: pruefung.geloest,
+      titel: pruefung.geloest ? "GELÖST" : "NICHT GELÖST",
+      grund: pruefung.grund,
+      summe: pruefung.summe,
+      rest: Number(rest),
+      restNach: pruefung.restNach,
+      maxDarts: pruefung.maxDarts,
+      darts: liste,
+      dartsText: liste.map(function (d) { return dartLabel(d); }).join(" · "),
+      klein: "GEWORFEN " + pruefung.summe
+    };
+  }
+
+  /* ---------- Online-Liga ---------- */
+
+  function onlineLigaTabelle(liga) {
+    const quelle = liga && typeof liga === "object" ? liga : {};
+    const punkteSieg = Number(quelle.punkteSieg) === 3 ? 3 : 2;
+    const rows = {};
+    function zeile(name) {
+      if (!rows[name]) rows[name] = { name: name, spiele: 0, siege: 0, legsFuer: 0, legsGegen: 0, diff: 0, punkte: 0 };
+      return rows[name];
+    }
+    (Array.isArray(quelle.spiele) ? quelle.spiele : []).forEach(function (g) {
+      if (!g || !Array.isArray(g.spieler) || g.spieler.length < 2 || !g.sieger) return;
+      const legs = Array.isArray(g.legs) ? g.legs : [];
+      if (g.team || g.spieler.length === 2) {
+        const a = zeile(g.spieler[0]), b = zeile(g.spieler[1]);
+        const la = Number(legs[0]) || 0, lb = Number(legs[1]) || 0;
+        a.spiele += 1; b.spiele += 1;
+        a.legsFuer += la; a.legsGegen += lb;
+        b.legsFuer += lb; b.legsGegen += la;
+        if (g.sieger === a.name) { a.siege += 1; a.punkte += punkteSieg; }
+        else if (g.sieger === b.name) { b.siege += 1; b.punkte += punkteSieg; }
+        return;
+      }
+      g.spieler.forEach(function (name, i) {
+        const r = zeile(name);
+        r.spiele += 1;
+        let eigene = Number(legs[i]) || 0;
+        let andere = 0;
+        for (let j = 0; j < g.spieler.length; j++) if (j !== i) andere += Number(legs[j]) || 0;
+        r.legsFuer += eigene;
+        r.legsGegen += andere;
+        if (g.sieger === name) { r.siege += 1; r.punkte += punkteSieg; }
+      });
+    });
+    Object.keys(rows).forEach(function (k) { rows[k].diff = rows[k].legsFuer - rows[k].legsGegen; });
+    return Object.keys(rows).map(function (k) { return rows[k]; }).sort(function (a, b) {
+      if (b.punkte !== a.punkte) return b.punkte - a.punkte;
+      if (b.diff !== a.diff) return b.diff - a.diff;
+      if (b.legsFuer !== a.legsFuer) return b.legsFuer - a.legsFuer;
+      return a.name.localeCompare(b.name, "de");
+    });
+  }
+
+  /* ---------- Team-Generator ---------- */
+
+  function teamsMischen(spieler, modus, eloMap, rng) {
+    const namen = (Array.isArray(spieler) ? spieler : []).filter(function (n) { return typeof n === "string" && n.trim(); }).map(function (n) { return n.trim(); });
+    if (namen.length < 2) throw new Error("Mindestens zwei Spieler nötig.");
+    if (namen.length > 12) throw new Error("Höchstens zwölf Spieler pro Team-Mix.");
+    const zufall = typeof rng === "function" ? rng : Math.random;
+    const eloVon = function (name) {
+      const w = eloMap && eloMap[name] != null ? Number(eloMap[name]) : NaN;
+      return isFinite(w) ? w : eloStart(name);
+    };
+    const a = [], b = [];
+    let sa = 0, sb = 0;
+    if (modus === "staerke") {
+      const sortiert = namen.slice().sort(function (x, y) {
+        return eloVon(y) - eloVon(x) || x.localeCompare(y, "de");
+      });
+      sortiert.forEach(function (name) {
+        const wert = eloVon(name);
+        let nachA;
+        if (a.length === b.length) {
+          if (sa !== sb) nachA = sa < sb;
+          else nachA = true;
+        } else {
+          nachA = a.length < b.length;
+        }
+        if (nachA) { a.push(name); sa += wert; } else { b.push(name); sb += wert; }
+      });
+    } else {
+      const gemischt = namen.slice();
+      for (let i = gemischt.length - 1; i > 0; i--) {
+        const j = Math.max(0, Math.min(i, Math.floor(zufall() * (i + 1))));
+        const tmp = gemischt[i]; gemischt[i] = gemischt[j]; gemischt[j] = tmp;
+      }
+      gemischt.forEach(function (name, i) {
+        const wert = eloVon(name);
+        if (i % 2 === 0) { a.push(name); sa += wert; } else { b.push(name); sb += wert; }
+      });
+    }
+    return {
+      modus: modus === "staerke" ? "staerke" : "zufall",
+      teamA: { name: "Team A", spieler: a, summe: Math.round(sa), durchschnitt: a.length ? Math.round(sa / a.length) : 0 },
+      teamB: { name: "Team B", spieler: b, summe: Math.round(sb), durchschnitt: b.length ? Math.round(sb / b.length) : 0 },
+      differenz: Math.abs(Math.round(sa - sb))
+    };
+  }
+
+  /* ---------- Turnier-Code ---------- */
+
+  function b64urlAusText(text) {
+    if (typeof Buffer !== "undefined") {
+      return Buffer.from(String(text), "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
+    const bytes = new TextEncoder().encode(String(text));
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function textAusB64url(code) {
+    let b64 = String(code || "").replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+    if (!b64) return null;
+    while (b64.length % 4) b64 += "=";
+    try {
+      if (typeof Buffer !== "undefined") return Buffer.from(b64, "base64").toString("utf8");
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function turnierCode(turnier) {
+    if (!turnier || !Array.isArray(turnier.matches) || !Array.isArray(turnier.spieler) || turnier.spieler.length < 2) return "";
+    const kurz = {
+      v: 1,
+      i: turnier.id || "",
+      n: turnier.name || "Turnier",
+      f: turnier.format === "liga" ? "liga" : turnier.format === "doppelko" ? "doppelko" : "ko",
+      b: Math.max(1, Number(turnier.bestOf) || 1),
+      e: turnier.elo !== false,
+      s: turnier.spieler.slice(0, 8),
+      r: turnier.erstellt || null,
+      x: !!turnier.fertig,
+      g: turnier.sieger || null,
+      m: turnier.matches.map(function (m) {
+        return [m.id, m.runde || 0, m.position || 0, m.bereich || "haupt", m.a || null, m.b || null,
+          Number(m.legsA) || 0, Number(m.legsB) || 0, m.sieger || null, m.freilos ? 1 : 0, m.entschieden ? 1 : 0,
+          m.quelleA || null, m.quelleB || null];
+      })
+    };
+    return "FB1." + b64urlAusText(JSON.stringify(kurz));
+  }
+
+  function turnierAusCode(code) {
+    let roh = String(code == null ? "" : code).trim();
+    if (roh.indexOf("turnier=") >= 0) {
+      try {
+        const u = new URL(roh);
+        roh = u.searchParams.get("turnier") || roh;
+      } catch (e) {
+        const m = /[?&]turnier=([^&#\s]+)/.exec(roh);
+        if (m) { try { roh = decodeURIComponent(m[1]); } catch (e2) {} }
+      }
+    }
+    if (roh.indexOf("FB1.") === 0) roh = roh.slice(4);
+    if (!roh || roh.length > 30000) return null;
+    const json = textAusB64url(roh);
+    if (!json) return null;
+    let k;
+    try { k = JSON.parse(json); } catch (e) { return null; }
+    if (!k || k.v !== 1 || !Array.isArray(k.m) || !Array.isArray(k.s) || k.s.length < 2 || k.s.length > 8) return null;
+    const format = k.f === "liga" ? "liga" : k.f === "doppelko" ? "doppelko" : k.f === "ko" ? "ko" : null;
+    if (!format) return null;
+    const spieler = k.s.filter(function (n) { return typeof n === "string" && n.trim(); }).map(function (n) { return n.slice(0, 40); });
+    if (spieler.length < 2) return null;
+    function quelle(q) {
+      if (!q || typeof q !== "object") return null;
+      const art = q.art === "verlierer" ? "verlierer" : "sieger";
+      if (["wb", "lb", "final", "reset"].indexOf(q.bereich) < 0) return null;
+      return { bereich: q.bereich, runde: Math.max(0, Math.floor(Number(q.runde) || 0)), position: Math.max(0, Math.floor(Number(q.position) || 0)), art: art };
+    }
+    const matches = [];
+    for (let i = 0; i < k.m.length && i < 80; i++) {
+      const m = k.m[i];
+      if (!Array.isArray(m) || typeof m[0] !== "string") return null;
+      const eintrag = {
+        id: m[0].slice(0, 40),
+        runde: Math.max(0, Math.floor(Number(m[1]) || 0)),
+        position: Math.max(0, Math.floor(Number(m[2]) || 0)),
+        bereich: ["haupt", "wb", "lb", "final", "reset"].indexOf(m[3]) >= 0 ? m[3] : "haupt",
+        a: typeof m[4] === "string" ? m[4].slice(0, 40) : null,
+        b: typeof m[5] === "string" ? m[5].slice(0, 40) : null,
+        legsA: Math.max(0, Math.floor(Number(m[6]) || 0)),
+        legsB: Math.max(0, Math.floor(Number(m[7]) || 0)),
+        sieger: typeof m[8] === "string" ? m[8].slice(0, 40) : null,
+        spielId: null,
+        freilos: !!m[9],
+        entschieden: !!m[10]
+      };
+      if (format === "doppelko") {
+        eintrag.quelleA = quelle(m[11]);
+        eintrag.quelleB = quelle(m[12]);
+      }
+      matches.push(eintrag);
+    }
+    if (!matches.length) return null;
+    return {
+      id: typeof k.i === "string" && k.i ? k.i.slice(0, 40) : neueId("tu"),
+      name: typeof k.n === "string" && k.n.trim() ? k.n.trim().slice(0, 60) : "Turnier",
+      format: format,
+      bestOf: Math.max(1, Math.floor(Number(k.b) || 1)),
+      elo: k.e !== false,
+      erstellt: typeof k.r === "string" ? k.r : jetzt(),
+      spieler: spieler,
+      matches: matches,
+      sieger: typeof k.g === "string" ? k.g.slice(0, 40) : null,
+      fertig: !!k.x
+    };
+  }
+
+  /* ---------- Aufwärm-Timer ---------- */
+
+  function aufwaermRoutine() {
+    return [
+      { id: "zwanzig", titel: "20 Darts auf die 20", text: "Wirf 20 Darts nur auf die 20. Zähle jeden Treffer auf das Feld 20 (Single, Doppel, Triple).", darts: 20, zeit: 90 },
+      { id: "doppel", titel: "Doppel-Training", text: "20 Darts auf Doppel: D1 bis D20 der Reihe nach, danach freie Doppel. Jedes Doppel zählt.", darts: 20, zeit: 120 },
+      { id: "bull", titel: "Bull-Training", text: "10 Darts auf Bull oder D-Bull. Einfach Bull und Doppel-Bull zählen als Treffer.", darts: 10, zeit: 60 }
+    ];
+  }
+
+  function aufwaermNeueSitzung() {
+    const routine = aufwaermRoutine();
+    return {
+      uebungen: routine,
+      index: 0,
+      wurf: 0,
+      treffer: 0,
+      rest: routine[0].zeit,
+      ergebnisse: [],
+      fertig: false,
+      start: Date.now()
+    };
+  }
+
+  function aufwaermKlon(z) {
+    return {
+      uebungen: z.uebungen.map(function (u) { return { id: u.id, titel: u.titel, text: u.text, darts: u.darts, zeit: u.zeit }; }),
+      index: z.index,
+      wurf: z.wurf,
+      treffer: z.treffer,
+      rest: z.rest,
+      ergebnisse: z.ergebnisse.map(function (e) { return { id: e.id, titel: e.titel, treffer: e.treffer, darts: e.darts, quote: e.quote, abgebrochen: !!e.abgebrochen, zeitAus: !!e.zeitAus }; }),
+      fertig: z.fertig,
+      start: z.start || Date.now()
+    };
+  }
+
+  function aufwaermUebungAbschliessen(z, abgebrochen, zeitAus) {
+    const u = z.uebungen[z.index];
+    const darts = z.wurf;
+    z.ergebnisse.push({
+      id: u.id, titel: u.titel, treffer: z.treffer, darts: darts,
+      quote: darts > 0 ? z.treffer / darts : 0, abgebrochen: !!abgebrochen, zeitAus: !!zeitAus
+    });
+    z.index += 1;
+    z.wurf = 0;
+    z.treffer = 0;
+    if (z.index >= z.uebungen.length) {
+      z.index = z.uebungen.length - 1;
+      z.fertig = true;
+      z.rest = 0;
+    } else {
+      z.rest = z.uebungen[z.index].zeit;
+    }
+  }
+
+  function aufwaermWurf(zustand, getroffen) {
+    const z = aufwaermKlon(zustand);
+    if (z.fertig) return z;
+    const u = z.uebungen[z.index];
+    z.wurf += 1;
+    if (getroffen) z.treffer += 1;
+    if (z.wurf >= u.darts) aufwaermUebungAbschliessen(z, false, false);
+    return z;
+  }
+
+  function aufwaermSekunde(zustand) {
+    const z = aufwaermKlon(zustand);
+    if (z.fertig) return z;
+    if (z.rest > 0) z.rest -= 1;
+    if (z.rest <= 0) aufwaermUebungAbschliessen(z, false, true);
+    return z;
+  }
+
+  function aufwaermBeenden(zustand) {
+    const z = aufwaermKlon(zustand);
+    if (z.fertig) return z;
+    aufwaermUebungAbschliessen(z, true, false);
+    while (!z.fertig) {
+      z.ergebnisse.push({ id: z.uebungen[z.index].id, titel: z.uebungen[z.index].titel, treffer: 0, darts: 0, quote: 0, abgebrochen: true, zeitAus: false });
+      z.index += 1;
+      if (z.index >= z.uebungen.length) {
+        z.index = z.uebungen.length - 1;
+        z.fertig = true;
+        z.rest = 0;
+      }
+    }
+    return z;
+  }
+
+  function aufwaermBericht(zustand) {
+    const z = zustand || {};
+    const ergebnisse = Array.isArray(z.ergebnisse) ? z.ergebnisse : [];
+    let darts = 0, treffer = 0;
+    ergebnisse.forEach(function (e) { darts += e.darts || 0; treffer += e.treffer || 0; });
+    const quote = darts > 0 ? treffer / darts : 0;
+    const dauer = Math.max(0, Math.round((Date.now() - (z.start || Date.now())) / 1000));
+    let note = "Weiter üben – jeder Wurf zählt.";
+    if (darts > 0 && quote >= 0.6) note = "Stark! Dein Arm ist warm.";
+    else if (darts > 0 && quote >= 0.4) note = "Guter Aufwärm-Start – bleib dran.";
+    return { darts: darts, treffer: treffer, quote: quote, dauer: dauer, uebungen: ergebnisse, note: note };
+  }
+
+  /* ---------- Dart-Sets und Abzeichen ---------- */
+
+  function dartSetStatistik(verlauf) {
+    const map = {};
+    (verlauf || []).forEach(function (g) {
+      const ds = g && g.dartSet;
+      if (!ds || typeof ds !== "object" || !ds.name) return;
+      const name = String(ds.name);
+      if (!map[name]) {
+        map[name] = { name: name, art: ds.art === "leih" ? "leih" : "eigen", spiele: 0, legs: 0, darts: 0, punkte: 0, genau180: 0, checkouts: 0, hoechstesFinish: 0, spieler: {} };
+      }
+      const s = map[name];
+      s.spiele += 1;
+      (g.spieler || []).forEach(function (p) {
+        if (!p || p.bot) return;
+        s.legs += p.legs || 0;
+        if (g.modus !== "x01" && g.modus !== "elimination") return;
+        const st = p.stats || {};
+        s.darts += st.darts || 0;
+        s.punkte += st.punkte || 0;
+        s.genau180 += st.genau180 || 0;
+        s.checkouts += st.checkouts || 0;
+        s.hoechstesFinish = Math.max(s.hoechstesFinish, st.hoechstesFinish || 0);
+        if (!s.spieler[p.name]) s.spieler[p.name] = { name: p.name, spiele: 0, darts: 0, punkte: 0, genau180: 0, checkouts: 0 };
+        const ps = s.spieler[p.name];
+        ps.spiele += 1;
+        ps.darts += st.darts || 0;
+        ps.punkte += st.punkte || 0;
+        ps.genau180 += st.genau180 || 0;
+        ps.checkouts += st.checkouts || 0;
+      });
+    });
+    return Object.keys(map).map(function (k) {
+      const s = map[k];
+      s.schnitt = s.darts > 0 ? (s.punkte * 3) / s.darts : 0;
+      s.spielerListe = Object.keys(s.spieler).map(function (n) {
+        const p = s.spieler[n];
+        p.schnitt = p.darts > 0 ? (p.punkte * 3) / p.darts : 0;
+        return p;
+      }).sort(function (a, b) { return b.schnitt - a.schnitt || a.name.localeCompare(b.name, "de"); });
+      delete s.spieler;
+      return s;
+    }).sort(function (a, b) { return a.name.localeCompare(b.name, "de"); });
+  }
+
+  /* ---------- Kamera-Scorer (Auto-Scoring) ---------- */
+
+  // Normalisiert die Adresse des Scorer-Dienstes (z. B. "192.168.1.20:8765" -> "http://192.168.1.20:8765").
+  function scorerUrlNormalisieren(eingabe) {
+    let s = String(eingabe == null ? "" : eingabe).trim();
+    if (!s) return "";
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) s = "http://" + s;
+    try {
+      const u = new URL(s);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+      if (!u.hostname) return "";
+      const pfad = u.pathname.replace(/\/+$/, "");
+      return (u.origin + pfad).slice(0, 200);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  // Prüft die Statusantwort des Scorer-Dienstes und liefert die Felder für die App.
+  function scorerStatusPruefen(obj) {
+    if (!obj || typeof obj !== "object" || obj.ok !== true || obj.dienst !== "flightbull-scorer") return null;
+    return {
+      version: String(obj.version || ""),
+      simuliert: obj.simuliert === true,
+      kalibriert: obj.kalibriert === true,
+      referenz: obj.referenz === true,
+      kameras: Number(obj.kameras) > 0 ? Number(obj.kameras) : 3,
+      anzahlWuerfe: Number(obj.anzahl_wuerfe) > 0 ? Number(obj.anzahl_wuerfe) : 0,
+      letzterWurf: obj.letzter_wurf && typeof obj.letzter_wurf === "object" ? obj.letzter_wurf : null
+    };
+  }
+
+  // Wandelt einen Scorer-Wurf (Single/Double/Triple/Bull/Miss) in einen App-Dart um.
+  // Gibt null zurück, wenn der Wurf ungültig oder nicht erkannt ist.
+  function scorerWurfDart(wurf) {
+    if (!wurf || typeof wurf !== "object" || wurf.erkannt === false) return null;
+    const seg = String(wurf.segment || "");
+    if (seg === "Miss") return { daneben: true };
+    const nr = Number(wurf.nummer);
+    if (!isFinite(nr)) return null;
+    if (seg === "Bull") {
+      if (nr !== 25) return null;
+      const innen = wurf.ring === "innen" || wurf.ring === "double" || Number(wurf.punkte) === 50;
+      return { segment: 25, mult: innen ? 2 : 1 };
+    }
+    if (!Number.isInteger(nr) || nr < 1 || nr > 20) return null;
+    const mult = seg === "Single" ? 1 : seg === "Double" ? 2 : seg === "Triple" ? 3 : 0;
+    if (!mult) return null;
+    return { segment: nr, mult: mult };
+  }
+
+  function scorerWurfText(wurf) {
+    if (!wurf || typeof wurf !== "object") return "";
+    const seg = String(wurf.segment || "");
+    if (seg === "Miss") return "MISS";
+    if (seg === "Bull") {
+      const innen = wurf.ring === "innen" || wurf.ring === "double" || Number(wurf.punkte) === 50;
+      return innen ? "BULL 50" : "BULL 25";
+    }
+    const nr = Number(wurf.nummer);
+    if (!isFinite(nr)) return "";
+    const mult = seg === "Triple" ? 3 : seg === "Double" ? 2 : 1;
+    const wert = Number(wurf.punkte) || nr * mult;
+    const name = seg === "Triple" ? "TRIPLE" : seg === "Double" ? "DOPPEL" : "SINGLE";
+    return name + " " + nr + " · " + wert;
+  }
+
+  const ABZEICHEN = [
+    { id: "erster180", titel: "Erster 180er", text: "Eine Aufnahme mit 180 Punkten geworfen." },
+    { id: "dreiLegs", titel: "Drei Legs in Folge", text: "Drei Legs hintereinander in einem Spiel gewonnen." },
+    { id: "besterAverage", titel: "Bester Average", text: "Neuer persönlicher Bestwert im Schnitt (mindestens 9 Darts)." },
+    { id: "saubererCheckout", titel: "Sauberer Checkout", text: "Ein Leg mit Double-Out ab 60 Punkten gecheckt." }
+  ];
+
+  function abzeichenInfo(id) {
+    const a = ABZEICHEN.find(function (x) { return x.id === id; });
+    return a ? { id: a.id, titel: a.titel, text: a.text } : null;
+  }
+
+  function abzeichenNeu(verlauf, neuerEintrag, bisherige) {
+    if (!neuerEintrag || !Array.isArray(neuerEintrag.spieler)) return [];
+    const vorhanden = {};
+    (bisherige || []).forEach(function (b) {
+      if (b && b.id) vorhanden[(b.spieler || "") + "|" + b.id] = true;
+    });
+    const neu = [];
+    const datum = neuerEintrag.beendet || "";
+    function add(p, id) {
+      const key = p.name + "|" + id;
+      if (vorhanden[key]) return;
+      const info = abzeichenInfo(id);
+      if (!info) return;
+      vorhanden[key] = true;
+      neu.push({ spieler: p.name, id: id, titel: info.titel, text: info.text, datum: datum, spielId: neuerEintrag.id || null });
+    }
+    if (neuerEintrag.modus === "x01-teams") return neu;
+    (neuerEintrag.spieler || []).forEach(function (p) {
+      if (!p || p.bot || istBotName(p.name)) return;
+      const st = p.stats || {};
+      if ((st.genau180 || 0) > 0) add(p, "erster180");
+      let maxFolge = 0;
+      const hatLegVerlauf = Array.isArray(neuerEintrag.legVerlauf) && neuerEintrag.legVerlauf.length > 0;
+      if (hatLegVerlauf) {
+        let letzter = null, folge = 0;
+        neuerEintrag.legVerlauf.forEach(function (lv) {
+          if (lv && lv.gewinner === p.name) {
+            folge = lv.gewinner === letzter ? folge + 1 : 1;
+            letzter = lv.gewinner;
+            if (folge > maxFolge) maxFolge = folge;
+          } else {
+            letzter = lv ? lv.gewinner : null;
+            folge = 0;
+          }
+        });
+      }
+      if (hatLegVerlauf ? maxFolge >= 3 : (p.legs || 0) >= 3) add(p, "dreiLegs");
+      if (neuerEintrag.modus === "x01" || neuerEintrag.modus === "elimination") {
+        const darts = st.darts || 0, punkte = st.punkte || 0;
+        if (darts >= 9) {
+          const avg = (punkte * 3) / darts;
+          let vorher = 0, hatte = false;
+          (verlauf || []).forEach(function (g) {
+            if (!g || g.modus === "x01-teams") return;
+            if (g.modus !== "x01" && g.modus !== "elimination") return;
+            (g.spieler || []).forEach(function (q) {
+              if (q && q.name === p.name && !q.bot && q.stats && (q.stats.darts || 0) >= 9) {
+                const a = ((q.stats.punkte || 0) * 3) / q.stats.darts;
+                if (!hatte || a > vorher) { vorher = a; hatte = true; }
+              }
+            });
+          });
+          if (!hatte || avg > vorher + 0.005) add(p, "besterAverage");
+        }
+        if ((st.checkouts || 0) > 0 && (st.hoechstesFinish || 0) >= 60) add(p, "saubererCheckout");
+      }
+    });
+    return neu;
+  }
+
+  /* ---------- Replay ---------- */
+
+  /** Baut aus einem Archiv-Eintrag alle Würfe als Frames und Aufnahmen nach. */
+  function spielReplay(eintrag) {
+    const leer = { ok: false, hinweis: "", frames: [], aufnahmen: [], legAnzahl: 0, darts: 0 };
+    if (!eintrag || typeof eintrag !== "object") return Object.assign({}, leer, { hinweis: "Kein Spiel vorhanden." });
+    const log = Array.isArray(eintrag.aufnahmenLog) ? eintrag.aufnahmenLog : null;
+    if (!log || !log.length) {
+      return Object.assign({}, leer, { hinweis: "Für dieses Spiel wurden keine Würfe gespeichert. Replay gibt es für Spiele ab Version 2.0." });
+    }
+    const e = eintrag.einstellungen || {};
+    let spiel;
+    try {
+      spiel = neuesSpiel({
+        modus: eintrag.modus || "x01",
+        spieler: (eintrag.spieler || []).map(function (p) {
+          return { name: p.name, bot: !!p.bot, stufe: p.stufe, handicapStart: p.handicapStart, extraDarts: p.extraDarts };
+        }),
+        start: e.start,
+        doubleOut: e.doubleOut !== false,
+        doubleIn: !!e.doubleIn,
+        legs: e.legs,
+        nurDoppel: !!e.nurDoppel,
+        variante: e.variante,
+        verfehlt: e.verfehlt,
+        elo: false
+      });
+    } catch (err) {
+      return Object.assign({}, leer, { hinweis: "Spiel konnte nicht rekonstruiert werden: " + (err && err.message ? err.message : "Fehler") });
+    }
+    if (eintrag.id) spiel.id = eintrag.id;
+    const modus = spiel.modus;
+    const istX01 = modus === "x01" || modus === "elimination" || modus === "x01-teams";
+    const frames = [];
+    const aufnahmen = [];
+    const laufend = {};
+    spiel.spieler.forEach(function (p) { laufend[p.name] = { darts: 0, punkte: 0 }; });
+    let frameNr = 0;
+    let turnNr = 0;
+    for (let t = 0; t < log.length; t++) {
+      const lt = log[t] || {};
+      const darts = Array.isArray(lt.darts) ? lt.darts : [];
+      if (!darts.length || spiel.sieger != null) continue;
+      const aktiv = spiel.aktiv;
+      const pStart = spiel.spieler[aktiv];
+      if (!pStart) continue;
+      const leg = spiel.leg || 1;
+      const name = pStart.name;
+      const restStart = typeof pStart.punkte === "number" ? pStart.punkte : null;
+      let turnDarts = 0;
+      let turnPunkte = 0;
+      let turnBust = false;
+      let turnGewinner = null;
+      let letzterRestNach = restStart;
+      let frameStart = frames.length;
+      const turnDartPunkte = [];
+      const turnLabels = [];
+      for (let d = 0; d < darts.length; d++) {
+        if (spiel.sieger != null || spiel.aktiv !== aktiv) break;
+        const dart = darts[d] && !darts[d].daneben
+          ? { segment: Number(darts[d].segment) || 0, mult: Number(darts[d].mult) || 1, daneben: false }
+          : { daneben: true };
+        const pVor = spiel.spieler[aktiv];
+        const restVor = typeof pVor.punkte === "number" ? pVor.punkte : null;
+        const zielVor = pVor.ziel;
+        const r = wurf(spiel, dart);
+        spiel = r.spiel;
+        const ev = r.ereignis || "weiter";
+        const bust = ev === "bust";
+        const legEnde = ev === "leg" || ev === "spiel";
+        const pNach = spiel.spieler[aktiv];
+        let restNach = pNach && typeof pNach.punkte === "number" ? pNach.punkte : null;
+        // Nach einem Leg-Ende setzt die Logik die Punkte für das nächste Leg zurück.
+        // Für das Replay ist der Rest nach dem Checkout 0.
+        if (istX01 && legEnde) restNach = 0;
+        let punkteDart = 0;
+        if (istX01) {
+          if (!bust && restVor != null && restNach != null) punkteDart = Math.max(0, restVor - restNach);
+          if (bust) { turnPunkte = 0; turnBust = true; }
+          else turnPunkte += punkteDart;
+        } else {
+          turnPunkte += dartWert(dart);
+        }
+        turnDartPunkte.push(bust || !istX01 ? 0 : punkteDart);
+        turnDarts += 1;
+        turnLabels.push(dartLabel(dart));
+        letzterRestNach = restNach;
+        if (legEnde) {
+          if (r.ergebnis && r.ergebnis.legGewinner != null) turnGewinner = r.ergebnis.legGewinner;
+          else if (ev === "spiel" && spiel.sieger != null) turnGewinner = spiel.sieger;
+        }
+        const lfd = laufend[name] || (laufend[name] = { darts: 0, punkte: 0 });
+        const liveDarts = lfd.darts + turnDarts;
+        const livePunkte = lfd.punkte + (turnBust ? 0 : turnPunkte);
+        const average = istX01 && liveDarts > 0 ? (livePunkte * 3) / liveDarts : null;
+        frames.push({
+          nr: frameNr++,
+          turn: turnNr,
+          leg: leg,
+          dartImTurn: turnDarts,
+          spieler: aktiv,
+          spielerName: name,
+          bot: !!pVor.bot,
+          dart: { segment: dart.segment || 0, mult: dart.mult || 0, daneben: !!dart.daneben },
+          label: dartLabel(dart),
+          wert: dartWert(dart),
+          restVorher: restVor,
+          restNachher: restNach,
+          turnSumme: istX01 ? (turnBust ? 0 : turnPunkte) : turnPunkte,
+          average: average == null ? null : Math.round(average * 100) / 100,
+          legs: spiel.spieler.map(function (q) { return q.legs; }),
+          ziel: zielVor,
+          ereignis: ev,
+          bust: bust,
+          checkout: legEnde,
+          legGewinner: legEnde ? turnGewinner : null,
+          sieger: spiel.sieger
+        });
+      }
+      if (turnDarts > 0) {
+        const frameEnd = frames.length - 1;
+        const lfd = laufend[name] || (laufend[name] = { darts: 0, punkte: 0 });
+        const gueltig = istX01 ? (turnBust ? 0 : turnPunkte) : 0;
+        lfd.darts += turnDarts;
+        lfd.punkte += gueltig;
+        const avgNach = istX01 && lfd.darts > 0 ? Math.round((lfd.punkte * 3 / lfd.darts) * 100) / 100 : null;
+        aufnahmen.push({
+          index: turnNr,
+          turn: turnNr,
+          leg: leg,
+          spieler: aktiv,
+          spielerName: name,
+          bot: !!pStart.bot,
+          darts: darts.map(function (d) {
+            return d && !d.daneben ? { segment: Number(d.segment) || 0, mult: Number(d.mult) || 1, daneben: false } : { daneben: true };
+          }),
+          labels: turnLabels.slice(),
+          dartsAnzahl: turnDarts,
+          punkteDarts: turnDartPunkte.slice(),
+          summe: istX01 ? (turnBust ? 0 : turnPunkte) : turnPunkte,
+          averageNachher: avgNach,
+          restVorher: restStart,
+          restNachher: letzterRestNach,
+          bust: turnBust,
+          legGewinner: turnGewinner,
+          frameStart: frameStart,
+          frameEnd: frameEnd
+        });
+        turnNr += 1;
+      }
+    }
+    const legAnzahl = Math.max(1, spiel.leg || 1);
+    return {
+      ok: true,
+      hinweis: "",
+      modus: modus,
+      frames: frames,
+      aufnahmen: aufnahmen,
+      legAnzahl: legAnzahl,
+      darts: frames.length,
+      sieger: spiel.sieger,
+      spieler: spiel.spieler.map(function (p) { return { name: p.name, bot: !!p.bot, legs: p.legs }; })
+    };
+  }
+
+  /** Wertet ein einzelnes Spiel pro Spieler aus (mit Replay, wenn Würfe gespeichert sind). */
+  function spielAnalyse(g) {
+    const modus = g && g.modus ? g.modus : "x01";
+    const istX01 = modus === "x01" || modus === "elimination";
+    const hatLog = !!(g && Array.isArray(g.aufnahmenLog) && g.aufnahmenLog.length);
+    const replay = hatLog ? spielReplay(g) : null;
+    const detailliert = !!(replay && replay.ok);
+    const spieler = {};
+    function basis(p) {
+      const st = (p && p.stats) || {};
+      const darts = st.darts || 0;
+      const punkte = st.punkte || 0;
+      const cv = st.checkoutVersuche || 0;
+      const co = st.checkouts || 0;
+      return {
+        name: p.name,
+        bot: !!p.bot,
+        legsGewonnen: p.legs || 0,
+        darts: istX01 ? darts : 0,
+        punkte: istX01 ? punkte : 0,
+        average: istX01 && darts > 0 ? (punkte * 3) / darts : null,
+        first9: null,
+        first9Punkte: 0,
+        first9Darts: 0,
+        checkouts: istX01 ? co : 0,
+        checkoutVersuche: istX01 ? cv : 0,
+        checkoutQuote: istX01 && cv > 0 ? (co / cv) * 100 : null,
+        genau180: istX01 ? (st.genau180 || 0) : 0,
+        ueber140: null,
+        beste3: istX01 ? (st.beste || 0) : 0,
+        busts: null,
+        aufnahmen: null,
+        bustRate: null,
+        dartsProLeg: null,
+        legsMitDarts: 0,
+        besterLeg: null,
+        doppelProZiel: [],
+        zahlen: []
+      };
+    }
+    (g && g.spieler || []).forEach(function (p) { spieler[p.name] = basis(p); });
+    // Beste Legs aus dem Leg-Verlauf (Fallback, falls kein Wurf-Log da ist).
+    (g && g.legVerlauf || []).forEach(function (lv) {
+      (lv.spieler || []).forEach(function (x) {
+        const s = spieler[x.name];
+        if (!s || !istX01 || !(x.darts > 0)) return;
+        const avg = x.average != null ? x.average : (x.punkte * 3) / x.darts;
+        if (!s.besterLeg || avg > s.besterLeg.average) s.besterLeg = { leg: lv.leg, darts: x.darts, punkte: x.punkte || 0, average: Math.round(avg * 100) / 100 };
+      });
+    });
+    if (detailliert) {
+      const gt = {};
+      (g.spieler || []).forEach(function (p) {
+        gt[p.name] = {
+          darts: 0, punkte: 0, aufnahmen: 0, busts: 0, genau180: 0, ueber140: 0, beste3: 0,
+          checkouts: 0, checkoutVersuche: 0,
+          first9Darts: 0, first9Punkte: 0, first9LegDarts: {},
+          legDarts: {}, doppel: {}, zahlen: {}
+        };
+      });
+      replay.aufnahmen.forEach(function (a) {
+        const s = gt[a.spielerName];
+        if (!s) return;
+        const x01 = modus === "x01" || modus === "elimination";
+        s.aufnahmen += 1;
+        s.darts += a.dartsAnzahl;
+        if (a.bust) s.busts += 1;
+        const legD = s.legDarts[a.leg] || (s.legDarts[a.leg] = { darts: 0, punkte: 0 });
+        legD.darts += a.dartsAnzahl;
+        const gueltig = a.bust ? 0 : (typeof a.summe === "number" ? a.summe : 0);
+        if (x01) {
+          s.punkte += gueltig;
+          legD.punkte += gueltig;
+          if (!a.bust) {
+            if (gueltig > s.beste3) s.beste3 = gueltig;
+            if (gueltig === 180) s.genau180 += 1;
+            if (gueltig >= 140) s.ueber140 += 1;
+          }
+          if (g.einstellungen && g.einstellungen.doubleOut !== false && a.restVorher != null && a.restVorher <= 170 && a.restVorher > 1 && checkout(a.restVorher, true)) {
+            s.checkoutVersuche += 1;
+            if (a.legGewinner != null && a.legGewinner === a.spieler) s.checkouts += 1;
+          }
+        }
+        // First 9 Darts je Leg
+        const vorher = s.first9LegDarts[a.leg] || 0;
+        const erste = Math.max(0, Math.min(a.dartsAnzahl, 9 - vorher));
+        if (erste > 0) {
+          s.first9LegDarts[a.leg] = vorher + erste;
+          s.first9Darts += erste;
+          let fp = 0;
+          if (!a.bust) {
+            for (let i = 0; i < erste; i++) fp += (a.punkteDarts && a.punkteDarts[i]) || 0;
+          }
+          s.first9Punkte += fp;
+        }
+        // Treffer pro Zahl (jeder Dart, der die Zahl trifft – Single, Doppel oder Triple)
+        (a.darts || []).forEach(function (d) {
+          if (!d || d.daneben) return;
+          if (d.segment >= 1 && d.segment <= 20) s.zahlen[String(d.segment)] = (s.zahlen[String(d.segment)] || 0) + 1;
+          else if (d.segment === 25) s.zahlen["25"] = (s.zahlen["25"] || 0) + 1;
+        });
+      });
+      // Doppel-Quote pro Ziel-Doppel aus den Frames (Rest vor jedem Dart).
+      if (modus === "x01" || modus === "elimination") {
+        const doubleOut = !g.einstellungen || g.einstellungen.doubleOut !== false;
+        if (doubleOut) {
+          replay.frames.forEach(function (f) {
+            const s = gt[f.spielerName];
+            if (!s) return;
+            const rest = f.restVorher;
+            if (rest == null || rest < 2 || rest > 50 || rest % 2 !== 0) return;
+            const ziel = rest / 2;
+            if (!((ziel >= 1 && ziel <= 20) || ziel === 25)) return;
+            const ds = s.doppel[String(ziel)] || (s.doppel[String(ziel)] = { ziel: ziel, versuche: 0, treffer: 0 });
+            ds.versuche += 1;
+            if (!f.bust && !f.dart.daneben && f.dart.mult === 2 && f.dart.segment === ziel) ds.treffer += 1;
+          });
+        }
+      }
+      (g.spieler || []).forEach(function (p) {
+        const s = spieler[p.name];
+        const q = gt[p.name];
+        if (!s || !q) return;
+        if (istX01) {
+          s.darts = q.darts;
+          s.punkte = q.punkte;
+          s.average = q.darts > 0 ? (q.punkte * 3) / q.darts : null;
+          s.first9 = q.first9Darts > 0 ? (q.first9Punkte * 3) / q.first9Darts : null;
+          s.first9Punkte = q.first9Punkte;
+          s.first9Darts = q.first9Darts;
+          s.checkouts = q.checkouts;
+          s.checkoutVersuche = q.checkoutVersuche;
+          s.checkoutQuote = q.checkoutVersuche > 0 ? (q.checkouts / q.checkoutVersuche) * 100 : null;
+          s.genau180 = q.genau180;
+          s.ueber140 = q.ueber140;
+          s.beste3 = q.beste3;
+          s.busts = q.busts;
+          s.aufnahmen = q.aufnahmen;
+          s.bustRate = q.aufnahmen > 0 ? (q.busts / q.aufnahmen) * 100 : null;
+          const legs = Object.keys(q.legDarts).map(function (k) {
+            const l = q.legDarts[k];
+            return { leg: Number(k), darts: l.darts, punkte: l.punkte, average: l.darts > 0 ? (l.punkte * 3) / l.darts : 0 };
+          }).filter(function (l) { return l.darts > 0; });
+          s.legsMitDarts = legs.length;
+          s.dartsProLeg = legs.length > 0 ? q.darts / legs.length : null;
+          s.besterLeg = legs.reduce(function (best, l) {
+            if (!best || l.average > best.average) return { leg: l.leg, darts: l.darts, punkte: l.punkte, average: Math.round(l.average * 100) / 100 };
+            return best;
+          }, null);
+          s.doppelProZiel = Object.keys(q.doppel).map(function (k) {
+            const d = q.doppel[k];
+            return { ziel: d.ziel, label: d.ziel === 25 ? "D-Bull" : "D" + d.ziel, versuche: d.versuche, treffer: d.treffer, quote: d.versuche > 0 ? (d.treffer / d.versuche) * 100 : null };
+          }).filter(function (d) { return d.versuche > 0; });
+        } else {
+          s.darts = q.darts;
+          s.aufnahmen = q.aufnahmen;
+          s.busts = q.busts;
+          s.bustRate = q.aufnahmen > 0 ? (q.busts / q.aufnahmen) * 100 : null;
+        }
+        s.zahlen = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25].map(function (n) {
+          const tr = q.zahlen[String(n)] || 0;
+          return { zahl: n, label: n === 25 ? "Bull" : String(n), treffer: tr, darts: q.darts, quote: q.darts > 0 ? (tr / q.darts) * 100 : null };
+        });
+      });
+    }
+    return { ok: !!(g && g.spieler), detailliert: detailliert, replay: replay || null, spieler: spieler, modus: modus };
+  }
+
+  /* ---------- Erweiterte Statistik ---------- */
+
+  function tagStartMs(d) {
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  }
+
+  function tagDatum(d) {
+    const x = d instanceof Date ? d : new Date(d == null ? Date.now() : d);
+    const j = x.getFullYear();
+    const m = String(x.getMonth() + 1).padStart(2, "0");
+    const t = String(x.getDate()).padStart(2, "0");
+    return j + "-" + m + "-" + t;
+  }
+
+  function zeitraumGrenzen(jetztWert) {
+    const now = jetztWert ? new Date(jetztWert) : new Date();
+    const nowMs = now.getTime();
+    const heute = tagStartMs(now);
+    const gestern = heute - 24 * 60 * 60 * 1000;
+    const wt = (now.getDay() + 6) % 7; // Montag = 0
+    const woche = heute - wt * 24 * 60 * 60 * 1000;
+    const monat = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    return { gestern: [gestern, heute], woche: [woche, nowMs + 1], monat: [monat, nowMs + 1], gesamt: null, jetztMs: nowMs };
+  }
+
+  function imZeitraum(ms, zeitraum, grenzen) {
+    if (!zeitraum || zeitraum === "gesamt") return true;
+    if (ms == null || !Number.isFinite(ms)) return false;
+    const g = grenzen[zeitraum];
+    if (!g) return true;
+    return ms >= g[0] && ms < g[1];
+  }
+
+  function erweiterteStatistik(verlauf, opt) {
+    opt = opt || {};
+    const spielerWahl = opt.spieler || "";
+    const filter = {
+      spieler: spielerWahl,
+      dartSet: opt.dartSet || "",
+      modus: opt.modus || "",
+      zeitraum: opt.zeitraum || "gesamt",
+      gegner: opt.gegner || ""
+    };
+    const grenzen = zeitraumGrenzen(opt.jetzt || null);
+    const alle = Array.isArray(verlauf) ? verlauf : [];
+    const analysen = alle.map(function (g) {
+      return { g: g, a: spielAnalyse(g), ms: Date.parse(g.beendet || g.gestartet || "") || null };
+    });
+    function passtSpieler(g, name) {
+      return (g.spieler || []).some(function (p) { return p.name === name; });
+    }
+    function passtGegner(g, name, gegner) {
+      if (!gegner) return true;
+      return (g.spieler || []).some(function (p) { return p.name === gegner && p.name !== name; });
+    }
+    function passtDartSet(g, ds) {
+      if (!ds) return true;
+      if (ds === "__ohne") return !(g.dartSet && g.dartSet.name);
+      return !!(g.dartSet && g.dartSet.name === ds);
+    }
+    function passtModus(g, m) {
+      return !m || g.modus === m;
+    }
+    function passtBasis(e, name) {
+      const g = e.g;
+      if (!g || g.modus === "x01-teams") return false;
+      if (name && !passtSpieler(g, name)) return false;
+      if (!passtModus(g, filter.modus)) return false;
+      if (!passtGegner(g, name, filter.gegner)) return false;
+      if (!passtDartSet(g, filter.dartSet)) return false;
+      return true;
+    }
+    function leerAgg() {
+      return {
+        spiele: 0, siege: 0, legs: 0, darts: 0, punkte: 0,
+        first9Punkte: 0, first9Darts: 0, checkouts: 0, checkoutVersuche: 0,
+        genau180: 0, ueber140: 0, beste3: 0, busts: 0, aufnahmen: 0,
+        legsMitDarts: 0, legsSumme: 0, doppel: {}, zahlen: {}, bestLeg: null,
+        detailliert: false
+      };
+    }
+    function addAgg(agg, eintrag, name) {
+      const g = eintrag.g;
+      const a = eintrag.a;
+      if (!g || g.modus === "x01-teams" || !name) return;
+      const pa = a.spieler[name];
+      if (!pa) return;
+      const x01 = g.modus === "x01" || g.modus === "elimination";
+      agg.spiele += 1;
+      if (g.sieger === name) agg.siege += 1;
+      agg.legs += pa.legsGewonnen || 0;
+      if (a.detailliert) agg.detailliert = true;
+      if (!x01) return;
+      agg.darts += pa.darts || 0;
+      agg.punkte += pa.punkte || 0;
+      if (pa.first9Darts > 0) { agg.first9Darts += pa.first9Darts; agg.first9Punkte += pa.first9Punkte || 0; }
+      agg.checkouts += pa.checkouts || 0;
+      agg.checkoutVersuche += pa.checkoutVersuche || 0;
+      agg.genau180 += pa.genau180 || 0;
+      if (pa.ueber140 != null) agg.ueber140 += pa.ueber140;
+      agg.beste3 = Math.max(agg.beste3, pa.beste3 || 0);
+      if (pa.busts != null) agg.busts += pa.busts;
+      if (pa.aufnahmen != null) agg.aufnahmen += pa.aufnahmen;
+      if (pa.legsMitDarts > 0) {
+        agg.legsMitDarts += pa.legsMitDarts;
+        agg.legsSumme += (pa.dartsProLeg || 0) * pa.legsMitDarts;
+      }
+      if (pa.besterLeg && (!agg.bestLeg || pa.besterLeg.average > agg.bestLeg.average)) agg.bestLeg = pa.besterLeg;
+      (pa.doppelProZiel || []).forEach(function (d) {
+        const z = agg.doppel[String(d.ziel)] || (agg.doppel[String(d.ziel)] = { ziel: d.ziel, label: d.label, versuche: 0, treffer: 0 });
+        z.versuche += d.versuche; z.treffer += d.treffer;
+      });
+      (pa.zahlen || []).forEach(function (z) {
+        const q = agg.zahlen[String(z.zahl)] || (agg.zahlen[String(z.zahl)] = { zahl: z.zahl, label: z.label, treffer: 0, darts: 0 });
+        q.treffer += z.treffer; q.darts += z.darts || 0;
+      });
+    }
+    function aggregate(liste, name) {
+      const agg = leerAgg();
+      liste.forEach(function (eintrag) {
+        if (name) addAgg(agg, eintrag, name);
+        else (eintrag.g.spieler || []).forEach(function (p) { addAgg(agg, eintrag, p.name); });
+      });
+      return agg;
+    }
+    function ausAgg(agg) {
+      const avg = agg.darts > 0 ? (agg.punkte * 3) / agg.darts : null;
+      const coQuote = agg.checkoutVersuche > 0 ? (agg.checkouts / agg.checkoutVersuche) * 100 : null;
+      const first9 = agg.first9Darts > 0 ? (agg.first9Punkte * 3) / agg.first9Darts : null;
+      const doppelListe = Object.keys(agg.doppel).map(function (k) {
+        const d = agg.doppel[k];
+        return { ziel: d.ziel, label: d.label, versuche: d.versuche, treffer: d.treffer, quote: d.versuche > 0 ? (d.treffer / d.versuche) * 100 : null };
+      }).sort(function (a, b) { return b.versuche - a.versuche || a.ziel - b.ziel; });
+      const zahlenListe = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25].map(function (n) {
+        const z = agg.zahlen[String(n)] || { zahl: n, label: n === 25 ? "Bull" : String(n), treffer: 0, darts: 0 };
+        return { zahl: n, label: z.label, treffer: z.treffer, darts: z.darts, quote: z.darts > 0 ? (z.treffer / z.darts) * 100 : null };
+      });
+      return {
+        spiele: agg.spiele, siege: agg.siege, legs: agg.legs, darts: agg.darts, punkte: agg.punkte,
+        average: avg, first9: first9,
+        checkouts: agg.checkouts, checkoutVersuche: agg.checkoutVersuche, checkoutQuote: coQuote,
+        genau180: agg.genau180, ueber140: agg.ueber140,
+        beste3Darts: agg.beste3,
+        besterLeg: agg.bestLeg ? { leg: agg.bestLeg.leg, darts: agg.bestLeg.darts, punkte: agg.bestLeg.punkte, average: agg.bestLeg.average } : null,
+        dartsProLeg: agg.legsMitDarts > 0 ? agg.legsSumme / agg.legsMitDarts : null,
+        busts: agg.aufnahmen > 0 ? agg.busts : null,
+        aufnahmen: agg.aufnahmen || null,
+        bustRate: agg.aufnahmen > 0 ? (agg.busts / agg.aufnahmen) * 100 : null,
+        doppelProZiel: doppelListe,
+        zahlen: zahlenListe,
+        detailliert: agg.detailliert
+      };
+    }
+    const basis = analysen.filter(function (e) { return passtBasis(e, spielerWahl); });
+    const basisZeitraum = basis.filter(function (e) { return imZeitraum(e.ms, filter.zeitraum, grenzen); });
+    const eigene = analysen.filter(function (e) {
+      const g = e.g;
+      return g && g.modus !== "x01-teams" && (!spielerWahl || passtSpieler(g, spielerWahl));
+    });
+    const eigenAus = ausAgg(aggregate(eigene, spielerWahl));
+    const gesamt = ausAgg(aggregate(basisZeitraum, spielerWahl));
+    const basisAus = ausAgg(aggregate(basis, spielerWahl));
+    function avgFuer(e, name) {
+      if (!e.g || (e.g.modus !== "x01" && e.g.modus !== "elimination")) return null;
+      const pa = name ? e.a.spieler[name] : null;
+      if (name) return pa && pa.average != null ? pa.average : null;
+      const werte = (e.g.spieler || []).map(function (p) { return e.a.spieler[p.name] && e.a.spieler[p.name].average; }).filter(function (v) { return v != null; });
+      if (!werte.length) return null;
+      return werte.reduce(function (s, v) { return s + v; }, 0) / werte.length;
+    }
+    function tendenzAus(name, eigeneAvg) {
+      const liste = analysen.filter(function (e) {
+        if (!e.g || (e.g.modus !== "x01" && e.g.modus !== "elimination")) return false;
+        return name ? passtBasis(e, name) : true;
+      }).slice().sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); });
+      function letzte(n) {
+        const arr = [];
+        for (let i = liste.length - 1; i >= 0 && arr.length < n; i--) {
+          const v = avgFuer(liste[i], name);
+          if (v != null) arr.push(v);
+        }
+        if (!arr.length) return { spiele: 0, average: null, delta: null };
+        const avg = arr.reduce(function (s, v) { return s + v; }, 0) / arr.length;
+        return { spiele: arr.length, average: avg, delta: eigeneAvg != null ? avg - eigeneAvg : null };
+      }
+      return { letzte5: letzte(5), letzte20: letzte(20), eigenerAverage: eigeneAvg };
+    }
+    function uebersichtFenster(key) {
+      const agg = aggregate(analysen.filter(function (e) {
+        return passtBasis(e, spielerWahl) && imZeitraum(e.ms, key, grenzen);
+      }), spielerWahl);
+      const a = ausAgg(agg);
+      return { spiele: a.spiele, siege: a.siege, average: a.average, checkoutQuote: a.checkoutQuote, darts: a.darts, genau180: a.genau180 };
+    }
+    const uebersicht = { gestern: uebersichtFenster("gestern"), woche: uebersichtFenster("woche"), monat: uebersichtFenster("monat") };
+    // Pro Dart-Set (ohne Dart-Set- und Zeitraum-Filter, mit Spieler/Modus/Gegner).
+    const dsGruppen = {};
+    analysen.forEach(function (e) {
+      const g = e.g;
+      if (!g || g.modus === "x01-teams") return;
+      if (spielerWahl && !passtSpieler(g, spielerWahl)) return;
+      if (!passtModus(g, filter.modus) || !passtGegner(g, spielerWahl, filter.gegner)) return;
+      const key = g.dartSet && g.dartSet.name ? g.dartSet.name : "__ohne";
+      if (!dsGruppen[key]) dsGruppen[key] = { name: key === "__ohne" ? "Ohne Dart-Set" : g.dartSet.name, art: g.dartSet && g.dartSet.art ? g.dartSet.art : "", agg: leerAgg() };
+      if (spielerWahl) addAgg(dsGruppen[key].agg, e, spielerWahl);
+      else (g.spieler || []).forEach(function (p) { addAgg(dsGruppen[key].agg, e, p.name); });
+    });
+    const proDartSet = Object.keys(dsGruppen).map(function (k) {
+      const x = dsGruppen[k];
+      const a = ausAgg(x.agg);
+      return { name: x.name, art: x.art, spiele: a.spiele, darts: a.darts, average: a.average, first9: a.first9, checkoutQuote: a.checkoutQuote, genau180: a.genau180, ueber140: a.ueber140 };
+    }).filter(function (x) { return x.spiele > 0; });
+    // Spieleliste für die Filteransicht.
+    const spieleListe = basisZeitraum.slice().sort(function (a, b) { return (b.ms || 0) - (a.ms || 0); }).map(function (e) {
+      const g = e.g;
+      const name = spielerWahl || ((g.spieler || []).find(function (p) { return !p.bot; }) || g.spieler[0] || {}).name;
+      const pa = name && e.a.spieler[name] ? e.a.spieler[name] : null;
+      return {
+        id: g.id,
+        datum: g.beendet || g.gestartet || null,
+        modus: g.modus,
+        modusName: modusName(g),
+        gegner: (g.spieler || []).filter(function (p) { return p.name !== name; }).map(function (p) { return p.name; }),
+        sieger: g.sieger || null,
+        sieg: spielerWahl ? g.sieger === spielerWahl : null,
+        average: pa ? pa.average : null,
+        darts: pa ? pa.darts : 0,
+        checkouts: pa ? pa.checkouts : 0,
+        checkoutVersuche: pa ? pa.checkoutVersuche : 0,
+        legs: pa ? pa.legsGewonnen : 0
+      };
+    });
+    const vergleichDelta = gesamt.average != null && eigenAus.average != null ? gesamt.average - eigenAus.average : null;
+    return {
+      spieler: spielerWahl,
+      filter: filter,
+      verfuegbar: gesamt.spiele > 0,
+      spiele: gesamt.spiele,
+      siege: gesamt.siege,
+      legs: gesamt.legs,
+      darts: gesamt.darts,
+      punkte: gesamt.punkte,
+      average: gesamt.average,
+      first9: gesamt.first9,
+      checkoutQuote: gesamt.checkoutQuote,
+      checkouts: gesamt.checkouts,
+      checkoutVersuche: gesamt.checkoutVersuche,
+      genau180: gesamt.genau180,
+      ueber140: gesamt.ueber140,
+      beste3Darts: gesamt.beste3Darts,
+      besterLeg: gesamt.besterLeg,
+      dartsProLeg: gesamt.dartsProLeg,
+      busts: gesamt.busts,
+      aufnahmen: gesamt.aufnahmen,
+      bustRate: gesamt.bustRate,
+      doppelProZiel: gesamt.doppelProZiel,
+      zahlen: gesamt.zahlen,
+      detailliert: gesamt.detailliert,
+      tendenz: tendenzAus(spielerWahl, eigenAus.average),
+      vergleich: {
+        eigenerAverage: eigenAus.average,
+        delta: vergleichDelta,
+        prozent: vergleichDelta != null && eigenAus.average ? (vergleichDelta / eigenAus.average) * 100 : null
+      },
+      uebersicht: uebersicht,
+      proDartSet: proDartSet,
+      spieleListe: spieleListe,
+      basis: basisAus
+    };
+  }
+
+  /* ---------- Coach ---------- */
+
+  const COACH_STUFEN = [
+    { key: "grundlagen", name: "Grundlagen", text: "Stand, Griff und ein ruhiger Wurfablauf." },
+    { key: "scoring", name: "Scoring", text: "Mehr Punkte pro Aufnahme mit klaren Zielen." },
+    { key: "doppel", name: "Doppel", text: "Finishes sicher treffen – auch unter Druck." },
+    { key: "checkout", name: "Checkout", text: "Wege von 40 bis 170 planen und umsetzen." },
+    { key: "konstanz", name: "Konstanz", text: "Über ein ganzes Leg oder Match stabil bleiben." }
+  ];
+
+  const COACH_LEKTIONEN = [
+    {
+      id: "g-stand", stufe: "grundlagen", titel: "Stand und Wurf", dauer: "3 Min", pro: false,
+      text: "Stell dich seitlich zur Scheibe, die Schulter zeigt zur 20. Der vordere Fuß steht nah an der Abwurflinie, der hintere gibt Halt. Wirf aus dem Unterarm, nicht aus der Schulter: Der Oberarm bleibt ruhig, der Ellbogen führt den Dart nach vorn. Zähle beim Wurf ruhig bis zwei, bevor du loslässt.",
+      tipp: "Lieber ein langsamer, sauberer Wurf als ein schneller, der die Scheibe verfehlt.",
+      uebung: { typ: "darts", ziel: 20, mult: 0, darts: 9, zielTreffer: 3, beschreibung: "9 Darts auf die 20 – mindestens 3 Treffer." }
+    },
+    {
+      id: "g-20", stufe: "grundlagen", titel: "Die 20 als Anker", dauer: "4 Min", pro: false,
+      text: "Die 20 ist das größte Single-Feld und der beste Anker für Einsteiger. Fixiere nicht die Zahl, sondern die schmale Fläche zwischen den Trennfäden. Atme vor dem Wurf aus und halte den Dart nur leicht zwischen Daumen und Zeigefinger. Ein Treffer auf der 20 ist ein guter Wurf – auch ohne Triple.",
+      tipp: "Wenn drei Darts in Folge nicht sitzen, mach eine Pause und richte dich neu aus, statt schneller zu werfen.",
+      uebung: { typ: "darts", ziel: 20, mult: 0, darts: 12, zielTreffer: 5, beschreibung: "12 Darts auf die 20 – mindestens 5 Treffer." }
+    },
+    {
+      id: "g-griff", stufe: "grundlagen", titel: "Bull als Zielübung", dauer: "5 Min", pro: true,
+      text: "Der Bull ist klein, aber ein ehrliches Feedback für deinen Wurf. Wer den Bull trifft, hat den Dart genau in der Wurflinie beschleunigt. Ziel nicht auf den roten Punkt, sondern auf die Mitte des grünen Außenbulls. Ein fester Stand und ein gleichmäßiger Rhythmus sind wichtiger als Kraft.",
+      tipp: "Wechsle nach jedem Dart kurz den Blick zurück auf den Bull, bevor du den nächsten Dart nimmst.",
+      uebung: { typ: "darts", ziel: 25, mult: 0, darts: 9, zielTreffer: 2, beschreibung: "9 Darts auf den Bull – mindestens 2 Treffer." }
+    },
+    {
+      id: "s-streuung", stufe: "scoring", titel: "Streuung auf der 20", dauer: "6 Min", pro: false,
+      text: "Beim Scoring geht es nicht darum, jeden Dart ins Triple zu zwingen, sondern die Streuung klein zu halten. Wirf 30 Darts ruhig auf die 20 und zähle jeden Treffer auf der 20 – egal ob Single, Doppel oder Triple. Die Quote zeigt dir, wie stabil dein Wurf wirklich ist.",
+      tipp: "Notiere die Treffer in Dreierblöcken. So erkennst du, ab wann dein Arm müde wird.",
+      uebung: { typ: "darts", ziel: 20, mult: 0, darts: 30, zielTreffer: 15, beschreibung: "Streuung auf der 20: 30 Darts, mindestens 15 Treffer auf der 20." }
+    },
+    {
+      id: "s-19", stufe: "scoring", titel: "Die 19 als Ausweg", dauer: "5 Min", pro: true,
+      text: "Die 19 liegt direkt neben der 20 und ist ein guter Wechsel, wenn die 20 blockiert ist. Wechsle bewusst das Ziel, wenn ein Dart knapp neben der 20 landet. So bleibt dein Rhythmus erhalten. Zähle jeden Dart, der die 19 trifft – auch einfache Treffer.",
+      tipp: "Bleib nicht stur auf der 20, wenn zwei Darts hintereinander daneben liegen. Ein Wechsel auf die 19 bricht die Serie.",
+      uebung: { typ: "darts", ziel: 19, mult: 0, darts: 15, zielTreffer: 8, beschreibung: "15 Darts auf die 19 – mindestens 8 Treffer." }
+    },
+    {
+      id: "s-t20", stufe: "scoring", titel: "Triple 20 unter Druck", dauer: "6 Min", pro: true,
+      text: "Das Triple 20 ist nur 8 Millimeter breit. Fixiere die Mitte des Rings und wirf durch den Dart hindurch, statt ihn zu stoppen. Ziel dieser Übung sind fünf Treffer im Triple 20 aus 15 Darts. Jeder Treffer zählt 60 Punkte – ein guter Rhythmus bringt mehr als ein einzelner Glückstreffer.",
+      tipp: "Bei einem Fehlwurf nicht verkrampfen. Nimm den nächsten Dart mit derselben Bewegung wie den ersten.",
+      uebung: { typ: "darts", ziel: 20, mult: 3, darts: 15, zielTreffer: 5, beschreibung: "Triple 20 unter Druck: 15 Darts, mindestens 5 Treffer im Triple 20." }
+    },
+    {
+      id: "d-16", stufe: "doppel", titel: "Doppel 16 in 10 Darts", dauer: "5 Min", pro: false,
+      text: "Doppel 16 ist das beliebteste Finish im Darts, weil 32, 64 und 80 leichte Wege dorthin haben. Der Trick: Nicht auf den Draht zielen, sondern auf die Mitte des schmalen Doppelfelds. Wirf zehn Darts ruhig auf die D16 und zähle die Treffer. Jeder Treffer beendet ein Leg – trainiere also den Abschluss, nicht nur den Wurf.",
+      tipp: "Wenn du ein Doppel triffst, merke dir das Gefühl von Griff und Tempo für den nächsten Wurf.",
+      uebung: { typ: "darts", ziel: 16, mult: 2, darts: 10, zielTreffer: 4, beschreibung: "Doppel 16 in 10 Darts – mindestens 4 Treffer." }
+    },
+    {
+      id: "d-mix", stufe: "doppel", titel: "Doppel-Roulette", dauer: "6 Min", pro: true,
+      text: "Kaum ein Leg endet immer auf demselben Doppel. Das Doppel-Roulette bringt Abwechslung in dein Finish: 32, 36, 40, 24 und 16. Versuche jede Zahl in höchstens zwei Darts zu checken. Bei 40 beginnst du klassisch mit D20, bei 36 mit D18, bei 32 mit D16.",
+      tipp: "Prüfe vor jedem Wurf kurz, welches Doppel du wirklich brauchst, statt aus Gewohnheit auf die 20 zu werfen.",
+      uebung: { typ: "checkout", scores: [32, 36, 40, 24, 16], maxDarts: 2, bestehen: 3, beschreibung: "Fünf Doppel-Finishes, je 2 Darts – mindestens 3 schaffen." }
+    },
+    {
+      id: "d-bull", stufe: "doppel", titel: "Bull-Finish 50", dauer: "5 Min", pro: true,
+      text: "Die 50 ist das höchste direkte Doppel-Finish und verlangt volle Konzentration. Der innere Bull ist rot und zählt als Doppel 25. Fünf Versuche, je ein Dart: Ziel ist es, mindestens zweimal zu treffen. Achte darauf, den Dart genau durch die Mitte zu beschleunigen, ohne die Hand abzukippen.",
+      tipp: "Starte mit dem Dart in der Wurflinie und schau auf den roten Punkt, nicht auf den grünen Ring.",
+      uebung: { typ: "checkout", scores: [50, 50, 50, 50, 50], maxDarts: 1, bestehen: 2, beschreibung: "Fünf Versuche auf D-Bull (50) mit je 1 Dart – mindestens 2 Treffer." }
+    },
+    {
+      id: "c-40-60", stufe: "checkout", titel: "Checkout 40 bis 60", dauer: "7 Min", pro: false,
+      text: "Zwischen 40 und 60 gibt es fast immer einen direkten Weg: 40 = D20, 48 = 16 + D16, 50 = D-Bull, 52 = 20 + D16, 56 = T16 + D4, 60 = 20 + D20. Übe sieben Finishes mit je drei Darts. Denk vor dem ersten Dart an den ganzen Weg, nicht nur an den ersten Wurf.",
+      tipp: "Bei 48 und 52 ist die 16 dein Freund: Erst Single 16 oder 20, dann D16 oder D8 als Abschluss.",
+      uebung: { typ: "checkout", scores: [40, 44, 48, 50, 52, 56, 60], maxDarts: 3, bestehen: 4, beschreibung: "Checkout 40 bis 60: 7 Finishes mit je 3 Darts – mindestens 4 schaffen." }
+    },
+    {
+      id: "c-61-100", stufe: "checkout", titel: "Checkout 61 bis 100", dauer: "8 Min", pro: true,
+      text: "Ab 61 brauchst du zwei oder drei Darts. Plane den Weg rückwärts vom Doppel: Welche Zahl bringt mich in ein gutes Doppel? 70 = T20 + D5, 76 = T20 + D8, 80 = T20 + D10, 85 = T15 + D20, 90 = T18 + D18, 96 = T20 + D18, 100 = T20 + D20. Neun Finishes, je drei Darts – mindestens fünf schaffen.",
+      tipp: "Ein Bust ist schlimmer als ein knapper Fehlwurf. Bei 61–70 lieber zuerst ein sicheres Triple wählen, das ein Doppel übrig lässt.",
+      uebung: { typ: "checkout", scores: [61, 64, 70, 76, 80, 85, 90, 96, 100], maxDarts: 3, bestehen: 5, beschreibung: "Checkout 61 bis 100: 9 Finishes mit je 3 Darts – mindestens 5 schaffen." }
+    },
+    {
+      id: "c-gross", stufe: "checkout", titel: "Große Finishes", dauer: "9 Min", pro: true,
+      text: "Große Finishes verlangen drei präzise Darts. 121 = T20 + T11 + D14, 130 = T20 + T20 + D5, 141 = T20 + T19 + D12, 150 = T20 + T18 + D18, 158 = T20 + T20 + D19, 164 = T20 + T18 + D-Bull, 167 = T20 + T19 + D-Bull, 170 = T20 + T20 + D-Bull. Acht Finishes mit je drei Darts – mindestens drei schaffen.",
+      tipp: "Übe zuerst 121, 130 und 141. Die großen Bull-Finishes kommen erst, wenn die ersten beiden Darts sicher sitzen.",
+      uebung: { typ: "checkout", scores: [121, 130, 141, 150, 158, 164, 167, 170], maxDarts: 3, bestehen: 3, beschreibung: "Große Finishes: 8 Checkouts mit je 3 Darts – mindestens 3 schaffen." }
+    },
+    {
+      id: "k-aufwaermen", stufe: "konstanz", titel: "Ruhiger Aufwärmblock", dauer: "6 Min", pro: true,
+      text: "Konstanz beginnt vor dem ersten Leg. Wirf 20 Darts auf die 20, ohne dich hetzen zu lassen. Ziel sind mindestens 12 Treffer. Atme zwischen den Aufnahmen einmal tief durch und halte dein Tempo gleich. Wer sich aufwärmt, startet jedes Match mit demselben Rhythmus.",
+      tipp: "Zähle die Treffer laut oder schreibe sie mit. So bleibst du beim Wurf und nicht bei der Zahl hängen.",
+      uebung: { typ: "darts", ziel: 20, mult: 0, darts: 20, zielTreffer: 12, beschreibung: "Aufwärmblock: 20 Darts auf die 20 – mindestens 12 Treffer." }
+    },
+    {
+      id: "k-301", stufe: "konstanz", titel: "Matchpraxis 301", dauer: "8 Min", pro: true,
+      text: "Ein kurzes Leg 301 mit Double-Out bringt Matchdruck ins Training. Gegen Ida Eisern (Elo 1630) zählt jeder Checkout. Plane jedes Finish früh und bleib auch nach einem Bust ruhig. Starte das Spiel direkt aus der Übung – dein Ergebnis wird im Verlauf gespeichert.",
+      tipp: "Bei 301 beginnt das Finish oft schon nach der ersten Aufnahme. Denk ab 170 an den Weg zum Doppel.",
+      uebung: { typ: "game", preset: { modus: "x01", start: 301, doubleOut: true, legs: 1, bot: "Ida Eisern" }, beschreibung: "Starte ein Leg 301 mit Double-Out gegen Ida Eisern." }
+    },
+    {
+      id: "k-501", stufe: "konstanz", titel: "Matchpraxis 501", dauer: "12 Min", pro: true,
+      text: "Das volle Match gegen Oskar Ohnefehler (Elo 1720) über Best of 3. Hier zählt nicht der einzelne spektakuläre Wurf, sondern die Serie sauberer Aufnahmen. Bleib bei deinem Rhythmus, auch wenn der Gegner verkürzt. Starte das Spiel direkt aus der Übung.",
+      tipp: "Nach einem verlorenen Leg kurz durchatmen und den Anwurf im nächsten Leg als Neustart sehen.",
+      uebung: { typ: "game", preset: { modus: "x01", start: 501, doubleOut: true, legs: 3, bot: "Oskar Ohnefehler" }, beschreibung: "Best of 3 auf 501 gegen Oskar Ohnefehler." }
+    }
+  ];
+
+  function coachLektion(id) {
+    for (let i = 0; i < COACH_LEKTIONEN.length; i++) if (COACH_LEKTIONEN[i].id === id) return COACH_LEKTIONEN[i];
+    return null;
+  }
+
+  function coachLektionFrei(lektion, proAktiv) {
+    const l = typeof lektion === "string" ? coachLektion(lektion) : lektion;
+    if (!l) return false;
+    return !l.pro || !!proAktiv;
+  }
+
+  function coachUebungAuswerten(lektion, eingabe) {
+    const l = typeof lektion === "string" ? coachLektion(lektion) : lektion;
+    if (!l || !l.uebung) return { typ: "unbekannt", bestanden: false, anzahl: 0, geschafft: 0, quote: 0 };
+    const u = l.uebung;
+    if (u.typ === "darts") {
+      let treffer = 0;
+      if (Array.isArray(eingabe)) treffer = eingabe.filter(Boolean).length;
+      else if (eingabe && typeof eingabe === "object" && Array.isArray(eingabe.treffer)) treffer = eingabe.treffer.filter(Boolean).length;
+      else if (typeof eingabe === "number") treffer = Math.max(0, Math.min(u.darts, Math.floor(eingabe)));
+      treffer = Math.max(0, Math.min(u.darts, treffer));
+      return {
+        typ: "darts", anzahl: u.darts, treffer: treffer, geschafft: treffer,
+        quote: u.darts > 0 ? (treffer * 100) / u.darts : 0,
+        zielTreffer: u.zielTreffer, bestanden: treffer >= u.zielTreffer
+      };
+    }
+    if (u.typ === "checkout") {
+      const liste = Array.isArray(eingabe) ? eingabe : (eingabe && Array.isArray(eingabe.ergebnisse) ? eingabe.ergebnisse : []);
+      const geschafft = liste.filter(Boolean).length;
+      const anzahl = u.scores.length;
+      return {
+        typ: "checkout", anzahl: anzahl, geschafft: geschafft,
+        quote: anzahl > 0 ? (geschafft * 100) / anzahl : 0,
+        bestehen: u.bestehen, bestanden: geschafft >= u.bestehen
+      };
+    }
+    if (u.typ === "game") return { typ: "game", anzahl: 1, geschafft: 1, treffer: 1, quote: 100, bestanden: true };
+    return { typ: u.typ || "unbekannt", bestanden: false, anzahl: 0, geschafft: 0, quote: 0 };
+  }
+
+  /* ---------- Coins und Wetten (nur Spielgeld) ---------- */
+
+  const WETT_START_COINS = 100;
+  const WETT_BONUS = 25;
+
+  function normalisiereWetten(w) {
+    const roh = w && typeof w === "object" ? w : {};
+    let coins = Number(roh.coins);
+    if (!Number.isFinite(coins)) coins = WETT_START_COINS;
+    coins = Math.max(0, Math.floor(coins));
+    return {
+      coins: coins,
+      verlauf: Array.isArray(roh.verlauf) ? roh.verlauf.filter(function (x) { return x && typeof x === "object"; }).slice(0, 200) : [],
+      letzterBonus: typeof roh.letzterBonus === "string" ? roh.letzterBonus : null
+    };
+  }
+
+  /** Faire Dezimalquote für Spieler A gegen B aus der Elo-Erwartung. */
+  function wettQuote(eloA, eloB) {
+    const p = eloErwartung(Number(eloA) || 1000, Number(eloB) || 1000);
+    const roh = 1 / Math.max(0.02, Math.min(0.98, p));
+    return Math.round(Math.max(1.05, Math.min(12, roh)) * 100) / 100;
+  }
+
+  /** Quoten für eine Gruppe (2 bis 8 Spieler) aus einer Stärke (Elo). */
+  function wettQuoten(teilnehmer) {
+    const liste = (teilnehmer || []).map(function (t) {
+      const name = typeof t === "string" ? t : String(t.name || "");
+      const elo = typeof t === "object" && t ? Number(t.elo) : 1200;
+      return { name: name, elo: Number.isFinite(elo) ? elo : 1200 };
+    }).filter(function (t) { return t.name; });
+    if (!liste.length) return [];
+    const summe = liste.reduce(function (s, t) { return s + Math.pow(10, t.elo / 400); }, 0);
+    return liste.map(function (t) {
+      const chance = Math.pow(10, t.elo / 400) / summe;
+      const quote = Math.round(Math.max(1.05, Math.min(25, 1 / chance)) * 100) / 100;
+      return { name: t.name, elo: t.elo, chance: chance, quote: quote };
+    });
+  }
+
+  function wettEinsatzGueltig(einsatz, coins) {
+    const e = Number(einsatz);
+    const c = Number(coins);
+    return Number.isFinite(e) && Math.floor(e) === e && e >= 1 && Number.isFinite(c) && e <= Math.floor(c);
+  }
+
+  /** Zieht den Einsatz ab und legt eine offene Wette an. */
+  function wettPlatzieren(wetten, wette) {
+    const z = normalisiereWetten(wetten);
+    const w = wette && typeof wette === "object" ? wette : {};
+    const einsatz = Math.floor(Number(w.einsatz));
+    if (!wettEinsatzGueltig(einsatz, z.coins)) {
+      const fehler = !Number.isFinite(einsatz) || einsatz < 1
+        ? "Der Einsatz muss mindestens 1 Coin sein."
+        : "Nicht genug Coins: Du kannst höchstens " + z.coins + " Coins setzen.";
+      return { ok: false, fehler: fehler, wetten: z, wette: null };
+    }
+    const quote = Math.round(Number(w.quote) * 100) / 100;
+    if (!Number.isFinite(quote) || quote < 1.01 || quote > 25) {
+      return { ok: false, fehler: "Ungültige Quote.", wetten: z, wette: null };
+    }
+    const spieler = String(w.spieler || "").trim();
+    if (!spieler) return { ok: false, fehler: "Bitte einen Spieler wählen.", wetten: z, wette: null };
+    z.coins -= einsatz;
+    const neu = {
+      id: w.id || neueId("w"),
+      datum: w.datum || jetzt(),
+      spieler: spieler,
+      gegner: String(w.gegner || ""),
+      modus: String(w.modus || ""),
+      einsatz: einsatz,
+      quote: quote,
+      potenzial: Math.round(einsatz * quote),
+      status: "offen",
+      gewonnen: null,
+      auszahlung: null,
+      netto: null,
+      abgerechnet: null
+    };
+    z.verlauf.unshift(neu);
+    if (z.verlauf.length > 200) z.verlauf.length = 200;
+    return { ok: true, fehler: "", wetten: z, wette: neu };
+  }
+
+  /** Rechnet eine offene Wette nach dem Spiel ab (Gewinn: Auszahlung Einsatz × Quote). */
+  function wettAbrechnen(wetten, wetteId, gewonnen, datum) {
+    const z = normalisiereWetten(wetten);
+    const idx = z.verlauf.findIndex(function (x) { return x && x.id === wetteId && x.status === "offen"; });
+    if (idx < 0) return { ok: false, fehler: "Offene Wette nicht gefunden.", wetten: z, wette: null, auszahlung: 0 };
+    const w = klon(z.verlauf[idx]);
+    const auszahlung = gewonnen ? Math.round(w.einsatz * w.quote) : 0;
+    w.gewonnen = !!gewonnen;
+    w.status = gewonnen ? "gewonnen" : "verloren";
+    w.auszahlung = auszahlung;
+    w.netto = auszahlung - w.einsatz;
+    w.abgerechnet = datum || jetzt();
+    z.verlauf[idx] = w;
+    z.coins += auszahlung;
+    return { ok: true, fehler: "", wetten: z, wette: w, auszahlung: auszahlung };
+  }
+
+  /** Täglicher kleiner Bonus, wenn der Coin-Stand bei 0 liegt. */
+  function wettBonusPruefen(wetten, heute) {
+    const z = normalisiereWetten(wetten);
+    const tag = heute || tagDatum(new Date());
+    if (z.coins > 0) return { ok: false, bonus: 0, wetten: z, fehler: "Der Bonus gibt es nur bei 0 Coins.", tag: tag };
+    if (z.letzterBonus === tag) return { ok: false, bonus: 0, wetten: z, fehler: "Der heutige Bonus wurde schon abgeholt.", tag: tag };
+    z.coins += WETT_BONUS;
+    z.letzterBonus = tag;
+    return { ok: true, bonus: WETT_BONUS, wetten: z, fehler: "", tag: tag };
+  }
+
+  /* ---------- Daily Checkout ---------- */
+
+  const DAILY_STUFEN = [
+    { key: "leicht", name: "Leicht", maxDarts: 2, text: "2 Darts · ruhiger Rest" },
+    { key: "mittel", name: "Mittel", maxDarts: 3, text: "3 Darts · mittlerer Rest" },
+    { key: "schwer", name: "Schwer", maxDarts: 3, text: "3 Darts · hoher Rest" }
+  ];
+
+  // Aus dem Datum wird je Stufe ein Rest gewählt. Alle Werte sind mit
+  // Double-Out in genau der angegebenen Dartzahl lösbar (per Test geprüft).
+  const DAILY_POOLS = {
+    leicht: [41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 100],
+    mittel: [99, 102, 103, 105, 106, 108, 109, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120],
+    schwer: [121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 160, 161, 164, 167, 170]
+  };
+
+  function parseDatum(d) {
+    if (d instanceof Date) return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    if (typeof d === "string") {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    }
+    const x = new Date(d == null ? Date.now() : d);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate());
+  }
+
+  function addTage(d, n) {
+    const x = parseDatum(d);
+    return new Date(x.getFullYear(), x.getMonth(), x.getDate() + n);
+  }
+
+  function datumHash(text) {
+    let h = 2166136261;
+    const s = String(text == null ? "" : text);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function isoWoche(datum) {
+    const d = parseDatum(datum);
+    const u = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const tag = u.getUTCDay() || 7;
+    u.setUTCDate(u.getUTCDate() + 4 - tag);
+    const jahr = u.getUTCFullYear();
+    const jahresStart = new Date(Date.UTC(jahr, 0, 1));
+    const woche = Math.ceil((((u - jahresStart) / 86400000) + 1) / 7);
+    return jahr + "-W" + String(woche).padStart(2, "0");
+  }
+
+  function normalisiereDaily(d) {
+    const roh = d && typeof d === "object" ? d : {};
+    const ergebnisse = {};
+    if (roh.ergebnisse && typeof roh.ergebnisse === "object" && !Array.isArray(roh.ergebnisse)) {
+      Object.keys(roh.ergebnisse).forEach(function (datum) {
+        const tag = roh.ergebnisse[datum];
+        if (!tag || typeof tag !== "object") return;
+        const ziel = {};
+        DAILY_STUFEN.forEach(function (st) {
+          const e = tag[st.key];
+          if (!e || typeof e !== "object") return;
+          ziel[st.key] = {
+            geloest: e.geloest === true,
+            darts: Array.isArray(e.darts) ? e.darts.slice(0, 3) : [],
+            datum: typeof e.datum === "string" ? e.datum : datum
+          };
+        });
+        if (Object.keys(ziel).length) ergebnisse[datum] = ziel;
+      });
+    }
+    return { ergebnisse: ergebnisse, serieBest: Math.max(0, Math.floor(Number(roh.serieBest) || 0)) };
+  }
+
+  function dailyAufgaben(datum) {
+    const d = typeof datum === "string" && /^\d{4}-\d{2}-\d{2}$/.test(datum) ? datum : tagDatum(datum == null ? new Date() : datum);
+    const stufen = {};
+    DAILY_STUFEN.forEach(function (st) {
+      const pool = DAILY_POOLS[st.key];
+      const rest = pool[datumHash(d + "|" + st.key) % pool.length];
+      const wege = checkoutWege(rest, st.maxDarts, true);
+      stufen[st.key] = {
+        key: st.key, name: st.name, rest: rest, maxDarts: st.maxDarts,
+        text: st.text, datum: d, loesung: wege[0] || null, anzahlWege: wege.length
+      };
+    });
+    return { datum: d, stufen: stufen };
+  }
+
+  function checkoutPruefen(rest, darts, maxDarts) {
+    const liste = Array.isArray(darts) ? darts.filter(function (d) { return d && typeof d === "object"; }) : [];
+    const max = Math.max(1, Math.min(3, Math.floor(Number(maxDarts) || 3)));
+    const restWert = Number(rest);
+    const summe = liste.reduce(function (a, d) { return a + dartWert(d); }, 0);
+    let lauf = restWert;
+    let zuViel = false;
+    let vorzeitig = false;
+    for (let i = 0; i < liste.length; i++) {
+      lauf -= dartWert(liste[i]);
+      if (lauf < 0) zuViel = true;
+      if (lauf === 0 && i < liste.length - 1) vorzeitig = true;
+    }
+    const letzter = liste[liste.length - 1];
+    const letzterDoppel = istDoppel(letzter);
+    let geloest = false;
+    let grund = "";
+    if (!liste.length) grund = "Noch keine Darts eingegeben.";
+    else if (liste.length > max) grund = "Zu viele Darts – höchstens " + max + ".";
+    else if (zuViel) grund = "Überworfen – die Summe ist größer als der Rest.";
+    else if (vorzeitig) grund = "Der Rest war schon vor dem letzten Dart null.";
+    else if (summe < restWert) grund = "Noch " + (restWert - summe) + " Punkte übrig.";
+    else if (summe === restWert && !letzterDoppel) grund = "Der letzte Dart muss ein Doppel sein.";
+    else if (summe === restWert && letzterDoppel) { geloest = true; grund = "Checkout geschafft – der letzte Dart ist ein Doppel."; }
+    else grund = "Passt nicht zum Rest.";
+    return {
+      geloest: geloest, summe: summe, restNach: restWert - summe, darts: liste.length,
+      maxDarts: max, letzterDoppel: letzterDoppel, grund: grund, route: liste
+    };
+  }
+
+  function checkoutRouteText(route) {
+    if (!Array.isArray(route) || !route.length) return "Keine Route";
+    return route.map(function (d) { return d.label || dartLabel(d); }).join(" · ");
+  }
+
+  function checkoutRouteErklaerung(rest, route) {
+    if (!Array.isArray(route) || !route.length) return "Für diesen Rest gibt es keinen Checkout in höchstens drei Darts.";
+    let lauf = Number(rest);
+    const teile = [];
+    route.forEach(function (d) {
+      const wert = d.score != null ? d.score : dartWert(d);
+      lauf -= wert;
+      teile.push((d.label || dartLabel(d)) + " (" + wert + ")" + (lauf > 0 ? " → Rest " + lauf : " → 0"));
+    });
+    const letzter = route[route.length - 1];
+    const doppel = istDoppel(letzter);
+    return rest + " → " + teile.join(" → ") + ". " + (doppel
+      ? "Der letzte Dart ist ein Doppel (" + (letzter.label || dartLabel(letzter)) + ") – damit ist der Checkout gültig."
+      : "Der letzte Dart ist kein Doppel – so gilt der Checkout nicht.");
+  }
+
+  function dailyTagGeloest(daily, datum) {
+    const d = normalisiereDaily(daily);
+    const tag = d.ergebnisse[datum];
+    if (!tag) return false;
+    return DAILY_STUFEN.some(function (st) { return !!(tag[st.key] && tag[st.key].geloest); });
+  }
+
+  function dailyTagGeloestStufe(daily, datum, stufe) {
+    const d = normalisiereDaily(daily);
+    const tag = d.ergebnisse[datum];
+    return !!(tag && tag[stufe] && tag[stufe].geloest);
+  }
+
+  function dailySerieBerechnen(daily, heute, stufe) {
+    const d = normalisiereDaily(daily);
+    const heuteD = typeof heute === "string" ? heute : tagDatum(heute == null ? new Date() : heute);
+    function geloest(datum) {
+      return stufe ? dailyTagGeloestStufe(d, datum, stufe) : dailyTagGeloest(d, datum);
+    }
+    let cursor = parseDatum(heuteD);
+    if (!geloest(heuteD)) cursor = addTage(cursor, -1);
+    let aktuell = 0;
+    let schutz = 0;
+    while (geloest(tagDatum(cursor)) && schutz < 5000) {
+      aktuell += 1;
+      cursor = addTage(cursor, -1);
+      schutz += 1;
+    }
+    const tage = Object.keys(d.ergebnisse).filter(geloest).sort();
+    let best = 0;
+    let lauf = 0;
+    let prev = null;
+    tage.forEach(function (dt) {
+      const cur = parseDatum(dt);
+      if (prev && Math.round((cur - prev) / 86400000) === 1) lauf += 1;
+      else lauf = 1;
+      if (lauf > best) best = lauf;
+      prev = cur;
+    });
+    return {
+      aktuell: aktuell,
+      best: Math.max(best, aktuell, stufe ? 0 : d.serieBest),
+      heuteGeloest: geloest(heuteD),
+      gesamt: tage.length
+    };
+  }
+
+  function dailySerie(daily, heute) {
+    return dailySerieBerechnen(daily, heute, null);
+  }
+
+  function dailySerieStufe(daily, stufe, heute) {
+    return dailySerieBerechnen(daily, heute, stufe);
+  }
+
+  function dailyErgebnisSpeichern(daily, datum, stufe, darts, geloest) {
+    const d = normalisiereDaily(daily);
+    const tagDatumWert = typeof datum === "string" ? datum : tagDatum(datum == null ? new Date() : datum);
+    if (!d.ergebnisse[tagDatumWert]) d.ergebnisse[tagDatumWert] = {};
+    const neu = {
+      geloest: !!geloest,
+      darts: Array.isArray(darts) ? darts.slice(0, 3) : [],
+      datum: tagDatumWert
+    };
+    const alt = d.ergebnisse[tagDatumWert][stufe];
+    let behalten = false;
+    if (alt && alt.geloest && !neu.geloest) behalten = true;
+    else if (alt && alt.geloest && neu.geloest && Array.isArray(alt.darts) && alt.darts.length <= neu.darts.length) behalten = true;
+    if (!behalten) d.ergebnisse[tagDatumWert][stufe] = neu;
+    d.serieBest = Math.max(d.serieBest, dailySerie(d, tagDatumWert).aktuell);
+    return d;
+  }
+
+  /* ---------- Aktivität, Streak, Tagesziel, Wochenliga ---------- */
+
+  function leererTag() {
+    return { darts: 0, aufnahmen: 0, legs: 0, genau180: 0, trainingsDarts: 0, lektionen: 0, aufgaben: 0, spiele: 0 };
+  }
+
+  function normalisiereAktivitaet(a) {
+    const roh = a && typeof a === "object" && !Array.isArray(a) ? a : {};
+    const out = {};
+    Object.keys(roh).forEach(function (name) {
+      const n = String(name || "").trim();
+      if (!n) return;
+      const quelle = roh[name] && typeof roh[name] === "object" ? roh[name] : {};
+      const tage = {};
+      const rohTage = quelle.tage && typeof quelle.tage === "object" ? quelle.tage : {};
+      Object.keys(rohTage).forEach(function (datum) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(datum)) return;
+        const t = rohTage[datum] && typeof rohTage[datum] === "object" ? rohTage[datum] : {};
+        const ziel = leererTag();
+        Object.keys(ziel).forEach(function (k) { ziel[k] = Math.max(0, Math.floor(Number(t[k]) || 0)); });
+        tage[datum] = ziel;
+      });
+      out[n] = { tage: tage };
+    });
+    return out;
+  }
+
+  function aktivitaetErfassen(aktivitaet, name, datum, werte) {
+    const a = normalisiereAktivitaet(aktivitaet);
+    const n = String(name || "").trim();
+    if (!n) return a;
+    const tag = typeof datum === "string" ? datum : tagDatum(datum == null ? new Date() : datum);
+    if (!a[n]) a[n] = { tage: {} };
+    if (!a[n].tage[tag]) a[n].tage[tag] = leererTag();
+    const t = a[n].tage[tag];
+    Object.keys(werte || {}).forEach(function (k) {
+      if (typeof t[k] === "number") t[k] += Math.max(0, Math.floor(Number(werte[k]) || 0));
+    });
+    return a;
+  }
+
+  function aktivitaetAusArchiv(aktivitaet, archiv) {
+    let a = normalisiereAktivitaet(aktivitaet);
+    if (!archiv || typeof archiv !== "object" || archiv.modus === "x01-teams") return a;
+    const datum = tagDatum(new Date(archiv.beendet || archiv.gestartet || Date.now()));
+    const training = ["training121", "clock", "bobs27", "catch40", "shanghai"].indexOf(archiv.modus) >= 0;
+    (archiv.spieler || []).forEach(function (p) {
+      if (!p || p.bot || istBotName(p.name)) return;
+      const st = p.stats || {};
+      a = aktivitaetErfassen(a, p.name, datum, {
+        darts: st.darts || 0,
+        aufnahmen: st.aufnahmen || 0,
+        legs: p.legs || 0,
+        genau180: st.genau180 || 0,
+        spiele: 1,
+        trainingsDarts: training ? (st.darts || 0) : 0
+      });
+    });
+    return a;
+  }
+
+  function tagAktiv(tag) {
+    return !!(tag && ((Number(tag.aufnahmen) || 0) > 0 || (Number(tag.lektionen) || 0) > 0));
+  }
+
+  function normalisiereStreakFreeze(f) {
+    const roh = f && typeof f === "object" ? f : {};
+    return {
+      woche: typeof roh.woche === "string" ? roh.woche : "",
+      tage: Array.isArray(roh.tage) ? roh.tage.filter(function (x) { return typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x); }).slice(-30) : []
+    };
+  }
+
+  function streakBerechnen(aktivitaet, name, heute, opt) {
+    const a = normalisiereAktivitaet(aktivitaet);
+    const tage = (a[name] && a[name].tage) || {};
+    const freezes = {};
+    ((opt && opt.freezes) || []).forEach(function (d) { freezes[d] = true; });
+    const heuteD = typeof heute === "string" ? heute : tagDatum(heute == null ? new Date() : heute);
+    function aktiv(datum) { return tagAktiv(tage[datum]) || !!freezes[datum]; }
+    let cursor = parseDatum(heuteD);
+    if (!aktiv(heuteD)) cursor = addTage(cursor, -1);
+    let aktuell = 0;
+    let schutz = 0;
+    while (aktiv(tagDatum(cursor)) && schutz < 5000) {
+      aktuell += 1;
+      cursor = addTage(cursor, -1);
+      schutz += 1;
+    }
+    const aktiveTage = Object.keys(tage).filter(function (d) { return tagAktiv(tage[d]); }).sort();
+    let best = 0;
+    let lauf = 0;
+    let prev = null;
+    aktiveTage.forEach(function (d) {
+      const cur = parseDatum(d);
+      if (prev) {
+        const diff = Math.round((cur - prev) / 86400000);
+        if (diff === 1) lauf += 1;
+        else if (diff === 2 && freezes[tagDatum(addTage(prev, 1))]) lauf += 1;
+        else lauf = 1;
+      } else lauf = 1;
+      if (lauf > best) best = lauf;
+      prev = cur;
+    });
+    return {
+      aktuell: aktuell,
+      best: Math.max(best, aktuell),
+      heuteAktiv: tagAktiv(tage[heuteD]),
+      letzterTag: aktiveTage.length ? aktiveTage[aktiveTage.length - 1] : null
+    };
+  }
+
+  const STREAK_FREEZE_KOSTEN = 30;
+
+  function streakFreezeMoeglich(daten, name, heute) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const heuteD = typeof heute === "string" ? heute : tagDatum(heute == null ? new Date() : heute);
+    const gestern = tagDatum(addTage(parseDatum(heuteD), -1));
+    const vorgestern = tagDatum(addTage(parseDatum(heuteD), -2));
+    const a = normalisiereAktivitaet(d.aktivitaet);
+    const tage = (a[name] && a[name].tage) || {};
+    const f = normalisiereStreakFreeze(d.streakFreeze);
+    const kosten = STREAK_FREEZE_KOSTEN;
+    const coins = d.wetten && Number.isFinite(Number(d.wetten.coins)) ? Number(d.wetten.coins) : 0;
+    if (f.tage.indexOf(gestern) >= 0) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Für gestern ist der Freeze schon aktiv." };
+    if (tagAktiv(tage[gestern])) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Gestern war schon ein aktiver Tag." };
+    if (!tagAktiv(tage[vorgestern]) && f.tage.indexOf(vorgestern) < 0) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Kein aktiver Tag davor, der geschützt werden müsste." };
+    if (f.woche === isoWoche(heuteD)) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Der Freeze wurde diese Woche schon genutzt." };
+    if (coins < kosten) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Nicht genug Coins – du brauchst " + kosten + " Coins." };
+    return { moeglich: true, tag: gestern, kosten: kosten, grund: "" };
+  }
+
+  function streakFreezeAnwenden(daten, name, heute) {
+    const pruef = streakFreezeMoeglich(daten, name, heute);
+    if (!pruef.moeglich) return { ok: false, daten: daten, kosten: pruef.kosten, tag: pruef.tag, grund: pruef.grund };
+    const neu = klon(daten || {});
+    neu.wetten = normalisiereWetten(neu.wetten);
+    neu.wetten.coins = Math.max(0, neu.wetten.coins - pruef.kosten);
+    neu.streakFreeze = normalisiereStreakFreeze(neu.streakFreeze);
+    neu.streakFreeze.tage.push(pruef.tag);
+    neu.streakFreeze.woche = isoWoche(heute == null ? new Date() : heute);
+    return { ok: true, daten: neu, kosten: pruef.kosten, tag: pruef.tag, grund: "" };
+  }
+
+  const TAGESZIEL_ARTEN = [
+    { key: "darts", name: "Darts", einheit: "Darts" },
+    { key: "legs", name: "Legs", einheit: "Legs" },
+    { key: "lektionen", name: "Lektionen", einheit: "Lektionen" },
+    { key: "aufgaben", name: "Aufgaben", einheit: "Aufgaben" }
+  ];
+
+  function normalisiereTagesziel(t) {
+    const roh = t && typeof t === "object" ? t : {};
+    const art = TAGESZIEL_ARTEN.some(function (x) { return x.key === roh.art; }) ? roh.art : "darts";
+    const ziel = Math.max(1, Math.min(999, Math.floor(Number(roh.ziel) || 60)));
+    return { spieler: typeof roh.spieler === "string" ? roh.spieler.trim().slice(0, 24) : "", art: art, ziel: ziel };
+  }
+
+  function tageszielFortschritt(daten, name, datum) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const ziel = normalisiereTagesziel(d.tagesziel);
+    const namen = Array.isArray(d.namen) ? d.namen : [];
+    const zielSpieler = ziel.spieler && (!namen.length || namen.indexOf(ziel.spieler) >= 0) ? ziel.spieler : "";
+    const spieler = String(name || zielSpieler || namen[0] || ziel.spieler || "Du");
+    const tag = typeof datum === "string" ? datum : tagDatum(datum == null ? new Date() : datum);
+    const a = normalisiereAktivitaet(d.aktivitaet);
+    const t = (a[spieler] && a[spieler].tage[tag]) || leererTag();
+    const info = TAGESZIEL_ARTEN.find(function (x) { return x.key === ziel.art; }) || TAGESZIEL_ARTEN[0];
+    const wert = Number(t[ziel.art]) || 0;
+    return {
+      spieler: spieler, art: ziel.art, artName: info.name, einheit: info.einheit,
+      ziel: ziel.ziel, wert: wert, prozent: Math.min(100, Math.round((wert / ziel.ziel) * 100)),
+      erfuellt: wert >= ziel.ziel, text: wert + " / " + ziel.ziel + " " + info.einheit
+    };
+  }
+
+  const WOCHENLIGA_STUFEN = [
+    { key: "bronze", name: "Bronze", aufstieg: 150, abstieg: null },
+    { key: "silber", name: "Silber", aufstieg: 300, abstieg: 50 },
+    { key: "gold", name: "Gold", aufstieg: 500, abstieg: 120 },
+    { key: "platin", name: "Platin", aufstieg: 750, abstieg: 250 },
+    { key: "elite", name: "Elite", aufstieg: null, abstieg: 400 }
+  ];
+
+  function normalisiereWochenliga(wl) {
+    const roh = wl && typeof wl === "object" ? wl : {};
+    const stufe = WOCHENLIGA_STUFEN.some(function (s) { return s.key === roh.stufe; }) ? roh.stufe : "bronze";
+    return {
+      spieler: typeof roh.spieler === "string" ? roh.spieler.trim().slice(0, 24) : "",
+      stufe: stufe,
+      woche: typeof roh.woche === "string" ? roh.woche : "",
+      abgeschlossen: typeof roh.abgeschlossen === "string" ? roh.abgeschlossen : "",
+      verlauf: Array.isArray(roh.verlauf) ? roh.verlauf.filter(function (x) { return x && typeof x === "object"; }).slice(-52) : [],
+      letzteAenderung: roh.letzteAenderung && typeof roh.letzteAenderung === "object" ? roh.letzteAenderung : null
+    };
+  }
+
+  function wochenligaSpieler(daten) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const wl = normalisiereWochenliga(d.wochenliga);
+    const tz = normalisiereTagesziel(d.tagesziel);
+    const namen = Array.isArray(d.namen) ? d.namen : [];
+    const kandidat = wl.spieler || tz.spieler;
+    if (kandidat && (!namen.length || namen.indexOf(kandidat) >= 0)) return String(kandidat);
+    if (namen.length) return String(namen[0]);
+    return String(kandidat || "Du");
+  }
+
+  function wochenligaPunkteDetail(aktivitaet, name, woche) {
+    const a = normalisiereAktivitaet(aktivitaet);
+    const tage = (a[name] && a[name].tage) || {};
+    const detail = { gesamt: 0, legs: 0, trainingsDarts: 0, aufgaben: 0, genau180: 0, tage: 0 };
+    Object.keys(tage).forEach(function (datum) {
+      if (isoWoche(parseDatum(datum)) !== woche) return;
+      const t = tage[datum];
+      detail.tage += 1;
+      detail.legs += t.legs || 0;
+      detail.trainingsDarts += t.trainingsDarts || 0;
+      detail.aufgaben += t.aufgaben || 0;
+      detail.genau180 += t.genau180 || 0;
+    });
+    detail.gesamt = detail.legs * 10 + detail.trainingsDarts + detail.aufgaben * 25 + detail.genau180 * 15;
+    return detail;
+  }
+
+  function wochenligaPunkte(aktivitaet, name, woche) {
+    return wochenligaPunkteDetail(aktivitaet, name, woche).gesamt;
+  }
+
+  function wochenligaAbschluss(daten, jetztWert) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const now = jetztWert ? new Date(jetztWert) : new Date();
+    const cw = isoWoche(now);
+    const wl = normalisiereWochenliga(d.wochenliga);
+    d.wochenliga = wl;
+    const name = wochenligaSpieler(d);
+    wl.spieler = name;
+    let aenderung = null;
+    function abschliessen(woche) {
+      const detail = wochenligaPunkteDetail(d.aktivitaet, name, woche);
+      const idx = WOCHENLIGA_STUFEN.findIndex(function (s) { return s.key === wl.stufe; });
+      const info = WOCHENLIGA_STUFEN[idx];
+      let neu = info.key;
+      let aufstieg = false;
+      let abstieg = false;
+      if (info.aufstieg != null && detail.gesamt >= info.aufstieg && idx < WOCHENLIGA_STUFEN.length - 1) {
+        neu = WOCHENLIGA_STUFEN[idx + 1].key;
+        aufstieg = true;
+      } else if (info.abstieg != null && detail.gesamt < info.abstieg && idx > 0) {
+        neu = WOCHENLIGA_STUFEN[idx - 1].key;
+        abstieg = true;
+      }
+      const eintrag = {
+        woche: woche, punkte: detail.gesamt, stufeAlt: info.key, stufeNeu: neu,
+        aufstieg: aufstieg, abstieg: abstieg, datum: tagDatum(now)
+      };
+      wl.stufe = neu;
+      wl.abgeschlossen = woche;
+      wl.verlauf.push(eintrag);
+      if (wl.verlauf.length > 52) wl.verlauf = wl.verlauf.slice(-52);
+      wl.letzteAenderung = eintrag;
+      return eintrag;
+    }
+    if (!wl.woche) {
+      wl.woche = cw;
+    } else if (wl.woche !== cw) {
+      if (wl.abgeschlossen !== wl.woche) aenderung = abschliessen(wl.woche);
+      wl.woche = cw;
+      wl.abgeschlossen = "";
+    }
+    if (wl.woche === cw && now.getDay() === 0 && wl.abgeschlossen !== cw) {
+      aenderung = abschliessen(cw);
+    }
+    let hinweis = "";
+    if (aenderung) {
+      const alt = WOCHENLIGA_STUFEN.find(function (s) { return s.key === aenderung.stufeAlt; });
+      const neu = WOCHENLIGA_STUFEN.find(function (s) { return s.key === aenderung.stufeNeu; });
+      if (aenderung.aufstieg) hinweis = "Wochenliga: Aufstieg in " + neu.name + "!";
+      else if (aenderung.abstieg) hinweis = "Wochenliga: Abstieg in " + neu.name + ".";
+      else hinweis = "Wochenliga: Stufe " + alt.name + " gehalten.";
+    }
+    return { wochenliga: wl, aenderung: aenderung, hinweis: hinweis };
+  }
+
+  function wochenligaFreunde(daten, woche) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const out = {};
+    function nimm(e) {
+      if (!e || typeof e !== "object") return;
+      const name = String(e.name || "").trim();
+      if (!name || e.woche !== woche) return;
+      out[name] = { name: name, punkte: Math.max(0, Math.floor(Number(e.punkte) || 0)), stufe: String(e.stufe || "bronze"), quelle: "online" };
+    }
+    const ligen = d.onlineLigen && typeof d.onlineLigen === "object" ? d.onlineLigen : {};
+    Object.keys(ligen).forEach(function (code) {
+      const wl = ligen[code] && ligen[code].wochenliga;
+      if (Array.isArray(wl)) wl.forEach(nimm);
+      else if (wl && typeof wl === "object") Object.keys(wl).forEach(function (k) { nimm(wl[k]); });
+    });
+    const eigene = d.wochenliga && d.wochenliga.freunde;
+    if (Array.isArray(eigene)) eigene.forEach(nimm);
+    else if (eigene && typeof eigene === "object") Object.keys(eigene).forEach(function (k) { nimm(eigene[k]); });
+    return Object.keys(out).map(function (k) { return out[k]; });
+  }
+
+  function wochenligaTabelle(daten, opt) {
+    opt = opt || {};
+    const d = daten && typeof daten === "object" ? daten : {};
+    const now = opt.jetzt ? new Date(opt.jetzt) : new Date();
+    const woche = opt.woche || isoWoche(now);
+    const name = wochenligaSpieler(d);
+    const wl = normalisiereWochenliga(d.wochenliga);
+    const idx = Math.max(0, WOCHENLIGA_STUFEN.findIndex(function (s) { return s.key === wl.stufe; }));
+    const info = WOCHENLIGA_STUFEN[idx];
+    const eigenePunkte = wochenligaPunkte(d.aktivitaet, name, woche);
+    const rows = [{ name: name, punkte: eigenePunkte, stufe: wl.stufe, ich: true }];
+    const freunde = wochenligaFreunde(d, woche).filter(function (f) { return f.name !== name; });
+    if (freunde.length) {
+      freunde.forEach(function (f) { rows.push({ name: f.name, punkte: f.punkte, stufe: f.stufe, freund: true }); });
+    } else {
+      const reihe = L_BOT_REIHE_FUER_LIGA(idx);
+      const basis = [60, 180, 320, 480, 650][idx] || 60;
+      const spanne = [120, 160, 200, 240, 280][idx] || 120;
+      reihe.forEach(function (b) {
+        rows.push({
+          name: b.name, punkte: basis + (datumHash(woche + "|" + b.name) % spanne),
+          stufe: wl.stufe, bot: true
+        });
+      });
+    }
+    rows.sort(function (a, b) {
+      if (b.punkte !== a.punkte) return b.punkte - a.punkte;
+      if (a.ich !== b.ich) return a.ich ? -1 : 1;
+      return a.name.localeCompare(b.name, "de");
+    });
+    rows.forEach(function (r, i) { r.platz = i + 1; });
+    const eigene = rows.find(function (r) { return r.ich; });
+    return {
+      woche: woche, stufe: wl.stufe, stufeName: info.name, rows: rows, eigene: eigene,
+      freunde: freunde.length > 0, aufstieg: info.aufstieg, abstieg: info.abstieg,
+      aufstiegsZone: info.aufstieg, abstiegsZone: info.abstieg
+    };
+  }
+
+  function L_BOT_REIHE_FUER_LIGA(idx) {
+    if (idx <= 0) return BOT_REIHE.slice(0, 5);
+    if (idx === 1) return BOT_REIHE.slice(2, 7);
+    if (idx === 2) return BOT_REIHE.slice(5, 10);
+    if (idx === 3) return BOT_REIHE.slice(7, 12);
+    return PRO_BOTS.slice(0, 5);
+  }
+
+  /* ---------- Ghost-Leg ---------- */
+
+  function normalisiereGhosts(g) {
+    const roh = g && typeof g === "object" && !Array.isArray(g) ? g : {};
+    const out = {};
+    Object.keys(roh).forEach(function (k) {
+      const e = roh[k];
+      if (!e || typeof e !== "object" || !e.spieler || !e.modus || !Array.isArray(e.dartsListe)) return;
+      out[k] = e;
+    });
+    return out;
+  }
+
+  function ghostKey(spieler, modus, dartSet) {
+    return String(spieler || "") + "|" + String(modus || "") + "|" + String(dartSet || "");
+  }
+
+  function ghostAusSpiel(spiel, spielerIdx, legNr, dartSet) {
+    if (!spiel || !Array.isArray(spiel.aufnahmenLog) || !Array.isArray(spiel.legVerlauf)) return null;
+    const p = spiel.spieler && spiel.spieler[spielerIdx];
+    if (!p || p.bot || istBotName(p.name)) return null;
+    if (spiel.modus === "x01-teams") return null;
+    const lv = spiel.legVerlauf.find(function (x) { return Number(x.leg) === Number(legNr); });
+    if (!lv || lv.gewinner !== p.name) return null;
+    const log = spiel.aufnahmenLog.filter(function (x) {
+      return x && Number(x.leg) === Number(legNr) && x.spieler === spielerIdx && Array.isArray(x.darts) && x.darts.length;
+    });
+    if (!log.length) return null;
+    const e = spiel.einstellungen || {};
+    const istX01 = spiel.modus === "x01" || spiel.modus === "elimination";
+    const start = istX01 ? (Number(p.startPunkte || p.handicapStart || e.start) || 501) : 0;
+    let rest = start;
+    let punkte = 0;
+    const darts = [];
+    const aufnahmen = [];
+    log.forEach(function (a) {
+      let summe = 0;
+      const visit = [];
+      a.darts.forEach(function (d) {
+        const wert = dartWert(d);
+        summe += wert;
+        punkte += wert;
+        if (istX01) rest = Math.max(0, rest - wert);
+        const eintrag = {
+          segment: d.segment, mult: d.mult, daneben: !!d.daneben,
+          label: dartLabel(d), wert: wert
+        };
+        if (istX01) eintrag.rest = rest;
+        else eintrag.punkte = punkte;
+        darts.push(eintrag);
+        visit.push(eintrag);
+      });
+      aufnahmen.push({ darts: visit, summe: summe, rest: istX01 ? rest : undefined, punkte: punkte });
+    });
+    const lvSpieler = (lv.spieler || []).find(function (x) { return x.name === p.name; }) || {};
+    return {
+      key: ghostKey(p.name, spiel.modus, dartSet || ""),
+      spieler: p.name, modus: spiel.modus, dartSet: dartSet || "",
+      start: start, doubleOut: e.doubleOut !== false,
+      darts: darts.length, aufnahmen: aufnahmen.length,
+      dartsListe: darts, aufnahmenListe: aufnahmen,
+      datum: spiel.beendet || jetzt(),
+      durchschnitt: Number(lvSpieler.average) || 0,
+      punkte: Number(lvSpieler.punkte) || 0
+    };
+  }
+
+  function ghostBesser(neu, alt) {
+    if (!neu) return false;
+    if (!alt) return true;
+    if (neu.darts !== alt.darts) return neu.darts < alt.darts;
+    if ((neu.durchschnitt || 0) !== (alt.durchschnitt || 0)) return (neu.durchschnitt || 0) > (alt.durchschnitt || 0);
+    return false;
+  }
+
+  function ghostSpeichern(daten, kandidat) {
+    if (!daten || typeof daten !== "object" || !kandidat || !kandidat.key) return false;
+    if (!daten.ghosts || typeof daten.ghosts !== "object") daten.ghosts = {};
+    if (!ghostBesser(kandidat, daten.ghosts[kandidat.key])) return false;
+    daten.ghosts[kandidat.key] = kandidat;
+    return true;
+  }
+
+  function ghostsAktualisieren(daten) {
+    if (!daten || typeof daten !== "object") return {};
+    daten.ghosts = normalisiereGhosts(daten.ghosts);
+    (Array.isArray(daten.verlauf) ? daten.verlauf : []).forEach(function (g) {
+      if (!g || !Array.isArray(g.aufnahmenLog) || !Array.isArray(g.legVerlauf)) return;
+      const dartSet = g.dartSet && g.dartSet.id ? g.dartSet.id : "";
+      g.legVerlauf.forEach(function (lv) {
+        (g.spieler || []).forEach(function (p, i) {
+          if (!p || p.bot) return;
+          const k = ghostAusSpiel(g, i, lv.leg, dartSet);
+          if (k) ghostSpeichern(daten, k);
+        });
+      });
+    });
+    return daten.ghosts;
+  }
+
+  function ghostFuer(daten, spieler, modus, dartSet) {
+    const g = normalisiereGhosts(daten && daten.ghosts);
+    return g[ghostKey(spieler, modus, dartSet)] || null;
+  }
+
+  function ghostStand(ghost, darts, startRest) {
+    if (!ghost) return null;
+    const liste = Array.isArray(darts) ? darts : [];
+    const idx = liste.length;
+    const gListe = Array.isArray(ghost.dartsListe) ? ghost.dartsListe : [];
+    const gDart = idx > 0 && idx <= gListe.length ? gListe[idx - 1] : null;
+    let ghostRest = null;
+    if (gDart && gDart.rest != null) ghostRest = gDart.rest;
+    else if (idx === 0) ghostRest = ghost.start;
+    else if (gListe.length) {
+      const letzter = gListe[Math.min(idx, gListe.length) - 1];
+      if (letzter && letzter.rest != null) ghostRest = letzter.rest;
+    }
+    const summe = liste.reduce(function (a, d) { return a + dartWert(d); }, 0);
+    const eigenerRest = startRest != null ? Math.max(0, Number(startRest) - summe) : null;
+    const diff = eigenerRest != null && ghostRest != null ? eigenerRest - ghostRest : null;
+    return {
+      darts: idx, ghostDarts: ghost.darts, ghostRest: ghostRest, eigenerRest: eigenerRest,
+      diff: diff, ghostDart: gDart, vorbei: idx >= ghost.darts
+    };
+  }
+
+  function ghostErgebnis(ghost, eigeneDarts, gewonnen) {
+    const eigene = Array.isArray(eigeneDarts) ? eigeneDarts.length : 0;
+    const ghostDarts = ghost ? ghost.darts : 0;
+    const diff = eigene - ghostDarts;
+    if (gewonnen && diff < 0) {
+      return { status: "geschlagen", titel: "Geist geschlagen", diff: -diff, eigeneDarts: eigene, ghostDarts: ghostDarts, gewonnen: true };
+    }
+    if (diff > 0) {
+      return { status: "verloren", titel: "Um " + diff + " Darts verloren", diff: diff, eigeneDarts: eigene, ghostDarts: ghostDarts, gewonnen: !!gewonnen };
+    }
+    if (diff === 0) {
+      return { status: "gleich", titel: "Gleichstand mit dem Geist", diff: 0, eigeneDarts: eigene, ghostDarts: ghostDarts, gewonnen: !!gewonnen };
+    }
+    return { status: "nicht", titel: "Leg verloren – Geist nicht geschlagen", diff: diff, eigeneDarts: eigene, ghostDarts: ghostDarts, gewonnen: false };
+  }
+
+  function ghostVergleichAufnahmen(ghost, eigeneDarts) {
+    if (!ghost) return [];
+    const liste = Array.isArray(eigeneDarts) ? eigeneDarts : [];
+    const gAufnahmen = Array.isArray(ghost.aufnahmenListe) ? ghost.aufnahmenListe : [];
+    const out = [];
+    let pos = 0;
+    const start = Number(ghost.start) || 0;
+    let eigenerLauf = start;
+    const anzahl = Math.max(gAufnahmen.length, Math.ceil(liste.length / 3));
+    for (let i = 0; i < anzahl; i++) {
+      const gA = gAufnahmen[i] || null;
+      const groesse = gA && gA.darts && gA.darts.length ? gA.darts.length : 3;
+      const eigene = liste.slice(pos, pos + groesse);
+      pos += groesse;
+      const eigeneSumme = eigene.reduce(function (a, d) { return a + dartWert(d); }, 0);
+      const gSumme = gA ? gA.summe : null;
+      const gRest = gA && gA.rest != null ? gA.rest : null;
+      if (start > 0) eigenerLauf = Math.max(0, eigenerLauf - eigeneSumme);
+      const eRest = start > 0 && eigene.length ? eigenerLauf : null;
+      out.push({
+        nr: i + 1,
+        ghostDarts: gA ? gA.darts.map(function (d) { return d.label; }).join(" · ") : "–",
+        ghostSumme: gSumme, ghostRest: gRest,
+        eigeneDarts: eigene.map(function (d) { return dartLabel(d); }).join(" · ") || "–",
+        eigeneSumme: eigeneSumme, eigenerRest: eRest,
+        diff: gRest != null && eRest != null ? eRest - gRest : null
+      });
+    }
+    return out;
+  }
+
+  function ghostDartsAusLog(spiel, spielerIdx, legNr) {
+    if (!spiel || !Array.isArray(spiel.aufnahmenLog)) return [];
+    let darts = [];
+    spiel.aufnahmenLog.forEach(function (x) {
+      if (x && Number(x.leg) === Number(legNr) && x.spieler === spielerIdx && Array.isArray(x.darts)) darts = darts.concat(x.darts);
+    });
+    return darts;
+  }
+
+  /* ---------- Rekorde (2.4) ---------- */
+
+  const REKORD_ARTEN = [
+    { key: "besterLeg", titel: "Bester Leg", einheit: "Darts", hinweis: "Wenigste Darts für ein gewonnenes Leg (X01, Elimination).", kleiner: true },
+    { key: "average", titel: "Beste 3-Dart-Average", einheit: "Ø", hinweis: "Bester Schnitt in einem Spiel (X01, Elimination).", kleiner: false },
+    { key: "legAverage", titel: "Höchster Average eines Legs", einheit: "Ø", hinweis: "Bester Schnitt in einem einzelnen Leg.", kleiner: false },
+    { key: "leg180", titel: "Meiste 180er in einem Leg", einheit: "180er", hinweis: "Die meisten 180er in einem Leg.", kleiner: false },
+    { key: "doppelquote", titel: "Beste Doppelquote eines Legs", einheit: "%", hinweis: "Beste Checkout-Quote in einem Leg (ab 2 Versuchen).", kleiner: false },
+    { key: "checkout", titel: "Längster Checkout", einheit: "Punkte", hinweis: "Höchstes Finish in einem Spiel.", kleiner: false },
+    { key: "aufnahme", titel: "Meistgespielte Aufnahme", einheit: "", hinweis: "Die am häufigsten getroffene Aufnahme-Summe.", kleiner: false }
+  ];
+
+  function zahlDe(wert, stellen) {
+    const n = Number(wert);
+    if (!isFinite(n)) return "";
+    return Number(n).toFixed(stellen || 0).replace(".", ",");
+  }
+
+  function rekordArt(key) {
+    for (let i = 0; i < REKORD_ARTEN.length; i++) if (REKORD_ARTEN[i].key === key) return REKORD_ARTEN[i];
+    return null;
+  }
+
+  function rekordText(art, wert) {
+    if (!art) return String(wert);
+    if (art.key === "besterLeg") return Math.round(wert) + " Darts";
+    if (art.key === "average" || art.key === "legAverage") return zahlDe(wert, 1) + " Ø";
+    if (art.key === "leg180") return Math.round(wert) + " 180er";
+    if (art.key === "doppelquote") return zahlDe(wert, 1) + " %";
+    if (art.key === "checkout") return Math.round(wert) + " Punkte";
+    if (art.key === "aufnahme") return Math.floor(wert / 1000) + "× " + (wert % 1000);
+    return String(wert);
+  }
+
+  function rekordDeltaText(art, alt, neu) {
+    if (!art) return "Besser als vorher";
+    if (alt == null || !isFinite(alt)) return "Erster Rekord";
+    const diff = art.kleiner ? alt - neu : neu - alt;
+    if (art.key === "besterLeg") {
+      const d = Math.round(diff);
+      return d + (d === 1 ? " Dart" : " Darts") + " besser als vorher";
+    }
+    if (art.key === "average" || art.key === "legAverage") return zahlDe(diff, 1) + " besser als vorher";
+    if (art.key === "leg180") return Math.round(diff) + " 180er mehr als vorher";
+    if (art.key === "doppelquote") return zahlDe(diff, 1) + " %-Punkte besser als vorher";
+    if (art.key === "checkout") {
+      const d = Math.round(diff);
+      return d + (d === 1 ? " Punkt" : " Punkte") + " mehr als vorher";
+    }
+    if (art.key === "aufnahme") {
+      const cd = Math.floor(neu / 1000) - Math.floor(alt / 1000);
+      return cd > 0 ? cd + "× öfter als vorher" : "höhere Summe als vorher";
+    }
+    return "Besser als vorher";
+  }
+
+  function rekordSumme(darts) {
+    let s = 0;
+    (Array.isArray(darts) ? darts : []).forEach(function (d) { s += dartWert(d); });
+    return s;
+  }
+
+  /** Berechnet alle persönlichen Rekorde (nur Menschen, X01 und Elimination) aus dem Verlauf. */
+  function rekordeBerechnen(verlauf) {
+    const spiele = (Array.isArray(verlauf) ? verlauf : []).filter(function (g) {
+      return g && typeof g === "object" && Array.isArray(g.spieler);
+    }).map(function (g, i) {
+      const t = new Date(g.beendet || g.gestartet || 0).getTime();
+      return { g: g, i: i, t: isNaN(t) ? 0 : t };
+    }).sort(function (a, b) {
+      if (a.t !== b.t) return a.t - b.t;
+      return b.i - a.i;
+    });
+    const ergebnis = {};
+    function spielerEintrag(name) {
+      if (!ergebnis[name]) ergebnis[name] = { spiele: 0, eintraege: {} };
+      return ergebnis[name];
+    }
+    function kandidat(eintrag, art, wert, text, g, datumIso) {
+      if (wert == null || !isFinite(wert)) return;
+      const alt = eintrag.eintraege[art.key];
+      const messwert = { wert: wert, text: text || rekordText(art, wert), datum: datumIso, spielId: g.id || null };
+      const werte = (alt && Array.isArray(alt.werte) ? alt.werte.slice(-9) : []).concat([messwert]);
+      const besser = !alt || (art.kleiner ? wert < alt.wert : wert > alt.wert);
+      if (besser) {
+        const deltaText = rekordDeltaText(art, alt ? alt.wert : null, wert);
+        const verlaufAlt = alt && Array.isArray(alt.verlauf) ? alt.verlauf.slice(-9) : [];
+        eintrag.eintraege[art.key] = {
+          art: art.key, wert: wert, text: messwert.text, datum: datumIso, spielId: g.id || null,
+          modus: g.modus || "", deltaText: deltaText,
+          verlauf: verlaufAlt.concat([{ wert: wert, text: messwert.text, datum: datumIso, spielId: g.id || null, deltaText: deltaText }]),
+          werte: werte,
+          vorher: alt ? { wert: alt.wert, text: alt.text } : null
+        };
+      } else {
+        alt.werte = werte;
+      }
+    }
+    spiele.forEach(function (x) {
+      const g = x.g;
+      if (g.modus !== "x01" && g.modus !== "elimination") return;
+      const datumIso = g.beendet || g.gestartet || null;
+      const log = Array.isArray(g.aufnahmenLog) ? g.aufnahmenLog : [];
+      (g.spieler || []).forEach(function (p, idx) {
+        if (!p || !p.name || p.bot || istBotName(p.name)) return;
+        const e = spielerEintrag(p.name);
+        e.spiele += 1;
+        const st = p.stats || {};
+        if (st.darts > 0) {
+          kandidat(e, REKORD_ARTEN[1], Math.round((st.punkte * 3 / st.darts) * 100) / 100, null, g, datumIso);
+        }
+        if (st.hoechstesFinish > 0) {
+          kandidat(e, REKORD_ARTEN[5], st.hoechstesFinish, null, g, datumIso);
+        }
+        (g.legVerlauf || []).forEach(function (lv) {
+          if (!lv || !Array.isArray(lv.spieler)) return;
+          const le = lv.spieler.find(function (q) { return q && q.name === p.name; });
+          if (le) {
+            if (le.darts > 0) {
+              const legAvg = le.average != null ? Number(le.average) : (le.punkte * 3 / le.darts);
+              if (isFinite(legAvg) && legAvg > 0) kandidat(e, REKORD_ARTEN[2], Math.round(legAvg * 100) / 100, null, g, datumIso);
+            }
+            if (lv.gewinner === p.name && le.darts > 0) kandidat(e, REKORD_ARTEN[0], le.darts, null, g, datumIso);
+            if (le.checkoutVersuche >= 2 && le.checkouts >= 1) {
+              const quote = Math.round((le.checkouts / le.checkoutVersuche) * 1000) / 10;
+              kandidat(e, REKORD_ARTEN[4], quote, zahlDe(quote, 1) + " % (" + le.checkouts + "/" + le.checkoutVersuche + ")", g, datumIso);
+            }
+          }
+          let n180 = 0;
+          log.forEach(function (a) {
+            if (!a || Number(a.leg) !== Number(lv.leg) || a.spieler !== idx || !Array.isArray(a.darts)) return;
+            if (rekordSumme(a.darts) === 180) n180 += 1;
+          });
+          if (n180 > 0) kandidat(e, REKORD_ARTEN[3], n180, null, g, datumIso);
+        });
+        const haut = {};
+        log.forEach(function (a) {
+          if (!a || a.spieler !== idx || !Array.isArray(a.darts)) return;
+          const s = rekordSumme(a.darts);
+          if (s > 0) haut[s] = (haut[s] || 0) + 1;
+        });
+        let topSum = 0, topCount = 0;
+        Object.keys(haut).forEach(function (k) {
+          const c = haut[k], s = Number(k);
+          if (c > topCount || (c === topCount && s > topSum)) { topCount = c; topSum = s; }
+        });
+        if (topCount > 0) kandidat(e, REKORD_ARTEN[6], topCount * 1000 + topSum, topCount + "× " + topSum, g, datumIso);
+      });
+    });
+    return { version: 1, spieler: ergebnis };
+  }
+
+  function normalisiereRekorde(r) {
+    const roh = r && typeof r === "object" && r.spieler && typeof r.spieler === "object" ? r.spieler : {};
+    const out = { version: 1, spieler: {} };
+    Object.keys(roh).forEach(function (name) {
+      const s = roh[name];
+      if (!s || typeof s !== "object" || !s.eintraege || typeof s.eintraege !== "object") return;
+      const eintraege = {};
+      REKORD_ARTEN.forEach(function (art) {
+        const e = s.eintraege[art.key];
+        if (!e || typeof e !== "object" || !isFinite(Number(e.wert))) return;
+        const wert = Number(e.wert);
+        eintraege[art.key] = {
+          art: art.key, wert: wert, text: String(e.text || rekordText(art, wert)),
+          datum: typeof e.datum === "string" ? e.datum : null, spielId: e.spielId || null,
+          modus: typeof e.modus === "string" ? e.modus : "", deltaText: String(e.deltaText || "Erster Rekord"),
+          verlauf: Array.isArray(e.verlauf) ? e.verlauf.slice(-10) : [],
+          werte: Array.isArray(e.werte) ? e.werte.slice(-10) : [],
+          vorher: e.vorher && typeof e.vorher === "object" ? { wert: Number(e.vorher.wert), text: String(e.vorher.text || "") } : null
+        };
+      });
+      out.spieler[name] = { spiele: Number(s.spiele) || 0, eintraege: eintraege };
+    });
+    return out;
+  }
+
+  /** Liste aller Rekorde, die nach einem Spiel neu oder besser sind. */
+  function rekordeNeu(vorher, nachher) {
+    const alt = normalisiereRekorde(vorher);
+    const neuR = normalisiereRekorde(nachher);
+    const liste = [];
+    Object.keys(neuR.spieler).forEach(function (name) {
+      const a = alt.spieler[name] ? alt.spieler[name].eintraege : {};
+      REKORD_ARTEN.forEach(function (art) {
+        const n = neuR.spieler[name].eintraege[art.key];
+        if (!n) return;
+        const v = a[art.key];
+        if (!v || (art.kleiner ? n.wert < v.wert : n.wert > v.wert)) {
+          liste.push({
+            spieler: name, art: art.key, titel: art.titel, einheit: art.einheit, wert: n.wert, text: n.text,
+            deltaText: v ? rekordDeltaText(art, v.wert, n.wert) : "Erster Rekord", datum: n.datum, modus: n.modus, spielId: n.spielId
+          });
+        }
+      });
+    });
+    return liste;
+  }
+
+  function rekordeText(rek, spieler) {
+    const r = normalisiereRekorde(rek);
+    const s = r.spieler[spieler];
+    if (!s) return "";
+    const zeilen = ["FlightBull Rekorde · " + spieler, ""];
+    REKORD_ARTEN.forEach(function (art) {
+      const e = s.eintraege[art.key];
+      if (!e) return;
+      zeilen.push(art.titel + ": " + e.text + " · " + e.deltaText + (e.datum ? " (" + String(e.datum).slice(0, 10) + ")" : ""));
+    });
+    return zeilen.join("\n");
+  }
+
+  /** Bestenliste pro Modus: X01/Elimination nach bestem Schnitt, sonst nach Siegen. */
+  function bestenlisteModus(verlauf, modus) {
+    const map = {};
+    const istX01 = modus === "x01" || modus === "elimination";
+    (Array.isArray(verlauf) ? verlauf : []).forEach(function (g) {
+      if (!g || g.modus !== modus || g.team || g.modus === "x01-teams") return;
+      (g.spieler || []).forEach(function (p) {
+        if (!p || !p.name || p.bot || istBotName(p.name)) return;
+        const e = map[p.name] || (map[p.name] = { name: p.name, spiele: 0, siege: 0, wert: 0, wertText: "", quote: 0 });
+        e.spiele += 1;
+        if (g.sieger === p.name) e.siege += 1;
+        if (istX01) {
+          const st = p.stats || {};
+          if (st.darts > 0) {
+            const avg = st.punkte * 3 / st.darts;
+            if (avg > e.wert) { e.wert = avg; e.wertText = zahlDe(avg, 1) + " Ø"; }
+          }
+        }
+      });
+    });
+    const zeilen = Object.keys(map).map(function (k) {
+      const e = map[k];
+      if (!istX01) { e.wert = e.siege; e.wertText = e.siege + (e.siege === 1 ? " Sieg" : " Siege"); }
+      e.quote = e.spiele > 0 ? e.siege / e.spiele : 0;
+      return e;
+    });
+    zeilen.sort(function (a, b) {
+      if (b.wert !== a.wert) return b.wert - a.wert;
+      if (b.siege !== a.siege) return b.siege - a.siege;
+      if (b.spiele !== a.spiele) return b.spiele - a.spiele;
+      return a.name.localeCompare(b.name, "de");
+    });
+    zeilen.forEach(function (e, i) { e.platz = i + 1; });
+    return { modus: modus, modusName: MODUS_NAME[modus] || modus, wertLabel: istX01 ? "Bester Schnitt" : "Siege", zeilen: zeilen };
+  }
+
+  function verlaufModi(verlauf) {
+    const map = {};
+    (Array.isArray(verlauf) ? verlauf : []).forEach(function (g) {
+      if (!g || g.team || !g.modus || g.modus === "x01-teams") return;
+      map[g.modus] = (map[g.modus] || 0) + 1;
+    });
+    return Object.keys(map).map(function (k) { return { modus: k, name: MODUS_NAME[k] || k, anzahl: map[k] }; })
+      .sort(function (a, b) { return b.anzahl - a.anzahl || a.name.localeCompare(b.name, "de"); });
+  }
+
+  /* ---------- Bot-Karten (2.4) ---------- */
+
+  const BOT_PRO_META = {
+    "Luke Littler": { spitzname: "The Nuke", land: "England" },
+    "Luke Humphries": { spitzname: "Cool Hand", land: "England" },
+    "Gian van Veen": { spitzname: "", land: "Niederlande" },
+    "Gerwyn Price": { spitzname: "The Iceman", land: "Wales" },
+    "Stephen Bunting": { spitzname: "The Bullet", land: "England" },
+    "Josh Rock": { spitzname: "Rocky", land: "Nordirland" },
+    "Chris Dobey": { spitzname: "Hollywood", land: "England" },
+    "Gary Anderson": { spitzname: "The Flying Scotsman", land: "Schottland" },
+    "Michael van Gerwen": { spitzname: "Mighty Mike", land: "Niederlande" },
+    "Rob Cross": { spitzname: "Voltage", land: "England" },
+    "Damon Heta": { spitzname: "The Heat", land: "Australien" },
+    "Nathan Aspinall": { spitzname: "The Asp", land: "England" }
+  };
+
+  /** Rating 50–99, passt zu den festen Elo-Werten (760 → 62, 1880 → 96). */
+  function botRatingAusElo(elo) {
+    const e = Number(elo) || 1200;
+    return Math.max(50, Math.min(99, Math.round(62 + (e - 760) * 34 / 1120)));
+  }
+
+  function botZahl(v, min, max, stellen) {
+    const n = Number(v);
+    const f = Math.pow(10, stellen || 0);
+    return Math.max(min, Math.min(max, Math.round((isFinite(n) ? n : min) * f) / f));
+  }
+
+  function botKarteDaten(info, extra) {
+    const elo = Number(info.elo) || 1200;
+    const sigma = Number(info.sigma) || 17;
+    const doppel = Number(info.doppel) || 1;
+    const pro = !!(info.avg || info.checkoutQuote || info.rate180);
+    let avg, rate180, checkoutQuote;
+    if (pro) {
+      avg = botZahl(info.avg, 30, 130, 1);
+      rate180 = botZahl(info.rate180, 0, 2, 3);
+      checkoutQuote = botZahl(info.checkoutQuote, 5, 90, 1);
+    } else {
+      avg = botZahl(42 + (elo - 760) * 0.043, 30, 130, 1);
+      rate180 = botZahl(Math.max(0.03, (avg - 42) * 0.0072), 0, 2, 3);
+      checkoutQuote = botZahl(22 + doppel * 16, 10, 80, 0);
+    }
+    const highestTurn = Math.max(40, Math.min(180, Math.round(avg * 1.8 / 10) * 10));
+    const doppelQuote = botZahl(26 + doppel * 28, 15, 99, 0);
+    const konstanz = botZahl(100 - sigma * 1.85, 25, 99, 0);
+    return {
+      id: info.name, name: info.name, elo: elo, rating: botRatingAusElo(elo),
+      art: extra.art, artName: extra.artName, position: extra.position,
+      spitzname: extra.spitzname || "", land: extra.land || "", profil: info.profil || "", quelle: info.quelle || "",
+      naeherung: !!info.naeherung, naeherungHinweis: info.naeherungHinweis || "", stufeName: extra.stufeName || "",
+      stats: { avg: avg, rate180: rate180, checkoutQuote: checkoutQuote, highestTurn: highestTurn, doppelQuote: doppelQuote, konstanz: konstanz },
+      werte: [
+        { key: "avg", label: "Average", text: zahlDe(avg, 1) },
+        { key: "rate180", label: "180-Rate", text: zahlDe(rate180, 3) + " / Leg" },
+        { key: "checkoutQuote", label: "Checkout-Quote", text: zahlDe(checkoutQuote, pro ? 1 : 0) + " %" },
+        { key: "highestTurn", label: "Highest Turn", text: String(highestTurn) },
+        { key: "doppelQuote", label: "Doppel-Quote", text: String(doppelQuote) + " %" },
+        { key: "konstanz", label: "Konstanz", text: String(konstanz) }
+      ]
+    };
+  }
+
+  /** Alle Spielerkarten: 12 Pro-Bots, 12 Hausmarken, 3 Trainings-Bots. */
+  function botKarten() {
+    const out = [];
+    PRO_BOTS.forEach(function (b, i) {
+      const meta = BOT_PRO_META[b.name] || {};
+      out.push(botKarteDaten(b, { art: "pro", artName: "Profi-Bot", position: "PROFI #" + (i + 1), spitzname: meta.spitzname || "", land: meta.land || "", stufeName: "Profi" }));
+    });
+    BOT_REIHE.slice().sort(function (a, b) { return b.elo - a.elo; }).forEach(function (b) {
+      out.push(botKarteDaten(b, { art: "reihe", artName: "Hausmarke", position: "HAUSMARKE", land: "FlightBull-Reihe", stufeName: BOT_STUFEN[b.stufe].name }));
+    });
+    [3, 2, 1].forEach(function (st) {
+      const s = BOT_STUFEN[st];
+      out.push(botKarteDaten({ name: "Bot " + s.name, elo: s.elo, sigma: s.sigma, doppel: s.doppel, checkout: s.checkout, profil: "Trainings-Bot für alle Tage: " + s.name + "e Stärke." }, { art: "standard", artName: "Trainings-Bot", position: "TRAININGS-BOT", land: "Hausbot", stufeName: s.name }));
+    });
+    return out;
+  }
+
+  /** Kanonischer Kartenname: "Bot Mittel 2" → "Bot Mittel". */
+  function botKartenName(name) {
+    const roh = String(name || "").trim();
+    const m = /^Bot (Leicht|Mittel|Stark)(?: \d+)?$/.exec(roh);
+    if (m) return "Bot " + m[1];
+    const info = botInfo(roh);
+    return info ? info.name : null;
+  }
+
+  function normalisiereBotKarten(b) {
+    const roh = b && typeof b === "object" && b.frei && typeof b.frei === "object" ? b.frei : {};
+    const frei = {};
+    Object.keys(roh).forEach(function (name) {
+      const id = botKartenName(name);
+      if (!id) return;
+      const e = roh[name] || {};
+      if (frei[id]) return;
+      frei[id] = { datum: typeof e.datum === "string" ? e.datum : null, modus: typeof e.modus === "string" ? e.modus : "" };
+    });
+    return { version: 1, frei: frei };
+  }
+
+  function botKarteFrei(b, name) {
+    const id = botKartenName(name);
+    if (!id) return false;
+    return !!normalisiereBotKarten(b).frei[id];
+  }
+
+  /** Schaltet die Karte eines Bots frei (Sieg in einem Leg gegen ihn). */
+  function botKarteFreischalten(b, name, opt) {
+    opt = opt || {};
+    const nb = normalisiereBotKarten(b);
+    const id = botKartenName(name);
+    if (!id) return { daten: nb, neu: false, karte: null };
+    const karte = botKarten().find(function (k) { return k.id === id; }) || null;
+    if (nb.frei[id]) return { daten: nb, neu: false, karte: karte };
+    nb.frei[id] = {
+      datum: typeof opt.datum === "string" ? opt.datum : new Date().toISOString(),
+      modus: typeof opt.modus === "string" ? opt.modus : ""
+    };
+    return { daten: nb, neu: true, karte: karte };
+  }
+
+  /* ---------- Live-Lobby (2.4): Quizfragen, Punkte, Rangliste ---------- */
+
+  const LIVE_FRAGE_SEKUNDEN = 15;
+  const LIVE_FRAGEN = [
+    { id: "f1", typ: "checkout", text: "Du hast 64 Rest. T16 sitzt. Welches Doppel brauchst du?", optionen: ["D8", "D16", "D4", "D-Bull"], richtig: 0 },
+    { id: "f2", typ: "checkout", text: "Rest 50: Welcher einzelne Dart ist der Checkout?", optionen: ["Bull (Single)", "D20", "T20", "D-Bull"], richtig: 3 },
+    { id: "f3", typ: "zahl", text: "Welche Zahl ist das? T20", optionen: ["40", "60", "30", "100"], richtig: 1 },
+    { id: "f4", typ: "checkout", text: "Rest 40: Welches Double checkt genau?", optionen: ["D10", "D40", "D20", "T20"], richtig: 2 },
+    { id: "f5", typ: "zahl", text: "Welche Zahl ist das? D16", optionen: ["16", "32", "48", "8"], richtig: 1 },
+    { id: "f6", typ: "checkout", text: "Rest 100: Welcher Checkout-Weg stimmt?", optionen: ["T20 + D10", "T19 + D20", "T20 + D20", "T20 + D-Bull"], richtig: 2 },
+    { id: "f7", typ: "zahl", text: "Welche Zahl ist das? T19", optionen: ["38", "57", "76", "19"], richtig: 1 },
+    { id: "f8", typ: "zahl", text: "Wie viel Punkte zählt der Innenbull (D-Bull)?", optionen: ["25", "50", "75", "100"], richtig: 1 }
+  ];
+
+  function liveFragen() {
+    return LIVE_FRAGEN.map(function (f) {
+      return { id: f.id, typ: f.typ, text: f.text, optionen: f.optionen.slice(), richtig: f.richtig, dauer: LIVE_FRAGE_SEKUNDEN };
+    });
+  }
+
+  /** Punkte: 100 für richtig, dazu bis zu 50 Schnelligkeitsbonus. */
+  function livePunkte(richtig, zeitMs, dauerMs) {
+    if (!richtig) return 0;
+    const dauer = Math.max(1000, Number(dauerMs) || LIVE_FRAGE_SEKUNDEN * 1000);
+    const anteil = Math.max(0, Math.min(1, 1 - Math.max(0, Number(zeitMs) || 0) / dauer));
+    return 100 + Math.round(50 * anteil);
+  }
+
+  function liveRangliste(spieler) {
+    const liste = (Array.isArray(spieler) ? spieler : []).filter(function (p) { return p && typeof p.name === "string"; }).map(function (p, i) {
+      return { name: p.name, punkte: Number(p.punkte) || 0, host: !!p.host, weg: !!p.weg, index: i };
+    });
+    liste.sort(function (a, b) { return b.punkte - a.punkte || a.name.localeCompare(b.name, "de") || a.index - b.index; });
+    liste.forEach(function (p, i) { p.platz = i + 1; });
+    return liste;
+  }
+
+  /* ---------- Jahresrückblick ---------- */
+
+  function jahresMotto(r) {
+    if (!r || !r.spiele) return null;
+    const sp = r.spiele, legs = r.legs || 0, h = r.genau180 || 0;
+    if (h >= 12 || (legs >= 4 && h / legs >= 0.6)) return { text: "Die 20 gehört dir.", sub: h + " 180er in " + sp + " Spielen." };
+    if (r.besterLeg && r.besterLeg.average >= 65) return { text: "Konstanz schlägt Glück.", sub: "Bester Leg mit Ø " + Number(r.besterLeg.average).toFixed(1) + "." };
+    if (r.laengsteStreak && r.laengsteStreak.tage >= 5) return { text: "Dranbleiben ist dein Trick.", sub: r.laengsteStreak.tage + " Tage in Folge am Board." };
+    if (sp >= 15) return { text: "Jeder Abend ein Leg.", sub: sp + " Spiele in " + r.jahr + "." };
+    return { text: "Das Board ist dein zweites Wohnzimmer.", sub: sp + " Spiele in " + r.jahr + "." };
+  }
+
+  /** Bis zu 8 große Folien für den Jahresrückblick. */
+  function wrappedFolien(r) {
+    if (!r || r.leer) return [];
+    const folien = [];
+    if (r.besterLeg) {
+      folien.push({ key: "besterLeg", label: "BESTER LEG", wert: String(r.besterLeg.darts), einheit: "Darts", text: (r.besterLeg.spieler || "") + " · Ø " + Number(r.besterLeg.average || 0).toFixed(1) + " · " + (MODUS_NAME[r.besterLeg.modus] || r.besterLeg.modus || "") });
+    }
+    if (r.haeufigsteZahl) folien.push({ key: "haeufigsteZahl", label: "HÄUFIGSTE ZAHL", wert: r.haeufigsteZahl.label, einheit: "", text: r.haeufigsteZahl.anzahl + "× getroffen" });
+    if (r.meiste180) folien.push({ key: "meiste180", label: "MEISTE 180ER", wert: String(r.meiste180.anzahl), einheit: "180er", text: r.meiste180.name + " · die meisten 180er" });
+    if (r.lieblingsdoppel) folien.push({ key: "lieblingsdoppel", label: "LIEBLINGS-DOPPEL", wert: r.lieblingsdoppel.label, einheit: "", text: r.lieblingsdoppel.anzahl + "× getroffen" });
+    if (r.lieblingsBot) folien.push({ key: "lieblingsBot", label: "LIEBLINGS-BOT", wert: r.lieblingsBot.bot, einheit: "", text: r.lieblingsBot.spiele + " Spiele gegen diesen Bot" });
+    if (r.laengsteStreak) folien.push({ key: "laengsteStreak", label: "LÄNGSTE SERIE", wert: String(r.laengsteStreak.tage), einheit: "Tage", text: r.laengsteStreak.name + " · Tage in Folge" });
+    if (r.meistgespielterModus) folien.push({ key: "meistgespielterModus", label: "MEISTGESPIELTER MODUS", wert: r.meistgespielterModus.name, einheit: "", text: r.meistgespielterModus.spiele + (r.meistgespielterModus.spiele === 1 ? " Spiel" : " Spiele") });
+    if (r.motto) folien.push({ key: "motto", label: "JAHRESMOTTO", wert: r.motto.text, einheit: "", text: r.motto.sub || "", motto: true });
+    return folien.slice(0, 8);
+  }
+
+  function jahresrueckblick(verlauf, aktivitaet, jahr, opt) {
+    opt = opt || {};
+    const j = Number(jahr) || new Date().getFullYear();
+    const spiele = (Array.isArray(verlauf) ? verlauf : []).filter(function (g) {
+      if (!g || typeof g !== "object") return false;
+      const d = new Date(g.beendet || g.gestartet || 0);
+      return !isNaN(d.getTime()) && d.getFullYear() === j;
+    });
+    let darts = 0, legs = 0, genau180 = 0, aufnahmen = 0;
+    const zahlCount = {};
+    const doppelCount = {};
+    const botCount = {};
+    const spieler180 = {};
+    const modusCount = {};
+    let besterLeg = null;
+    spiele.forEach(function (g) {
+      const namen = (g.spieler || []).map(function (p) { return p && p.name; }).filter(Boolean);
+      const bots = namen.filter(function (n) { return istBotName(n) || (g.spieler || []).some(function (p) { return p && p.name === n && p.bot; }); });
+      const menschen = namen.filter(function (n) { return bots.indexOf(n) < 0; });
+      if (bots.length && menschen.length) bots.forEach(function (b) { botCount[b] = (botCount[b] || 0) + 1; });
+      if (g.modus) modusCount[g.modus] = (modusCount[g.modus] || 0) + 1;
+      (g.spieler || []).forEach(function (p) {
+        if (!p || p.bot || istBotName(p.name)) return;
+        const st = p.stats || {};
+        darts += st.darts || 0;
+        aufnahmen += st.aufnahmen || 0;
+        genau180 += st.genau180 || 0;
+        legs += p.legs || 0;
+        spieler180[p.name] = (spieler180[p.name] || 0) + (st.genau180 || 0);
+      });
+      (g.legVerlauf || []).forEach(function (lv) {
+        (lv.spieler || []).forEach(function (sp) {
+          if (!sp || !sp.name || istBotName(sp.name) || !(sp.darts > 0)) return;
+          const avg = Number(sp.average) || 0;
+          if (!besterLeg || avg > besterLeg.average || (avg === besterLeg.average && sp.darts < besterLeg.darts)) {
+            besterLeg = { spieler: sp.name, modus: g.modus, darts: sp.darts, average: avg, datum: g.beendet || g.gestartet || null };
+          }
+        });
+      });
+      (g.aufnahmenLog || []).forEach(function (a) {
+        (a && Array.isArray(a.darts) ? a.darts : []).forEach(function (d) {
+          if (!d || d.daneben) return;
+          const seg = Number(d.segment) || 0;
+          if (seg >= 1 && seg <= 20 || seg === 25) zahlCount[String(seg)] = (zahlCount[String(seg)] || 0) + 1;
+          if (Number(d.mult) === 2) {
+            const key = seg === 25 ? "D-Bull" : "D" + seg;
+            doppelCount[key] = (doppelCount[key] || 0) + 1;
+          }
+        });
+      });
+    });
+    function top(obj) {
+      let bestKey = null, bestWert = 0;
+      Object.keys(obj).forEach(function (k) { if (obj[k] > bestWert) { bestWert = obj[k]; bestKey = k; } });
+      return bestKey == null ? null : { key: bestKey, wert: bestWert };
+    }
+    const zahlTop = top(zahlCount);
+    const doppelTop = top(doppelCount);
+    const botTop = top(botCount);
+    const a180Top = top(spieler180);
+    const modusTop = top(modusCount);
+    const a = normalisiereAktivitaet(aktivitaet);
+    let laengste = null;
+    Object.keys(a).forEach(function (name) {
+      const s = streakBerechnen(a, name, j + "-12-31", { freezes: opt.freezes || [] });
+      if (!laengste || s.best > laengste.tage) laengste = { name: name, tage: s.best };
+    });
+    const r = {
+      jahr: j, spiele: spiele.length, darts: darts, legs: legs, genau180: genau180, aufnahmen: aufnahmen,
+      besterLeg: besterLeg,
+      haeufigsteZahl: zahlTop ? { zahl: Number(zahlTop.key), label: Number(zahlTop.key) === 25 ? "Bull" : zahlTop.key, anzahl: zahlTop.wert } : null,
+      meiste180: a180Top ? { name: a180Top.key, anzahl: a180Top.wert } : null,
+      lieblingsdoppel: doppelTop ? { label: doppelTop.key, anzahl: doppelTop.wert } : null,
+      lieblingsBot: botTop ? { bot: botTop.key, spiele: botTop.wert } : null,
+      laengsteStreak: laengste && laengste.tage > 0 ? laengste : null,
+      meistgespielterModus: modusTop ? { modus: modusTop.key, name: MODUS_NAME[modusTop.key] || modusTop.key, spiele: modusTop.wert } : null,
+      motto: null,
+      leer: spiele.length === 0
+    };
+    r.motto = r.spiele > 0 ? jahresMotto(r) : null;
+    return r;
+  }
+
+  function jahresrueckblickText(r) {
+    if (!r) return "";
+    const zeilen = ["FlightBull Jahresrückblick " + r.jahr, ""];
+    zeilen.push(r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er");
+    if (r.besterLeg) zeilen.push("Bester Leg: " + r.besterLeg.spieler + " · " + r.besterLeg.darts + " Darts · Ø " + r.besterLeg.average.toFixed(1));
+    if (r.haeufigsteZahl) zeilen.push("Häufigste Zahl: " + r.haeufigsteZahl.label + " (" + r.haeufigsteZahl.anzahl + "×)");
+    if (r.meiste180) zeilen.push("Meiste 180er: " + r.meiste180.name + " (" + r.meiste180.anzahl + ")");
+    if (r.lieblingsdoppel) zeilen.push("Lieblingsdoppel: " + r.lieblingsdoppel.label + " (" + r.lieblingsdoppel.anzahl + "×)");
+    if (r.lieblingsBot) zeilen.push("Meiste Spiele gegen: " + r.lieblingsBot.bot + " (" + r.lieblingsBot.spiele + ")");
+    if (r.laengsteStreak) zeilen.push("Längste Streak: " + r.laengsteStreak.name + " · " + r.laengsteStreak.tage + " Tage");
+    if (r.meistgespielterModus) zeilen.push("Meistgespielter Modus: " + r.meistgespielterModus.name + " (" + r.meistgespielterModus.spiele + " Spiele)");
+    if (r.motto) zeilen.push("Jahresmotto: " + r.motto.text);
+    return zeilen.join("\n");
+  }
+
+  /* ---------- Runde 2.6: Trainingsplan, persönlicher Checkout, Head-to-Head, Backup, QR ---------- */
+
+  function fbZahlText(wert, stellen) {
+    const x = Number(wert);
+    if (!Number.isFinite(x)) return "–";
+    return x.toFixed(stellen == null ? 1 : stellen).replace(".", ",");
+  }
+
+  function trainingsplan(verlauf, opt) {
+    opt = opt || {};
+    const spieler = opt.spieler || "";
+    const stats = erweiterteStatistik(verlauf, { spieler: spieler });
+    const items = [];
+    const doppel = (stats.doppelProZiel || []).filter(function (d) { return d.versuche >= 1 && d.quote != null; })
+      .slice().sort(function (a, b) { return a.quote - b.quote || b.versuche - a.versuche || a.ziel - b.ziel; });
+    if (doppel.length && doppel[0].quote < 50) {
+      const schwach = doppel.slice(0, 3);
+      const versuche = schwach.reduce(function (s, d) { return s + d.versuche; }, 0);
+      const treffer = schwach.reduce(function (s, d) { return s + d.treffer; }, 0);
+      const quote = versuche > 0 ? (treffer / versuche) * 100 : 0;
+      const labels = schwach.map(function (d) { return d.label; });
+      items.push({
+        id: "doppel", art: "doppel", label: "DOPPEL",
+        titel: "Schwache Doppel: " + labels.join(" · "),
+        grund: labels.join(", ") + " treffen bei dir am seltensten – zusammen " + treffer + " von " + versuche + " (" + fbZahlText(quote) + " %).",
+        uebung: "Doppel-Training: D1 bis D20 der Reihe nach, am Ende D-Bull. Nur Doppel zählen – nimm dir besonders " + labels.slice(0, 2).join(" und ") + " vor.",
+        modus: "clock-doppel", modusName: "Doppel-Training",
+        ziele: labels,
+        werte: { treffer: treffer, versuche: versuche, quote: quote }
+      });
+    }
+    const zahlen = stats.detailliert
+      ? (stats.zahlen || []).filter(function (z) { return z.darts > 0 && z.zahl >= 1 && z.zahl <= 25; })
+        .slice().sort(function (a, b) { return a.quote - b.quote || b.darts - a.darts || a.zahl - b.zahl; })
+      : [];
+    if (zahlen.length && zahlen[0].darts >= 10) {
+      const schwach = zahlen.slice(0, 2);
+      const namen = schwach.map(function (z) { return z.label; });
+      const teile = schwach.map(function (z) { return z.label + " (" + z.treffer + " Treffer in " + z.darts + " Würfen)"; });
+      items.push({
+        id: "zahlen", art: "zahlen", label: "ZAHLEN",
+        titel: "Schwache Zahlen: " + namen.join(" und "),
+        grund: teile.join(", ") + " – diese Zahlen triffst du am seltensten.",
+        uebung: "Around the Clock: 1 bis 20 der Reihe nach, am Ende Bull. Triff jede Zahl – oder wirf 20 Darts gezielt auf die " + schwach[0].label + ".",
+        modus: "clock", modusName: "Around the Clock",
+        ziele: namen,
+        werte: { zahl: schwach[0].zahl, quote: schwach[0].quote }
+      });
+    }
+    if (stats.checkoutVersuche >= 3 && stats.checkoutQuote != null && stats.checkoutQuote < 20) {
+      items.push({
+        id: "checkout", art: "checkout", label: "CHECKOUT",
+        titel: "Checkout-Quote: " + fbZahlText(stats.checkoutQuote) + " %",
+        grund: "Du hast " + stats.checkouts + " von " + stats.checkoutVersuche + " Finishes getroffen. Unter 20 % kostet das Legs.",
+        uebung: "Catch 40: Checkouts 61 bis 100 mit Double-Out und höchstens 6 Darts. Erst das Ziel sauber stellen, dann das Doppel konzentriert treffen.",
+        modus: "catch40", modusName: "Catch 40",
+        ziele: ["D16", "D20"],
+        werte: { checkouts: stats.checkouts, versuche: stats.checkoutVersuche, quote: stats.checkoutQuote }
+      });
+    }
+    if (stats.spiele >= 2 && stats.average != null && stats.average < 60) {
+      items.push({
+        id: "average", art: "average", label: "SCORING",
+        titel: "3-Dart-Average: " + fbZahlText(stats.average),
+        grund: "Dein Schnitt liegt bei " + fbZahlText(stats.average) + " aus " + stats.spiele + " Spielen. Mehr Konstanz bringt dich bei jedem Finish näher an die Doppel.",
+        uebung: "121: 10 Versuche mit je 9 Darts auf ein Doppel. Jedes Mal stehen bleiben, wenn du nicht checkst – so trainierst du Druck und Scoring.",
+        modus: "training121", modusName: "121",
+        ziele: [],
+        werte: { average: stats.average, spiele: stats.spiele }
+      });
+    }
+    if (!items.length) {
+      [
+        { id: "doppel", art: "doppel", label: "DOPPEL", titel: "Doppel-Training", grund: "Noch keine Doppel-Daten. D1 bis D20 der Reihe nach – so entsteht deine persönliche Doppel-Quote.", uebung: "Doppel-Training: D1 bis D20 der Reihe nach, am Ende D-Bull. Nur Doppel zählen.", modus: "clock-doppel", modusName: "Doppel-Training", ziele: [], werte: {} },
+        { id: "zahlen", art: "zahlen", label: "ZAHLEN", titel: "Around the Clock", grund: "Noch keine Wurf-Daten. Trainiere alle Zahlen von 1 bis 20 und den Bull.", uebung: "Around the Clock: 1 bis 20 der Reihe nach, am Ende Bull.", modus: "clock", modusName: "Around the Clock", ziele: [], werte: {} },
+        { id: "checkout", art: "checkout", label: "CHECKOUT", titel: "Catch 40", grund: "Noch keine Checkout-Daten. Trainiere Finishes von 61 bis 100.", uebung: "Catch 40: Checkouts 61 bis 100 mit Double-Out und höchstens 6 Darts.", modus: "catch40", modusName: "Catch 40", ziele: [], werte: {} }
+      ].forEach(function (it) { items.push(it); });
+    }
+    return {
+      woche: isoWoche(opt.jetzt ? new Date(opt.jetzt) : new Date()),
+      spieler: spieler, datenbasis: stats.spiele, items: items, anzahl: items.length
+    };
+  }
+
+  function normalisiereTrainingsplan(t) {
+    const roh = t && typeof t === "object" && !Array.isArray(t) ? t : {};
+    const erledigt = {};
+    if (roh.erledigt && typeof roh.erledigt === "object" && !Array.isArray(roh.erledigt)) {
+      Object.keys(roh.erledigt).forEach(function (k) {
+        if (typeof roh.erledigt[k] === "string") erledigt[k] = roh.erledigt[k];
+        else if (roh.erledigt[k] === true) erledigt[k] = "";
+      });
+    }
+    return { woche: typeof roh.woche === "string" ? roh.woche : "", erledigt: erledigt };
+  }
+
+  function trainingsplanFortschritt(plan, fortschrittRoh) {
+    const f = normalisiereTrainingsplan(fortschrittRoh);
+    const aktuell = !!plan && f.woche === plan.woche;
+    const erledigt = {};
+    ((plan && plan.items) || []).forEach(function (it) {
+      if (aktuell && f.erledigt[it.id]) erledigt[it.id] = f.erledigt[it.id];
+    });
+    const anzahl = ((plan && plan.items) || []).length;
+    const fertig = Object.keys(erledigt).length;
+    return { woche: plan ? plan.woche : "", erledigt: erledigt, anzahl: anzahl, fertig: fertig, prozent: anzahl ? Math.round((fertig / anzahl) * 100) : 0 };
+  }
+
+  function trainingsplanSetzeErledigt(plan, fortschrittRoh, id, an, datumText) {
+    if (!plan) return normalisiereTrainingsplan(fortschrittRoh);
+    const f = normalisiereTrainingsplan(fortschrittRoh);
+    const erledigt = f.woche === plan.woche ? f.erledigt : {};
+    if (!(plan.items || []).some(function (it) { return it.id === id; })) return { woche: plan.woche, erledigt: erledigt };
+    if (an) erledigt[id] = datumText || new Date().toISOString();
+    else delete erledigt[id];
+    return { woche: plan.woche, erledigt: erledigt };
+  }
+
+  function trainingsplanModusPasst(item, spiel) {
+    if (!item || !spiel || spiel.sieger == null) return false;
+    const e = spiel.einstellungen || {};
+    if (item.modus === "clock-doppel") return spiel.modus === "clock" && !!e.nurDoppel;
+    if (item.modus === "clock") return spiel.modus === "clock" && !e.nurDoppel;
+    return spiel.modus === item.modus;
+  }
+
+  function trainingsplanNachSpiel(plan, fortschrittRoh, spiel, datumText) {
+    if (!plan) return normalisiereTrainingsplan(fortschrittRoh);
+    let f = normalisiereTrainingsplan(fortschrittRoh);
+    if (f.woche !== plan.woche) f = { woche: plan.woche, erledigt: {} };
+    (plan.items || []).forEach(function (it) {
+      if (!f.erledigt[it.id] && trainingsplanModusPasst(it, spiel)) f.erledigt[it.id] = datumText || new Date().toISOString();
+    });
+    return f;
+  }
+
+  /* Checkout-Vorschlag nach persönlichen Doppel-Quoten (leicht geglättet, damit 1 Treffer nicht alles kippt). */
+  function checkoutPersoenlich(rest, doubleOut, doppelStats, maxDarts) {
+    const routen = checkoutWege(rest, maxDarts == null ? 3 : maxDarts, doubleOut);
+    if (!routen.length) return null;
+    if (!Array.isArray(doppelStats) || !doppelStats.length) return routen[0];
+    const karte = {};
+    doppelStats.forEach(function (d) {
+      if (!d || d.ziel == null || !(d.versuche > 0)) return;
+      karte[String(d.ziel)] = { treffer: Number(d.treffer) || 0, versuche: Number(d.versuche) || 0 };
+    });
+    if (!Object.keys(karte).length) return routen[0];
+    const PRIOR_GEWICHT = 3, PRIOR_QUOTE = 0.25;
+    function quoteFuer(ziel) {
+      const d = karte[String(ziel)];
+      if (!d) return PRIOR_QUOTE;
+      return (d.treffer + PRIOR_QUOTE * PRIOR_GEWICHT) / (d.versuche + PRIOR_GEWICHT);
+    }
+    const kopie = routen.slice();
+    kopie.sort(function (a, b) {
+      if (a.length !== b.length) return a.length - b.length;
+      const za = a[a.length - 1].segment, zb = b[b.length - 1].segment;
+      const qa = quoteFuer(za), qb = quoteFuer(zb);
+      if (Math.abs(qa - qb) > 1e-9) return qb - qa;
+      const ha = karte[String(za)] ? 1 : 0, hb = karte[String(zb)] ? 1 : 0;
+      if (ha !== hb) return hb - ha;
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const ra = startRang(a[i]), rb = startRang(b[i]);
+        if (ra !== rb) return ra - rb;
+      }
+      return doppelRang(za) - doppelRang(zb);
+    });
+    return kopie[0];
+  }
+
+  function checkoutDoppelInfo(weg, doppelStats) {
+    if (!weg || !weg.length || !Array.isArray(doppelStats)) return null;
+    const ziel = weg[weg.length - 1].segment;
+    const d = doppelStats.find(function (x) { return x && Number(x.ziel) === Number(ziel) && x.versuche > 0; });
+    if (!d) return null;
+    return {
+      ziel: ziel, label: weg[weg.length - 1].label, treffer: d.treffer, versuche: d.versuche,
+      quote: d.quote != null ? d.quote : (d.treffer / d.versuche) * 100
+    };
+  }
+
+  /* Head-to-Head: direkte Bilanz aus 1-gegen-1-Spielen. */
+  function headToHead(verlauf, spieler, gegner) {
+    const a = String(spieler || ""), b = String(gegner || "");
+    const ergebnis = {
+      spieler: a, gegner: b, spiele: 0, siege: 0, niederlagen: 0, quote: null,
+      legs: 0, legsGegner: 0, average: null, gegnerAverage: null, darts: 0, dartsGegner: 0,
+      besteLegs: { spieler: null, gegner: null }, letzte: [], modi: []
+    };
+    if (!a || !b || a === b) return ergebnis;
+    const liste = Array.isArray(verlauf) ? verlauf : [];
+    const agg = { spiele: 0, siege: 0, niederlagen: 0, legs: 0, legsGegner: 0, punkte: 0, punkteG: 0, darts: 0, dartsG: 0 };
+    const beste = { spieler: null, gegner: null };
+    const letzte = [];
+    const modiMap = {};
+    function legUpdate(wen, leg) {
+      if (!leg || !(leg.darts > 0)) return;
+      const avg = leg.average != null && Number.isFinite(Number(leg.average)) ? Number(leg.average) : (Number(leg.punkte || 0) * 3) / leg.darts;
+      const eintrag = { leg: leg.leg != null ? leg.leg : null, darts: leg.darts, punkte: leg.punkte || 0, average: Math.round(avg * 100) / 100, datum: leg.datum || null };
+      if (!beste[wen] || eintrag.average > beste[wen].average) beste[wen] = eintrag;
+    }
+    liste.forEach(function (g) {
+      if (!g || g.modus === "x01-teams") return;
+      const namen = (g.spieler || []).map(function (p) { return p && p.name; }).filter(Boolean);
+      if (namen.length !== 2 || namen.indexOf(a) < 0 || namen.indexOf(b) < 0) return;
+      agg.spiele += 1;
+      const sieg = g.sieger === a;
+      if (sieg) agg.siege += 1;
+      else if (g.sieger === b) agg.niederlagen += 1;
+      const modus = g.modus || "x01";
+      modiMap[modus] = (modiMap[modus] || 0) + 1;
+      const pa = (g.spieler || []).find(function (p) { return p && p.name === a; }) || {};
+      const pb = (g.spieler || []).find(function (p) { return p && p.name === b; }) || {};
+      const la = Number(pa.legs) || 0, lb = Number(pb.legs) || 0;
+      agg.legs += la; agg.legsGegner += lb;
+      const istX01 = g.modus === "x01" || g.modus === "elimination";
+      if (istX01) {
+        const sa = pa.stats || {}, sb = pb.stats || {};
+        agg.darts += Number(sa.darts) || 0; agg.punkte += Number(sa.punkte) || 0;
+        agg.dartsG += Number(sb.darts) || 0; agg.punkteG += Number(sb.punkte) || 0;
+        (g.legVerlauf || []).forEach(function (lv) {
+          (lv.spieler || []).forEach(function (x) {
+            if (!x) return;
+            if (x.name === a) legUpdate("spieler", { leg: lv.leg, datum: g.beendet || null, darts: x.darts, punkte: x.punkte, average: x.average });
+            else if (x.name === b) legUpdate("gegner", { leg: lv.leg, datum: g.beendet || null, darts: x.darts, punkte: x.punkte, average: x.average });
+          });
+        });
+      }
+      letzte.push({
+        id: g.id, datum: g.beendet || g.gestartet || null, modus: modus, modusName: modusName(g),
+        sieg: sieg, sieger: g.sieger || null, legs: [la, lb]
+      });
+    });
+    if (agg.spiele > 0) {
+      ergebnis.spiele = agg.spiele;
+      ergebnis.siege = agg.siege;
+      ergebnis.niederlagen = agg.niederlagen;
+      ergebnis.quote = Math.round((agg.siege / agg.spiele) * 1000) / 10;
+      ergebnis.legs = agg.legs; ergebnis.legsGegner = agg.legsGegner;
+      ergebnis.darts = agg.darts; ergebnis.dartsGegner = agg.dartsG;
+      ergebnis.average = agg.darts > 0 ? (agg.punkte * 3) / agg.darts : null;
+      ergebnis.gegnerAverage = agg.dartsG > 0 ? (agg.punkteG * 3) / agg.dartsG : null;
+      ergebnis.besteLegs = beste;
+      ergebnis.letzte = letzte.slice().sort(function (x, y) { return (Date.parse(y.datum) || 0) - (Date.parse(x.datum) || 0); }).slice(0, 5);
+      ergebnis.modi = Object.keys(modiMap).map(function (m) { return { modus: m, name: MODUS_NAME[m] || m, spiele: modiMap[m] }; })
+        .sort(function (x, y) { return y.spiele - x.spiele || x.modus.localeCompare(y.modus); });
+    }
+    return ergebnis;
+  }
+
+  function headToHeadGegner(verlauf, spieler) {
+    const a = String(spieler || "");
+    const map = {};
+    (Array.isArray(verlauf) ? verlauf : []).forEach(function (g) {
+      if (!g || g.modus === "x01-teams") return;
+      const namen = (g.spieler || []).map(function (p) { return p && p.name; }).filter(Boolean);
+      if (namen.length !== 2 || namen.indexOf(a) < 0) return;
+      const b = namen[0] === a ? namen[1] : namen[0];
+      if (!b || b === a) return;
+      if (!map[b]) {
+        const gp = (g.spieler || []).find(function (p) { return p && p.name === b; });
+        map[b] = { name: b, spiele: 0, siege: 0, niederlagen: 0, bot: !!(gp && gp.bot) || istBotName(b) };
+      }
+      map[b].spiele += 1;
+      if (g.sieger === a) map[b].siege += 1;
+      else if (g.sieger === b) map[b].niederlagen += 1;
+    });
+    return Object.keys(map).map(function (k) { return map[k]; }).sort(function (x, y) {
+      if (x.bot !== y.bot) return x.bot ? 1 : -1;
+      return y.spiele - x.spiele || x.name.localeCompare(y.name, "de");
+    });
+  }
+
+  /* Backup: komplette Spieldaten als Datei/JSON. */
+  const BACKUP_FORMAT = "flightbull-backup";
+
+  function backupBauen(daten, jetztWert) {
+    const d = jetztWert ? new Date(jetztWert) : new Date();
+    return { format: BACKUP_FORMAT, version: 1, app: "FlightBull", exportiert: d.toISOString(), daten: klon(daten || {}) };
+  }
+
+  function backupPruefen(obj) {
+    let roh = obj;
+    if (typeof roh === "string") {
+      try { roh = JSON.parse(roh); } catch (e) { return { ok: false, fehler: "Der Text ist kein gültiges JSON." }; }
+    }
+    if (!roh || typeof roh !== "object" || Array.isArray(roh)) return { ok: false, fehler: "Die Datei ist kein FlightBull-Backup." };
+    let daten = null, format = "roh", exportiert = null;
+    if (roh.format === BACKUP_FORMAT) {
+      format = BACKUP_FORMAT;
+      exportiert = typeof roh.exportiert === "string" ? roh.exportiert : null;
+      daten = roh.daten;
+    } else if (roh.format && typeof roh.format === "string") {
+      return { ok: false, fehler: "Unbekanntes Backup-Format: " + String(roh.format).slice(0, 30) };
+    } else {
+      daten = roh;
+    }
+    if (!daten || typeof daten !== "object" || Array.isArray(daten)) return { ok: false, fehler: "Im Backup fehlen die Spieldaten." };
+    if (!Array.isArray(daten.verlauf) || !Array.isArray(daten.namen)) return { ok: false, fehler: "Im Backup fehlen Spieler oder Spiele." };
+    return {
+      ok: true, daten: klon(daten),
+      info: {
+        format: format, exportiert: exportiert, spiele: daten.verlauf.length, spieler: daten.namen.length,
+        coins: daten.wetten && typeof daten.wetten.coins === "number" ? daten.wetten.coins : null
+      }
+    };
+  }
+
+  /* QR-Code: Byte-Modus, Fehlerkorrektur L, Versionen 1–8 (bis 192 Byte) – ohne externe Bibliothek. */
+  const QR_KAPAZITAET_L = [17, 32, 53, 78, 106, 134, 154, 192];
+  const QR_DATEN_L = [19, 34, 55, 80, 108, 136, 156, 194];
+  const QR_EC_L = [7, 10, 15, 20, 26, 36, 40, 48];
+  const QR_BLOECKE_L = [1, 1, 1, 1, 1, 2, 2, 2];
+  const QR_ALIGN = [[], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42]];
+
+  function qrGfMult(x, y) {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+      z = (z << 1) ^ ((z >>> 7) * 0x11d);
+      z ^= ((y >>> i) & 1) * x;
+    }
+    return z & 0xff;
+  }
+
+  function qrRsDivisor(degree) {
+    const result = [];
+    for (let i = 0; i < degree - 1; i++) result.push(0);
+    result.push(1);
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < result.length; j++) {
+        result[j] = qrGfMult(result[j], root);
+        if (j + 1 < result.length) result[j] ^= result[j + 1];
+      }
+      root = qrGfMult(root, 0x02);
+    }
+    return result;
+  }
+
+  function qrRsRest(data, divisor) {
+    const result = divisor.map(function () { return 0; });
+    data.forEach(function (b) {
+      const factor = b ^ result.shift();
+      result.push(0);
+      divisor.forEach(function (coef, i) { result[i] ^= qrGfMult(coef, factor); });
+    });
+    return result;
+  }
+
+  function qrBytes(text) {
+    const s = String(text == null ? "" : text);
+    const out = [];
+    for (let i = 0; i < s.length; i++) {
+      let c = s.charCodeAt(i);
+      if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+        const c2 = s.charCodeAt(i + 1);
+        if (c2 >= 0xdc00 && c2 <= 0xdfff) { c = 0x10000 + ((c - 0xd800) << 10) + (c2 - 0xdc00); i++; }
+      }
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+
+  function qrCodewoerter(bytes, version) {
+    if (bytes.length > QR_KAPAZITAET_L[version - 1]) return null;
+    const kap = QR_DATEN_L[version - 1];
+    const bits = [];
+    function push(val, len) { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); }
+    push(4, 4);
+    push(bytes.length, 8);
+    bytes.forEach(function (b) { push(b, 8); });
+    const datenBits = kap * 8;
+    for (let i = 0; i < 4 && bits.length < datenBits; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0;
+      for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      data.push(v);
+    }
+    let pad = 0xec;
+    while (data.length < kap) { data.push(pad); pad ^= 0xec ^ 0x11; }
+    const blocks = QR_BLOECKE_L[version - 1];
+    const ecProBlock = QR_EC_L[version - 1] / blocks;
+    const datenProBlock = kap / blocks;
+    const datenBloecke = [], ecBloecke = [];
+    const divisor = qrRsDivisor(ecProBlock);
+    for (let b = 0; b < blocks; b++) {
+      const teil = data.slice(b * datenProBlock, (b + 1) * datenProBlock);
+      datenBloecke.push(teil);
+      ecBloecke.push(qrRsRest(teil, divisor));
+    }
+    const out = [];
+    for (let i = 0; i < datenProBlock; i++) for (let b = 0; b < blocks; b++) out.push(datenBloecke[b][i]);
+    for (let i = 0; i < ecProBlock; i++) for (let b = 0; b < blocks; b++) out.push(ecBloecke[b][i]);
+    return out;
+  }
+
+  function qrMatrix(text) {
+    const bytes = qrBytes(text);
+    let version = 0;
+    for (let v = 1; v <= 8; v++) {
+      if (bytes.length <= QR_KAPAZITAET_L[v - 1]) { version = v; break; }
+    }
+    if (!version) return null;
+    const daten = qrCodewoerter(bytes, version);
+    const size = version * 4 + 17;
+    const module = [], funk = [];
+    for (let y = 0; y < size; y++) {
+      module.push(new Array(size).fill(false));
+      funk.push(new Array(size).fill(false));
+    }
+    function setFunk(x, y, dunkel) {
+      if (x < 0 || y < 0 || x >= size || y >= size) return;
+      module[y][x] = !!dunkel;
+      funk[y][x] = true;
+    }
+    function finder(cx, cy) {
+      for (let dy = -4; dy <= 4; dy++) {
+        for (let dx = -4; dx <= 4; dx++) {
+          const x = cx + dx, y = cy + dy;
+          if (x < 0 || y < 0 || x >= size || y >= size) continue;
+          const d = Math.max(Math.abs(dx), Math.abs(dy));
+          setFunk(x, y, d !== 2 && d !== 4);
+        }
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    for (let i = 0; i < size; i++) {
+      if (!funk[6][i]) setFunk(i, 6, i % 2 === 0);
+      if (!funk[i][6]) setFunk(6, i, i % 2 === 0);
+    }
+    const zentren = QR_ALIGN[version - 1];
+    for (let i = 0; i < zentren.length; i++) {
+      for (let j = 0; j < zentren.length; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === zentren.length - 1) || (i === zentren.length - 1 && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
+            const d = Math.max(Math.abs(dx), Math.abs(dy));
+            setFunk(zentren[i] + dx, zentren[j] + dy, d !== 1);
+          }
+        }
+      }
+    }
+    for (let i = 0; i < 9; i++) {
+      if (i !== 6) { setFunk(8, i, false); setFunk(i, 8, false); }
+    }
+    for (let i = 0; i < 8; i++) setFunk(size - 1 - i, 8, false);
+    for (let i = 0; i < 8; i++) setFunk(8, size - 1 - i, false);
+    setFunk(8, size - 8, true);
+    if (version >= 7) {
+      let rem = version;
+      for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+      const bits = (version << 12) | rem;
+      for (let i = 0; i < 18; i++) {
+        const bit = (bits >>> i) & 1;
+        const a = size - 11 + (i % 3), b = Math.floor(i / 3);
+        setFunk(a, b, bit);
+        setFunk(b, a, bit);
+      }
+    }
+    const gesamtBits = daten.length * 8;
+    let bitIdx = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) {
+        for (let j = 0; j < 2; j++) {
+          const x = right - j;
+          const aufwaerts = ((right + 1) & 2) === 0;
+          const y = aufwaerts ? size - 1 - vert : vert;
+          if (!funk[y][x] && bitIdx < gesamtBits) {
+            module[y][x] = ((daten[bitIdx >>> 3] >>> (7 - (bitIdx & 7))) & 1) === 1;
+            bitIdx++;
+          }
+        }
+      }
+    }
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (!funk[y][x] && (x + y) % 2 === 0) module[y][x] = !module[y][x];
+      }
+    }
+    const fdata = (1 << 3) | 0;
+    let frem = fdata;
+    for (let i = 0; i < 10; i++) frem = (frem << 1) ^ ((frem >>> 9) * 0x537);
+    const fbits = ((fdata << 10) | (frem & 0x3ff)) ^ 0x5412;
+    function setFormatBit(x, y, i) { module[y][x] = ((fbits >>> i) & 1) === 1; }
+    for (let i = 0; i <= 5; i++) setFormatBit(8, i, i);
+    setFormatBit(8, 7, 6);
+    setFormatBit(8, 8, 7);
+    setFormatBit(7, 8, 8);
+    for (let i = 9; i < 15; i++) setFormatBit(14 - i, 8, i);
+    for (let i = 0; i < 8; i++) setFormatBit(size - 1 - i, 8, i);
+    for (let i = 8; i < 15; i++) setFormatBit(8, size - 15 + i, i);
+    module[size - 8][8] = true;
+    return { version: version, size: size, module: module };
+  }
+
+  function qrSvg(text, opt) {
+    opt = opt || {};
+    const q = qrMatrix(text);
+    if (!q) return "";
+    const rand = Math.max(0, Math.min(8, opt.quiet == null ? 4 : Number(opt.quiet) || 0));
+    const n = q.size + rand * 2;
+    const teile = [];
+    for (let y = 0; y < q.size; y++) {
+      for (let x = 0; x < q.size; x++) {
+        if (q.module[y][x]) teile.push("M" + (x + rand) + " " + (y + rand) + "h1v1h-1z");
+      }
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + " " + n + '" class="fb-qr" role="img" aria-label="QR-Code" shape-rendering="crispEdges"><rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + teile.join("") + '" fill="#08090a"/></svg>';
+  }
+
+  return {
+    SEGMENTE: SEGMENTE,
+    CRICKET_ZAHLEN: CRICKET_ZAHLEN,
+    UHR_ZIELE: UHR_ZIELE,
+    KILLER_ZAHLEN: KILLER_ZAHLEN,
+    KILLER_LEBEN: KILLER_LEBEN,
+    WURFBILD_MODI: WURFBILD_MODI,
+    HANDICAP_MAX_EXTRA: HANDICAP_MAX_EXTRA,
+    MODUS_NAME: MODUS_NAME,
+    modusName: modusName,
+    istFesterModus: istFesterModus,
+    BOT_STUFEN: BOT_STUFEN,
+    BOT_REIHE: BOT_REIHE,
+    PRO_BOTS: PRO_BOTS,
+    PRO_BOT_HINWEIS: PRO_BOT_HINWEIS,
+    botReihe: botReihe,
+    proBots: proBots,
+    botInfo: botInfo,
+    istBotName: istBotName,
+    botName: botName,
+    botWurf: botWurf,
+    feldAusWurf: feldAusWurf,
+    ELO_START: ELO_START,
+    eloStart: eloStart,
+    eloErwartung: eloErwartung,
+    eloBerechnen: eloBerechnen,
+    eloHandicap: eloHandicap,
+    eloVerlauf: eloVerlauf,
+    eloLiga: eloLiga,
+    eloLigen: eloLigen,
+    klon: klon,
+    dartLabel: dartLabel,
+    dartWert: dartWert,
+    istDoppel: istDoppel,
+    checkout: checkout,
+    checkoutWege: checkoutWege,
+    checkoutPersoenlich: checkoutPersoenlich,
+    checkoutDoppelInfo: checkoutDoppelInfo,
+    trainingsplan: trainingsplan,
+    normalisiereTrainingsplan: normalisiereTrainingsplan,
+    trainingsplanFortschritt: trainingsplanFortschritt,
+    trainingsplanSetzeErledigt: trainingsplanSetzeErledigt,
+    trainingsplanNachSpiel: trainingsplanNachSpiel,
+    headToHead: headToHead,
+    headToHeadGegner: headToHeadGegner,
+    BACKUP_FORMAT: BACKUP_FORMAT,
+    backupBauen: backupBauen,
+    backupPruefen: backupPruefen,
+    qrSvg: qrSvg,
+    neuesSpiel: neuesSpiel,
+    dartsProAufnahme: dartsProAufnahme,
+    leererWurfbild: leererWurfbild,
+    wurfbildAuswerten: wurfbildAuswerten,
+    wurfbildSpieler: wurfbildSpieler,
+    undoZiel: undoZiel,
+    korrigiereAufnahme: korrigiereAufnahme,
+    revancheSpiel: revancheSpiel,
+    wurf: wurf,
+    wurfSerie: wurfSerie,
+    archivEintrag: archivEintrag,
+    statistik: statistik,
+    spielReplay: spielReplay,
+    spielAnalyse: spielAnalyse,
+    erweiterteStatistik: erweiterteStatistik,
+    COACH_STUFEN: COACH_STUFEN,
+    COACH_LEKTIONEN: COACH_LEKTIONEN,
+    coachLektion: coachLektion,
+    coachLektionFrei: coachLektionFrei,
+    coachUebungAuswerten: coachUebungAuswerten,
+    WETT_START_COINS: WETT_START_COINS,
+    WETT_BONUS: WETT_BONUS,
+    normalisiereWetten: normalisiereWetten,
+    wettQuote: wettQuote,
+    wettQuoten: wettQuoten,
+    wettEinsatzGueltig: wettEinsatzGueltig,
+    wettPlatzieren: wettPlatzieren,
+    wettAbrechnen: wettAbrechnen,
+    wettBonusPruefen: wettBonusPruefen,
+    DAILY_STUFEN: DAILY_STUFEN,
+    DAILY_POOLS: DAILY_POOLS,
+    parseDatum: parseDatum,
+    addTage: addTage,
+    isoWoche: isoWoche,
+    normalisiereDaily: normalisiereDaily,
+    dailyAufgaben: dailyAufgaben,
+    checkoutPruefen: checkoutPruefen,
+    checkoutRouteText: checkoutRouteText,
+    checkoutRouteErklaerung: checkoutRouteErklaerung,
+    dailyTagGeloest: dailyTagGeloest,
+    dailySerie: dailySerie,
+    dailySerieStufe: dailySerieStufe,
+    dailyErgebnisSpeichern: dailyErgebnisSpeichern,
+    leererTag: leererTag,
+    normalisiereAktivitaet: normalisiereAktivitaet,
+    aktivitaetErfassen: aktivitaetErfassen,
+    aktivitaetAusArchiv: aktivitaetAusArchiv,
+    tagAktiv: tagAktiv,
+    normalisiereStreakFreeze: normalisiereStreakFreeze,
+    streakBerechnen: streakBerechnen,
+    STREAK_FREEZE_KOSTEN: STREAK_FREEZE_KOSTEN,
+    streakFreezeMoeglich: streakFreezeMoeglich,
+    streakFreezeAnwenden: streakFreezeAnwenden,
+    TAGESZIEL_ARTEN: TAGESZIEL_ARTEN,
+    normalisiereTagesziel: normalisiereTagesziel,
+    tageszielFortschritt: tageszielFortschritt,
+    WOCHENLIGA_STUFEN: WOCHENLIGA_STUFEN,
+    normalisiereWochenliga: normalisiereWochenliga,
+    wochenligaSpieler: wochenligaSpieler,
+    wochenligaPunkteDetail: wochenligaPunkteDetail,
+    wochenligaPunkte: wochenligaPunkte,
+    wochenligaAbschluss: wochenligaAbschluss,
+    wochenligaFreunde: wochenligaFreunde,
+    wochenligaTabelle: wochenligaTabelle,
+    normalisiereGhosts: normalisiereGhosts,
+    ghostKey: ghostKey,
+    ghostAusSpiel: ghostAusSpiel,
+    ghostBesser: ghostBesser,
+    ghostSpeichern: ghostSpeichern,
+    ghostsAktualisieren: ghostsAktualisieren,
+    ghostFuer: ghostFuer,
+    ghostStand: ghostStand,
+    ghostErgebnis: ghostErgebnis,
+    ghostVergleichAufnahmen: ghostVergleichAufnahmen,
+    ghostDartsAusLog: ghostDartsAusLog,
+    REKORD_ARTEN: REKORD_ARTEN,
+    rekordArt: rekordArt,
+    rekordText: rekordText,
+    rekordeBerechnen: rekordeBerechnen,
+    normalisiereRekorde: normalisiereRekorde,
+    rekordeNeu: rekordeNeu,
+    rekordeText: rekordeText,
+    bestenlisteModus: bestenlisteModus,
+    verlaufModi: verlaufModi,
+    botKarten: botKarten,
+    botKartenName: botKartenName,
+    botRatingAusElo: botRatingAusElo,
+    normalisiereBotKarten: normalisiereBotKarten,
+    botKarteFrei: botKarteFrei,
+    botKarteFreischalten: botKarteFreischalten,
+    LIVE_FRAGE_SEKUNDEN: LIVE_FRAGE_SEKUNDEN,
+    liveFragen: liveFragen,
+    livePunkte: livePunkte,
+    liveRangliste: liveRangliste,
+    jahresrueckblick: jahresrueckblick,
+    jahresrueckblickText: jahresrueckblickText,
+    jahresMotto: jahresMotto,
+    wrappedFolien: wrappedFolien,
+    tagDatum: tagDatum,
+    turnierErstellen: turnierErstellen,
+    turnierStarten: turnierStarten,
+    turnierAbbrechen: turnierAbbrechen,
+    turnierErgebnis: turnierErgebnis,
+    ligaTabelle: ligaTabelle,
+    parseZahl: parseZahl,
+    parseSprachBefehl: parseSprachBefehl,
+    scoreZuDarts: scoreZuDarts,
+    bustAusloesen: bustAusloesen,
+    ZUG_ENDE_SEKUNDEN: ZUG_ENDE_SEKUNDEN,
+    zugEndeStand: zugEndeStand,
+    zugEndeInfo: zugEndeInfo,
+    zugEndeDaily: zugEndeDaily,
+    onlineLigaTabelle: onlineLigaTabelle,
+    teamsMischen: teamsMischen,
+    turnierCode: turnierCode,
+    turnierAusCode: turnierAusCode,
+    aufwaermRoutine: aufwaermRoutine,
+    aufwaermNeueSitzung: aufwaermNeueSitzung,
+    aufwaermWurf: aufwaermWurf,
+    aufwaermSekunde: aufwaermSekunde,
+    aufwaermBeenden: aufwaermBeenden,
+    aufwaermBericht: aufwaermBericht,
+    dartSetStatistik: dartSetStatistik,
+    ABZEICHEN: ABZEICHEN,
+    abzeichenInfo: abzeichenInfo,
+    abzeichenNeu: abzeichenNeu,
+    scorerUrlNormalisieren: scorerUrlNormalisieren,
+    scorerStatusPruefen: scorerStatusPruefen,
+    scorerWurfDart: scorerWurfDart,
+    scorerWurfText: scorerWurfText
+  };
+});
