@@ -1,7 +1,18 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.4) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.5) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.5
+
+Runde für die installierte Android-App, ohne neue Spielfunktionen und ohne Design-Umbau. Die WebView-Brücken sind abgeglichen: Haptik nutzt jetzt die native Vibrations-Brücke (mit `VIBRATE`-Berechtigung), die Ansage prüft den TTS-Status und weicht bei Bedarf auf die Browser-Sprachausgabe aus, und **Bild speichern** in den Vorschauen von Jahresrückblick und Ergebnis-Karte speichert das PNG nativ in **Galerie → Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; Teilen läuft über den Android-Share-Dialog, im Browser bleibt der Download als Fallback. Fotos aus der Kamera kommen als sichere Content-URI zurück. Die **Zurück-Taste** schließt erst Dialoge und Ansichten, geht dann durch die zuletzt besuchten Reiter zurück und verlässt die App erst am Start-Tab; läuft eine Partie, fragt sie vorher **„Spiel läuft – App verlassen?“**. Beim Drehen und nach einem Prozess-Neustart bleibt die Partie über den gespeicherten WebView-Zustand erhalten. Status- und Navigationsleiste, Splash und WebView-Hintergrund sind durchgehend `#17181C` (kein weißes Aufblitzen), das adaptive Icon hat zusätzlich eine runde und eine monochrome Variante für Android 13+. Die App startet und spielt komplett offline aus den lokalen Dateien; die PWA-Registrierung stört in der APK nicht. Auf dem Handy sind Textauswahl/Long-Press für die Oberfläche ruhig gehalten, Eingabefelder und Backup-/Teilen-Texte bleiben aber markierbar; die Systemschrift wird jetzt mit skaliert. Ungefangene JS-Fehler zeigen einmal die ruhige Meldung „Etwas ist schiefgelaufen. Deine Daten bleiben gespeichert.“ Version 4.5 (versionCode 28).
+
+### Was du in 4.5 kurz prüfen kannst
+1. **Zurück:** Dialog öffnen und Zurück drücken → Dialog zu; Reiter wechseln und mehrfach Zurück → Reiter-Historie; im laufenden Spiel Zurück → Nachfrage „Spiel läuft – App verlassen?“.
+2. **Drehen/Neustart:** Mitten im Spiel drehen oder die App aus dem Speicher werfen und neu öffnen → Partie und Einstellungen sind noch da, kein weißer Blitz.
+3. **Systemleisten/Icon:** Status- und Navigationsleiste sind `#17181C`; der Startbildschirm blitzt nicht weiß; im Launcher wirken rundes und (ab Android 13) themed Icon sauber.
+4. **Teilen/Speichern:** Jahresrückblick oder Ergebnis-Karte teilen → Android-Auswahl; **Bild speichern** → Bild liegt unter Pictures/FlightBull und erscheint in der Galerie.
+5. **Offline/Fehler:** Flugmodus an → App startet und ein Spiel läuft; ein ungefangener Fehler zeigt die ruhige Toast-Meldung statt eines stillen Absturzes.
 
 ## Neu in Version 4.4
 
@@ -426,7 +437,7 @@ Für Android-Handys gibt es **`FlightBull.apk`**. Die App läuft allein auf dem 
 4. **Installieren** antippen. Danach heißt die App **FlightBull**. Liegt die alte Dart-Abend-App schon auf dem Handy, wird sie beim Update ersetzt; Spielstand und Verlauf bleiben erhalten.
 5. Beim ersten Öffnen braucht sie keine Anmeldung. Alle Daten bleiben auf dem Handy.
 
-Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung zu einem FlightBull-Server (Server-Adresse siehe **Online spielen**). Für Fotos öffnet sich die **Kamera des Handys**; Android fragt beim ersten Mal nach der Kamera-Erlaubnis. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei.
+Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung zu einem FlightBull-Server (Server-Adresse siehe **Online spielen**). Für Fotos öffnet sich die **Kamera des Handys**; Android fragt beim ersten Mal nach der Kamera-Erlaubnis. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Die Zurück-Taste schließt zuerst Dialoge, geht dann durch die Reiter-Historie zurück und fragt bei laufender Partie vor dem Verlassen nach; Details stehen unter **Neu in Version 4.5**. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei. Gespeicherte Bilder landen unter **Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; geteilt wird über den Android-Share-Dialog.
 
 ### Kamera in der Handy-App
 

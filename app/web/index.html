@@ -4304,6 +4304,29 @@
   body[data-theme="flightbull"] .stat-uebersicht { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); }
   body[data-theme="flightbull"] .stat-ueber-zahlen { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2em), 1fr)); }
   body[data-theme="flightbull"] .stat-ueber-zahlen small { overflow-wrap: anywhere; }
+
+  /* ---------- Runde 4.5: Native Oberfläche, Systemleisten, ruhige Bedienung ---------- */
+  html[data-safe-area="android"] body::before,
+  html[data-safe-area="android"] body::after {
+    content: ""; position: fixed; left: 0; right: 0; height: var(--safe-top);
+    background: #17181C; z-index: 1000; pointer-events: none;
+  }
+  html[data-safe-area="android"] body::before { top: 0; }
+  html[data-safe-area="android"] body::after { top: auto; bottom: 0; height: var(--safe-bottom); }
+  html[data-apk="1"] body[data-theme="flightbull"] {
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  html[data-apk="1"] body[data-theme="flightbull"] input,
+  html[data-apk="1"] body[data-theme="flightbull"] textarea,
+  html[data-apk="1"] body[data-theme="flightbull"] select,
+  html[data-apk="1"] body[data-theme="flightbull"] [contenteditable="true"],
+  html[data-apk="1"] body[data-theme="flightbull"] .fb-backup-text,
+  html[data-apk="1"] body[data-theme="flightbull"] .fb-teilen-text,
+  html[data-apk="1"] body[data-theme="flightbull"] .fb-link-box code {
+    -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+  }
+  html[data-apk="1"] body[data-theme="flightbull"] img { -webkit-touch-callout: default; }
 </style>
 <script>
   (function () {
@@ -4324,7 +4347,7 @@
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.4</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.5</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>
@@ -4368,11 +4391,37 @@
 <div id="zugende" class="zugende" role="region" aria-label="Zug beendet" aria-live="polite" hidden></div>
 <div id="wrapped" class="wrapped" role="dialog" aria-modal="true" aria-label="Jahresrückblick" hidden></div>
 <div id="modal" class="modal" hidden></div>
+<script>
+  (function () {
+    var gezeigt = false;
+    window.__flightbullFehlerMelden = function () {
+      if (gezeigt) return;
+      gezeigt = true;
+      try {
+        var t = document.getElementById("toast");
+        if (t) {
+          t.innerHTML = "<span>Etwas ist schiefgelaufen. Deine Daten bleiben gespeichert.</span>";
+          t.hidden = false;
+          clearTimeout(window.__flightbullFehlerTimer);
+          window.__flightbullFehlerTimer = setTimeout(function () { t.hidden = true; }, 7000);
+        }
+      } catch (e) {}
+    };
+    window.addEventListener("error", function (ev) {
+      if (ev && ev.target && ev.target !== window) return;
+      window.__flightbullFehlerMelden();
+    });
+    window.addEventListener("unhandledrejection", function () {
+      window.__flightbullFehlerMelden();
+    });
+  })();
+</script>
 <script src="logik.js"></script>
 <script src="lokal.js"></script>
 <script src="ui.js"></script>
 <script>
   (function () {
+    if (window.DART_LOKAL) return;
     if (!("serviceWorker" in navigator)) return;
     if (location.protocol !== "https:" && location.protocol !== "http:") return;
     window.addEventListener("load", function () {

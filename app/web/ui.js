@@ -6,7 +6,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.4";
+  const VERSION = "4.5";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -49,6 +49,8 @@
   const S = {
     daten: null,
     tab: "spiel",
+    tabVerlauf: [],
+    letztesBild: null,
     startAnsicht: "home",
     kategorie: null,
     designOverride: null,
@@ -482,9 +484,21 @@
   let fbAnsichtTimer = null;
   const fbWertSnap = { schluessel: "" };
 
+  function androidBruecke() {
+    try { return window.FlightBullAndroid || null; } catch (e) { return null; }
+  }
+
   function haptik(ms) {
+    const dauer = Number(ms) || 0;
+    if (dauer <= 0) return;
+    const b = androidBruecke();
+    if (b && typeof b.vibrieren === "function") {
+      try {
+        if (b.vibrieren(Math.round(dauer))) return;
+      } catch (e) {}
+    }
     try {
-      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(dauer);
     } catch (e) {}
   }
 
@@ -611,6 +625,7 @@
     S.modalSchliessbar = true;
     S.bestaetigen = null;
     S.korrektur = null;
+    S.letztesBild = null;
     if (S.ergebnisKarte) {
       if (S.ergebnisKarte.url) { try { URL.revokeObjectURL(S.ergebnisKarte.url); } catch (e) {} }
       S.ergebnisKarte = null;
@@ -2514,6 +2529,98 @@
     }
   }
 
+  function androidTeilenTextMoeglich() {
+    const b = androidBruecke();
+    if (b && typeof b.teilenText === "function") return true;
+    return typeof navigator !== "undefined" && !!navigator.share;
+  }
+
+  function blobZuBase64(blob) {
+    return new Promise(function (resolve) {
+      try {
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const s = String(reader.result || "");
+            const i = s.indexOf(",");
+            resolve(i >= 0 ? s.slice(i + 1) : s);
+          } catch (e) { resolve(""); }
+        };
+        reader.onerror = function () { resolve(""); };
+        reader.readAsDataURL(blob);
+      } catch (e) {
+        resolve("");
+      }
+    });
+  }
+
+  async function teileText(titel, text) {
+    const b = androidBruecke();
+    if (b && typeof b.teilenText === "function") {
+      try {
+        if (b.teilenText(String(titel || ""), String(text || ""))) return true;
+      } catch (e) {}
+    }
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: titel, text: text });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  async function teileBildBlob(blob, name, titel, text) {
+    const b = androidBruecke();
+    if (!b || typeof b.teilenBild !== "function") return false;
+    try {
+      const base64 = await blobZuBase64(blob);
+      if (!base64) return false;
+      return !!b.teilenBild(String(name || "flightbull.png"), base64);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async function bildSpeichernAktion() {
+    let bild = S.letztesBild;
+    if (!bild && S.ergebnisKarte && S.ergebnisKarte.blob) {
+      bild = { blob: S.ergebnisKarte.blob, name: S.ergebnisKarte.name || "flightbull-ergebnis.png" };
+    }
+    if (!bild || !bild.blob) { toast("Bild nicht verfügbar."); return; }
+    const b = androidBruecke();
+    if (b && typeof b.bildSpeichern === "function") {
+      let base64 = "";
+      try { base64 = await blobZuBase64(bild.blob); } catch (e) { base64 = ""; }
+      if (!base64) { toast("Bild konnte nicht gespeichert werden."); return; }
+      let antwort = null;
+      try { antwort = JSON.parse(String(b.bildSpeichern(bild.name, base64) || "")); } catch (e) { antwort = null; }
+      if (antwort && antwort.ok) {
+        toast("Bild gespeichert: " + (antwort.pfad || bild.name));
+      } else {
+        toast("Bild konnte nicht gespeichert werden" + (antwort && antwort.fehler ? ": " + antwort.fehler : "."));
+      }
+      return;
+    }
+    try {
+      const url = URL.createObjectURL(bild.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = bild.name;
+      a.rel = "noopener";
+      a.style.display = "none";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+      toast("Bild gespeichert: " + bild.name);
+    } catch (e) {
+      toast("Bild konnte nicht gespeichert werden.");
+    }
+  }
+
   function dartSetAusWahl() {
     if (!S.daten || !Array.isArray(S.daten.dartSets)) return null;
     const ds = S.daten.dartSets.find(function (x) { return x.id === S.dartSetWahl; });
@@ -3350,7 +3457,7 @@
       '<div class="mini-zeilen">' + m.zeilen.map(function (z) { return '<span>' + esc(z) + '</span>'; }).join("") + '</div>' +
       '<div class="mini-fuss"><span>' + (m.fertig ? "Spiel beendet" : "Am Zug: " + esc(m.zug)) + '</span>' +
       '<button type="button" class="knopf leise klein" data-aktion="mini-kopieren">Kopieren</button>' +
-      (navigator.share ? '<button type="button" class="knopf leise klein" data-aktion="mini-teilen">Teilen</button>' : "") + '</div></div>';
+      (androidTeilenTextMoeglich() ? '<button type="button" class="knopf leise klein" data-aktion="mini-teilen">Teilen</button>' : "") + '</div></div>';
   }
 
   async function miniKopieren() {
@@ -3364,12 +3471,7 @@
     const spiel = aktivesSpiel();
     if (!spiel) return;
     const text = miniText(spiel);
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "FlightBull – Spielstand", text: text });
-        return;
-      }
-    } catch (e) {}
+    if (await teileText("FlightBull – Spielstand", text)) return;
     const ok = await kopiereText(text);
     toast(ok ? "Mini-Ansicht kopiert." : text);
   }
@@ -3455,7 +3557,15 @@
     wakeLockAktualisieren();
   }
 
-  function oeffneTab(tab) {
+  function oeffneTab(tab, ohneVerlauf) {
+    if (!ohneVerlauf && tab !== S.tab) {
+      if (!Array.isArray(S.tabVerlauf)) S.tabVerlauf = [];
+      if (tab !== "spiel") {
+        S.tabVerlauf.push(S.tab);
+        if (S.tabVerlauf.length > 20) S.tabVerlauf.shift();
+      }
+    }
+    if (tab === "spiel") S.tabVerlauf = [];
     versteckeZugende();
     wrappedSchliessen();
     if (S.live) liveBeendenLokal();
@@ -4345,6 +4455,8 @@
     const blob = await new Promise(function (res) { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
     if (!blob) { toast("Bild konnte nicht erstellt werden."); return; }
     const name = "flightbull-jahresrueckblick-" + S.wrapped.daten.jahr + ".png";
+    S.letztesBild = { blob: blob, name: name };
+    if (await teileBildBlob(blob, name, "FlightBull Jahresrückblick " + S.wrapped.daten.jahr, "")) return;
     let datei = null;
     try { datei = new File([blob], name, { type: "image/png" }); } catch (e) { datei = null; }
     if (datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })) {
@@ -4359,8 +4471,8 @@
     const url = URL.createObjectURL(blob);
     modal('<p class="ueber">Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '</p><h2>Als Bild teilen</h2>' +
       '<img class="wr-bild-vorschau" src="' + url + '" alt="FlightBull Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '">' +
-      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann mit anderen teilen.</p>' +
-      '<div class="knopfreihe"><a class="knopf gold" href="' + url + '" download="' + esc(name) + '">Bild speichern</a><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
+      '<p class="hinweis">Bild speichern oder direkt mit anderen teilen.</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
   }
 
   /* ---------- Ergebnis-Karte (PNG zum Teilen) ---------- */
@@ -4632,6 +4744,8 @@
     k.blob = blob;
     k.name = name;
     k.text = text;
+    S.letztesBild = { blob: blob, name: name };
+    if (await teileBildBlob(blob, name, titel, text)) return;
     let datei = null;
     try { datei = new File([blob], name, { type: "image/png" }); } catch (e) { datei = null; }
     if (datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })) {
@@ -4654,8 +4768,8 @@
     modal(
       '<p class="ueber">Ergebnis-Karte</p><h2>Teilen</h2>' +
       '<img class="wr-bild-vorschau ergebnis-bild-vorschau" src="' + k.url + '" alt="FlightBull Ergebnis-Karte: ' + esc(ergebnisKarteTitel(k)) + '">' +
-      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann mit anderen teilen.</p>' +
-      '<div class="knopfreihe ergebnis-karte-knoepfe"><a class="knopf gold" href="' + k.url + '" download="' + esc(k.name) + '">Bild speichern</a>' +
+      '<p class="hinweis">Bild speichern oder direkt mit anderen teilen.</p>' +
+      '<div class="knopfreihe ergebnis-karte-knoepfe"><button type="button" class="knopf gold" data-aktion="bild-speichern">Bild speichern</button>' +
       '<button type="button" class="knopf leise" data-aktion="ergebnis-kopieren">Bild kopieren</button>' +
       '<button type="button" class="knopf leise" data-aktion="ergebnis-zurueck">Zurück</button></div>',
       false, true
@@ -4794,9 +4908,7 @@
     const spieler = rekordSpielerWaehlen(rek);
     if (!spieler) { toast("Noch keine Rekorde zum Teilen."); return; }
     const text = L.rekordeText(rek, spieler);
-    if (navigator.share) {
-      try { await navigator.share({ title: "FlightBull Rekorde · " + spieler, text: text }); return; } catch (e) {}
-    }
+    if (await teileText("FlightBull Rekorde · " + spieler, text)) return;
     const ok = await kopiereText(text);
     if (ok) { toast("Rekorde in die Zwischenablage kopiert."); return; }
     modal('<p class="ueber">Rekorde teilen</p><h2>' + esc(spieler) + '</h2><pre class="fb-teilen-text">' + esc(text) + '</pre><div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="modal-zu">Schließen</button></div>', true, true);
@@ -6869,10 +6981,12 @@
     const b = callerBruecke();
     if (b) {
       try {
-        b.sprechen(String(text));
-        return true;
+        if (typeof b.istBereit !== "function" || b.istBereit()) {
+          const ok = b.sprechen(String(text));
+          if (ok !== false) return true;
+        }
       } catch (e) {
-        return false;
+        // Ohne nutzbare Android-TTS unten auf die Browser-Sprachausgabe ausweichen.
       }
     }
     if (!("speechSynthesis" in window)) return false;
@@ -10123,6 +10237,7 @@
     if (a === "scannen") { await scannen(); return; }
 
     if (a === "ergebnis-teilen") { await ergebnisTeilen(); return; }
+    if (a === "bild-speichern") { await bildSpeichernAktion(); return; }
     if (a === "ergebnis-kopieren") { await ergebnisKopieren(); return; }
     if (a === "ergebnis-zurueck") { ergebnisKarteZurueck(); return; }
     if (a === "sieg-weiter") { spielAbschliessen(); toast("Ergebnis im Verlauf gespeichert."); return; }
@@ -11167,11 +11282,49 @@
   window.__flightbullBack = function () {
     const el = $("#modal");
     if (el && !el.hidden) {
-      if (S.modalSchliessbar) schliesseModal();
+      if (S.ergebnisKarte && !S.modalSchliessbar) {
+        ergebnisKarteZurueck();
+      } else {
+        schliesseModal();
+      }
       return true;
     }
     if (S.wrapped) { wrappedSchliessen(); return true; }
     if (S.grossAnzeige) { S.grossAnzeige = false; render(); return true; }
+    if (S.zugende) { zugendeWeiter(); return true; }
+    if (S.aufwaermAktiv) {
+      aufwaermTimerStopp();
+      S.aufwaermAktiv = false;
+      S.aufwaerm = null;
+      render();
+      return true;
+    }
+    if (S.live && S.live.raum) { liveVerlassen(); return true; }
+    if (S.tab !== "spiel") {
+      const ziel = (Array.isArray(S.tabVerlauf) && S.tabVerlauf.length) ? S.tabVerlauf.pop() : "spiel";
+      oeffneTab(ziel, true);
+      return true;
+    }
+    if (S.startAnsicht !== "home" && !S.online) {
+      S.startAnsicht = "home";
+      S.kategorie = null;
+      S.scorerModus = false;
+      render();
+      return true;
+    }
+    const lokalLaeuft = !!(S.daten && S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger == null && !S.fortsetzen);
+    const onlineLaeuft = !!(onlineAktiv() && S.online.raum.spiel.sieger == null);
+    if (lokalLaeuft || onlineLaeuft) {
+      const b = androidBruecke();
+      if (b && typeof b.appBeenden === "function") {
+        frage("Spiel läuft – App verlassen?", "App verlassen", function () {
+          try { b.appBeenden(); } catch (e) { toast("App konnte nicht beendet werden."); }
+        });
+      } else {
+        toast("Spiel läuft weiter – App bleibt geöffnet.");
+      }
+      return true;
+    }
     return false;
   };
 
