@@ -1,6 +1,14 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.9) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und erkennt Darts über den Live-Scanner automatisch. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus braucht später einen Server; die Kamera läuft direkt auf deinem Gerät.
+FlightBull (Oberfläche Version 4.9, PC-App als Windows-EXE in Runde 4.10) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und erkennt Darts über den Live-Scanner automatisch. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus braucht später einen Server; die Kamera läuft direkt auf deinem Gerät.
+
+## Neu in Version 4.10 (Windows-EXE)
+
+Die PC-App ist jetzt eine echte ausführbare Datei für 64-bit-Windows: **`pc/FlightBull.exe`** (ca. 68 MB). **Keine Installation, kein Python, keine schwarze Konsole.** Doppelklick auf `FlightBull.exe` startet den lokalen Server auf **Port 3012** und öffnet die App automatisch in einem eigenen Fenster mit Edge oder Chrome (`--app=http://localhost:3012`); ohne Edge/Chrome im Standardbrowser. Beim ersten Start entpackt die Exe ihre Laufzeit einmalig nach `%LOCALAPPDATA%\FlightBull\`, danach startet sie sofort. Der Ordner `daten` liegt wie gewohnt neben der Exe.
+
+**Download:** [`pc/FlightBull.exe`](pc/FlightBull.exe) · <https://github.com/LuciusLucarnus/FlightBull/raw/main/app/pc/FlightBull.exe> · Details und Bauen: [pc/README.md](pc/README.md).
+
+Am Verhalten der App ändert sich nichts: Live-Scanner mit Kamera-Erlaubnis, Kamera-Auswahl, **Neu ausrichten**, Foto-Scan, Spiel, Lokal-Daten, PWA und Einstellungen bleiben gleich. Online zeigt weiter **Server noch nicht online**, es gibt keine IP-Adressfelder. Die Oberfläche, `app/web` und die Android-App bleiben unverändert bei Version 4.9 (`versionCode 32`); die APK wurde nicht neu gebaut. Die EXE ist nicht signiert; Windows fragt beim ersten Start vielleicht nach „Weitere Informationen“ → „Trotzdem ausführen“.
 
 ## Neu in Version 4.9
 
@@ -450,18 +458,22 @@ Ein echtes Android-Home-Widget oder eine Watch-App ist in Version 2.0 nicht eing
 
 ## Starten
 
-1. Python installieren: <https://www.python.org/downloads/>. Wichtig: „Add Python to PATH“ anhaken.
-2. **`starten.bat`** doppelklicken.
-3. Beim ersten Mal legt die App eine eigene Umgebung an und lädt die Pakete. Das dauert ein bis zwei Minuten und braucht einmalig Internet.
-4. Danach öffnet sich ein eigenes Fenster. Beim nächsten Start geht es sofort. Windows fragt beim ersten Start vielleicht nach der Firewall. Erlaube den Zugriff für private Netzwerke, dann kann auch das Handy die App öffnen.
+1. **`pc/FlightBull.exe`** herunterladen (64-bit-Windows, ca. 68 MB) und z. B. in einen eigenen Ordner legen. Keine Installation, kein Python nötig.
+2. **`FlightBull.exe`** doppelklicken. Es öffnet sich keine schwarze Konsole.
+3. Die Exe startet den lokalen Server auf **Port 3012** und öffnet `http://localhost:3012` in einem eigenen Fenster mit Edge oder Chrome (`--app=http://localhost:3012`); ohne Edge/Chrome im Standardbrowser.
+4. Beim ersten Start entpackt sie die eingebaute Laufzeit einmalig nach `%LOCALAPPDATA%\FlightBull\` (dauert ein paar Sekunden). Danach startet sie sofort. Neben der Exe entsteht der Ordner `daten`.
+5. Windows fragt beim ersten Start vielleicht nach der Firewall. Erlaube den Zugriff für private Netzwerke, dann kann auch das Handy die App im gleichen WLAN öffnen.
+
+**Entwicklerweg mit Python (nur falls kein Windows-EXE-Start gewünscht):** Python installieren, `starten.bat` doppelklicken; beim ersten Mal legt die App eine eigene Umgebung an und lädt die Pakete (ein bis zwei Minuten, einmalig Internet).
 
 ## Exe bauen
 
-1. Nach dem ersten Start **`bauen.bat`** doppelklicken.
-2. Im Ordner entsteht **`FlightBull.exe`**.
-3. Die Oberfläche steckt in der Exe. Du kannst die Exe allein weitergeben. Beim ersten Start legt sie den Ordner `daten` daneben an.
-4. Windows 10 und 11 brauchen die WebView2-Laufzeit. Sie ist bei Windows 11 und den meisten Windows-10-Rechnern schon dabei.
-5. Die Exe ist nicht signiert. Windows fragt beim ersten Start vielleicht nach: „Weitere Informationen“ → „Trotzdem ausführen“.
+Die fertige **`pc/FlightBull.exe`** liegt im Repo. Neu bauen (unter Linux, Go wird per Cross-Build für Windows genutzt):
+
+1. Im Ordner `app/` **`bash pc/build_windows_exe.sh`** ausführen. Der Build lädt Go, Python 3.12 (Windows-Einbettung), numpy 1.26.4 und OpenCV 4.10.0.84 und erzeugt `pc/FlightBull.exe`.
+2. Die Exe enthält das Go-Startprogramm, `app.py`, `vision.py`, `web/` und die Python-Laufzeit. Du kannst die Exe allein weitergeben. Beim ersten Start legt sie den Ordner `daten` daneben an.
+3. Der alte Weg mit `bauen.bat` (PyInstaller unter Windows mit Python) bleibt als Entwickler-Alternative erhalten; für die Auslieferung gilt `pc/FlightBull.exe`.
+4. Die Exe ist nicht signiert. Windows fragt beim ersten Start vielleicht nach: „Weitere Informationen“ → „Trotzdem ausführen“.
 
 ## Handy-App (APK)
 

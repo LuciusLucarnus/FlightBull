@@ -1,8 +1,9 @@
 """FlightBull – lokale Windows-App zum Dart spielen.
 
-Start: Doppelklick auf "starten.bat" oder auf die gebaute
-"FlightBull.exe". Die App öffnet ein eigenes Fenster. Alle Daten bleiben
-auf dem PC, im Ordner "daten" neben der App.
+Start: Doppelklick auf "pc/FlightBull.exe" (Windows-EXE mit eingebauter
+Laufzeit, ohne Konsole). Sie startet diesen Server auf Port 3012 und öffnet
+die App im Browser-Fenster. Für die Entwicklung geht auch "starten.bat".
+Alle Daten bleiben auf dem PC, im Ordner "daten" neben der App bzw. Exe.
 
 Die Kamera-Auswertung läuft in Python. Die Oberfläche holt sich Bilder und
 Ergebnisse über den lokalen Server.
@@ -34,16 +35,28 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 FROZEN = bool(getattr(sys, "frozen", False))
+# Die Windows-EXE (pc/FlightBull.exe) entpackt die Python-Laufzeit in einen
+# eigenen Ordner und setzt FLIGHTBULL_BASIS auf den Ordner neben der Exe
+# (dort liegen "daten" und "fehler.log") und FLIGHTBULL_WEB auf die
+# mitgelieferte Oberfläche. Ohne diese Variablen bleibt alles wie bisher.
 BASIS = (
-    Path(sys.executable).resolve().parent
-    if FROZEN
-    else Path(__file__).resolve().parent
+    Path(os.environ["FLIGHTBULL_BASIS"]).resolve()
+    if os.environ.get("FLIGHTBULL_BASIS")
+    else (
+        Path(sys.executable).resolve().parent
+        if FROZEN
+        else Path(__file__).resolve().parent
+    )
 )
 # In der Exe steckt die Oberfläche (PyInstaller entpackt sie nach _MEIPASS).
 WEB = (
-    Path(sys._MEIPASS) / "web"
-    if FROZEN and getattr(sys, "_MEIPASS", None)
-    else BASIS / "web"
+    Path(os.environ["FLIGHTBULL_WEB"]).resolve()
+    if os.environ.get("FLIGHTBULL_WEB")
+    else (
+        Path(sys._MEIPASS) / "web"
+        if FROZEN and getattr(sys, "_MEIPASS", None)
+        else BASIS / "web"
+    )
 )
 DATEN = BASIS / "daten"
 DATEI = DATEN / "daten.json"
