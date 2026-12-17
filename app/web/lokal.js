@@ -19,7 +19,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const VERSION = "4.7";
+  const VERSION = "4.8";
 
   /* ---------- Board-Maße und Feldzuordnung ---------- */
 
@@ -816,6 +816,9 @@
   const KEY_DATEN = "dart-abend-v1";
   const KEY_KALIB = "dart-abend-kamera-kalibrierung-v1";
   const KEY_REFERENZ = "dart-abend-kamera-referenz-v1";
+  const KEY_GERAETE = "dart-abend-kamera-geraete-v1";
+  const KEY_KALIB_V2 = "dart-abend-kamera-kalibrierung-v2:";
+  const KEY_REFERENZ_V2 = "dart-abend-kamera-referenz-v2:";
 
   function standardDaten() {
     return {
@@ -855,22 +858,89 @@
     return antwort({ fehler: text }, status || 400);
   }
 
-  function kalibrierungLaden() {
+  function geraetId(geraet) {
+    const roh = typeof geraet === "string" ? geraet : (geraet && typeof geraet === "object" ? geraet.id : "");
+    return String(roh == null ? "" : roh).trim().slice(0, 200);
+  }
+
+  function geraetName(geraet) {
+    const roh = geraet && typeof geraet === "object" ? geraet.name : "";
+    return String(roh == null ? "" : roh).trim().slice(0, 120);
+  }
+
+  function geraetInfo(geraet) {
+    const id = geraetId(geraet);
+    if (!id) return null;
+    return { id: id, name: geraetName(geraet) };
+  }
+
+  function geraeteListe() {
+    const liste = leseJson(KEY_GERAETE);
+    if (!Array.isArray(liste)) return [];
+    return liste.filter(function (x, i, a) { return typeof x === "string" && x && a.indexOf(x) === i; });
+  }
+
+  function geraetMerken(id) {
+    if (!id) return;
+    const liste = geraeteListe();
+    if (liste.indexOf(id) >= 0) return;
+    liste.push(id);
+    try { schreibeJson(KEY_GERAETE, liste); } catch (e) {}
+  }
+
+  function kalibrierungAltLaden() {
     const k = leseJson(KEY_KALIB);
     if (!k || !Array.isArray(k.H) || k.H.length !== 3) return null;
     return k;
   }
 
-  function referenzLaden() {
+  function referenzAltLaden() {
     const r = leseJson(KEY_REFERENZ);
     if (!r || typeof r.bild !== "string" || !r.bild) return null;
     return r;
   }
 
-  function kameraStatus() {
-    const kal = kalibrierungLaden();
-    const ref = referenzLaden();
-    return {
+  function kalibrierungLaden(geraet) {
+    const id = geraetId(geraet);
+    if (!id) return kalibrierungAltLaden();
+    const k = leseJson(KEY_KALIB_V2 + encodeURIComponent(id));
+    if (k && Array.isArray(k.H) && k.H.length === 3) return k;
+    if (geraeteListe().length === 0) return kalibrierungAltLaden();
+    return null;
+  }
+
+  function referenzLaden(geraet) {
+    const id = geraetId(geraet);
+    if (!id) return referenzAltLaden();
+    const r = leseJson(KEY_REFERENZ_V2 + encodeURIComponent(id));
+    if (r && typeof r.bild === "string" && r.bild) return r;
+    if (geraeteListe().length === 0) return referenzAltLaden();
+    return null;
+  }
+
+  function geraetAltUebernehmen(geraet) {
+    const info = geraetInfo(geraet);
+    if (!info || geraeteListe().length > 0) return;
+    const kal = kalibrierungAltLaden();
+    if (!kal) return;
+    try {
+      const kalNeu = Object.assign({}, kal, { geraet: info });
+      schreibeJson(KEY_KALIB_V2 + encodeURIComponent(info.id), kalNeu);
+      const ref = referenzAltLaden();
+      if (ref) {
+        schreibeJson(KEY_REFERENZ_V2 + encodeURIComponent(info.id), Object.assign({}, ref, { geraet: info }));
+      }
+      geraetMerken(info.id);
+      schreibeJson(KEY_KALIB, kalNeu);
+    } catch (e) {}
+  }
+
+  function kameraStatus(geraet) {
+    const info = geraetInfo(geraet);
+    if (info) geraetAltUebernehmen(info);
+    const kal = kalibrierungLaden(info || undefined);
+    const ref = referenzLaden(info || undefined);
+    const aus = {
       verfuegbar: true,
       laeuft: false,
       fehler: "",
@@ -880,6 +950,8 @@
       referenz: ref ? ref.zeit : null,
       aufloesung: kal && kal.aufloesung ? { breite: kal.aufloesung[0], hoehe: kal.aufloesung[1] } : null
     };
+    if (info) aus.geraet = info;
+    return aus;
   }
 
   async function lokaleApi(pfad, init) {
@@ -889,8 +961,17 @@
     if (roh) {
       try { payload = JSON.parse(roh); } catch (e) { payload = null; }
     }
+    const pfadText = String(pfad || "");
+    const fragePos = pfadText.indexOf("?");
+    const basis = fragePos >= 0 ? pfadText.slice(0, fragePos) : pfadText;
+    const query = {};
+    if (fragePos >= 0) {
+      try {
+        new URLSearchParams(pfadText.slice(fragePos + 1)).forEach(function (v, k) { query[k] = v; });
+      } catch (e) {}
+    }
 
-    if (pfad === "api/state") {
+    if (basis === "api/state") {
       if (methode === "GET") return antwort(leseJson(KEY_DATEN) || standardDaten());
       if (!payload || typeof payload !== "object" || !("version" in payload)) {
         return fehlerAntwort("Die Spieldaten sind ungültig.");
@@ -903,7 +984,7 @@
       return antwort({ ok: true });
     }
 
-    if (pfad === "api/info") {
+    if (basis === "api/info") {
       return antwort({
         pfad: "Nur auf diesem Handy",
         datei: "Handy-Speicher",
@@ -915,28 +996,34 @@
       });
     }
 
-    if (pfad === "api/kamera/live") {
-      const kal = kalibrierungLaden();
+    if (basis === "api/kamera/live") {
+      const gi = geraetInfo({ id: query.geraet || "", name: query.name || "" });
+      if (gi) geraetAltUebernehmen(gi);
+      const kal = kalibrierungLaden(gi || undefined);
       if (!kal) return fehlerAntwort("Das Board ist noch nicht eingerichtet.");
-      const ref = referenzLaden();
+      const ref = referenzLaden(gi || undefined);
       if (!ref) return fehlerAntwort("Es gibt noch keine Referenz vom leeren Board.");
-      return antwort({
+      const aus = {
         ok: true,
         H: kal.H,
         aufloesung: kal.aufloesung || null,
         kalibrierung: kal.zeit || "",
         referenz: { bild: ref.bild, zeit: ref.zeit || "", aufloesung: ref.aufloesung || null }
-      });
+      };
+      if (gi) aus.geraet = kal.geraet || gi;
+      return antwort(aus);
     }
 
-    if (pfad === "api/kamera/status") return antwort(kameraStatus());
-    if (pfad === "api/kamera/stoppen") return antwort({ ok: true, kamera: kameraStatus() });
-    if (pfad === "api/kamera/quelle") return antwort({ ok: true, kamera: kameraStatus() });
-    if (pfad === "api/kamera/suchen") {
+    if (basis === "api/kamera/status") {
+      return antwort(kameraStatus(query.geraet ? { id: query.geraet, name: query.name || "" } : undefined));
+    }
+    if (basis === "api/kamera/stoppen") return antwort({ ok: true, kamera: kameraStatus() });
+    if (basis === "api/kamera/quelle") return antwort({ ok: true, kamera: kameraStatus() });
+    if (basis === "api/kamera/suchen") {
       return antwort({ ok: false, fehler: "Auf dem Handy wird direkt die Handy-Kamera benutzt.", kamera: kameraStatus() });
     }
 
-    if (pfad === "api/kamera/einrichten") {
+    if (basis === "api/kamera/einrichten") {
       if (!payload || typeof payload !== "object") return fehlerAntwort("Die Anfrage ist ungültig.");
       let H;
       try {
@@ -952,23 +1039,33 @@
       } catch (e) {
         return fehlerAntwort(e.message || "Das Bild konnte nicht gelesen werden.");
       }
+      const gi = geraetInfo(payload.geraet);
       const info = {
         H: H,
         punkte: payload.punkte,
         zeit: new Date().toISOString(),
         aufloesung: [bild.width, bild.height]
       };
+      if (gi) info.geraet = gi;
       try {
+        if (gi) {
+          schreibeJson(KEY_KALIB_V2 + encodeURIComponent(gi.id), info);
+          geraetMerken(gi.id);
+          localStorage.removeItem(KEY_REFERENZ_V2 + encodeURIComponent(gi.id));
+        }
         schreibeJson(KEY_KALIB, info);
         localStorage.removeItem(KEY_REFERENZ);
       } catch (e) {
         return fehlerAntwort("Die Kalibrierung konnte nicht gespeichert werden. Der Speicher ist voll.", 500);
       }
-      return antwort({ ok: true, kamera: kameraStatus() });
+      return antwort({ ok: true, kamera: kameraStatus(gi || undefined), geraet: gi });
     }
 
-    if (pfad === "api/kamera/referenz") {
-      if (!kalibrierungLaden()) return fehlerAntwort("Bitte zuerst das Board einrichten (vier Punkte tippen).");
+    if (basis === "api/kamera/referenz") {
+      const gi = geraetInfo(payload && payload.geraet);
+      if (gi) geraetAltUebernehmen(gi);
+      const kal = kalibrierungLaden(gi || undefined);
+      if (!kal) return fehlerAntwort("Bitte zuerst das Board einrichten (vier Punkte tippen).");
       if (!payload || !payload.bild) return fehlerAntwort("Kein Kamerabild. Bitte ein Foto vom leeren Board machen.");
       let bild;
       try {
@@ -978,26 +1075,53 @@
         return fehlerAntwort(e.message || "Das Bild konnte nicht gelesen werden.");
       }
       const daten = { bild: payload.bild, zeit: new Date().toISOString(), aufloesung: [bild.width, bild.height] };
+      if (gi) daten.geraet = gi;
       try {
+        if (gi) {
+          schreibeJson(KEY_REFERENZ_V2 + encodeURIComponent(gi.id), daten);
+          geraetMerken(gi.id);
+          schreibeJson(KEY_KALIB, kal);
+        }
         schreibeJson(KEY_REFERENZ, daten);
       } catch (e) {
         return fehlerAntwort("Die Referenz konnte nicht gespeichert werden. Der Speicher ist voll. Bitte Kamera zurücksetzen.", 500);
       }
-      return antwort({ ok: true, kamera: kameraStatus() });
+      return antwort({ ok: true, kamera: kameraStatus(gi || undefined), geraet: gi });
     }
 
-    if (pfad === "api/kamera/zuruecksetzen") {
+    if (basis === "api/kamera/zuruecksetzen") {
+      const gi = geraetInfo(payload && payload.geraet) || geraetInfo({ id: query.geraet || "", name: query.name || "" });
       try {
-        localStorage.removeItem(KEY_KALIB);
-        localStorage.removeItem(KEY_REFERENZ);
+        if (gi) {
+          localStorage.removeItem(KEY_KALIB_V2 + encodeURIComponent(gi.id));
+          localStorage.removeItem(KEY_REFERENZ_V2 + encodeURIComponent(gi.id));
+          const rest = geraeteListe().filter(function (x) { return x !== gi.id; });
+          if (rest.length) schreibeJson(KEY_GERAETE, rest);
+          else localStorage.removeItem(KEY_GERAETE);
+          const altKal = leseJson(KEY_KALIB);
+          const altId = altKal && altKal.geraet ? geraetId(altKal.geraet) : "";
+          if (!altId || altId === gi.id || rest.length === 0) {
+            localStorage.removeItem(KEY_KALIB);
+            localStorage.removeItem(KEY_REFERENZ);
+          }
+        } else {
+          geraeteListe().forEach(function (id) {
+            localStorage.removeItem(KEY_KALIB_V2 + encodeURIComponent(id));
+            localStorage.removeItem(KEY_REFERENZ_V2 + encodeURIComponent(id));
+          });
+          localStorage.removeItem(KEY_GERAETE);
+          localStorage.removeItem(KEY_KALIB);
+          localStorage.removeItem(KEY_REFERENZ);
+        }
       } catch (e) {}
-      return antwort({ ok: true, kamera: kameraStatus() });
+      return antwort({ ok: true, kamera: kameraStatus(gi || undefined), geraet: gi });
     }
 
-    if (pfad === "api/kamera/pruefen") {
-      const kal = kalibrierungLaden();
+    if (basis === "api/kamera/pruefen") {
+      const gi = geraetInfo(payload && payload.geraet);
+      const kal = kalibrierungLaden(gi || undefined);
       if (!kal) return fehlerAntwort("Das Board ist noch nicht eingerichtet.");
-      const ref = referenzLaden();
+      const ref = referenzLaden(gi || undefined);
       if (!ref) return fehlerAntwort("Es gibt noch keine Referenz vom leeren Board.");
       if (!payload || !payload.bild) return fehlerAntwort("Kein Kamerabild. Bitte ein Foto vom Board machen.");
       let scanImg, scanData, refData;
@@ -1045,8 +1169,9 @@
       if (typeof input === "string") url = input;
       else if (input && typeof input.url === "string") url = input.url;
       else if (input && typeof input.href === "string") url = input.href;
-      let pfad = url.split("?")[0].split("#")[0];
+      let pfad = url.split("#")[0];
       if (pfad.indexOf("/") === 0) pfad = pfad.slice(1);
+      if (pfad.indexOf("?") === 0) pfad = "api/placeholder" + pfad;
       if (pfad.indexOf("api/") === 0) {
         let versprechen;
         try {

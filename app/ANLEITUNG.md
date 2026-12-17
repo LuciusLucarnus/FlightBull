@@ -1,7 +1,17 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.7) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.8) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.8
+
+Der Kamera-Scorer ist jetzt überall gleich einfach: Der Live-Scanner läuft im Browser auf dem Laptop (auch mit USB-Webcam) und in der Handy-App. Sind mehrere Kameras angeschlossen (z. B. Laptop-Webcam und USB-Webcam), stehen sie oben im Live-Scanner mit Namen zur Auswahl; die zuletzt gewählte Kamera wird gemerkt. Beim ersten Start mit einer Kamera startet automatisch „Neu ausrichten“: Das Bild friert ein, du tippst 20 oben, 6 rechts, 3 unten und 11 links an, bestätigst das leere Board – danach läuft direkt das Live-Bild. Kalibrierung und Referenzbild werden mit der Kamera-Kennung gespeichert; ein späterer Start mit derselben Kamera geht ohne Neueinrichtung direkt los. Pause/Weiter, Neu ausrichten und Kamera aus bleiben im Live-Bild. Der bisherige Python-Scorer-Dienst mit Kalibrierblatt bleibt vollständig als optionaler zweiter Weg erhalten und steht auf der Auto-Scoring-Seite und in den Einstellungen unter dem empfohlenen Live-Scanner. Version 4.8 (versionCode 31).
+
+### Was du in 4.8 kurz prüfen kannst
+1. **Laptop mit USB-Webcam:** `starten.bat` starten, im Browser `http://localhost:3012` (oder `http://127.0.0.1:3012`) öffnen, Kamera erlauben, Spiel starten und **Live-Scanner starten**. Oben im Scanner die USB-Webcam wählen. Beim ersten Mal vier Punkte antippen und das leere Board bestätigen; danach laufen Bild und automatische Treffer wie in der Handy-App.
+2. **Kamerawechsel:** Bei zwei Kameras oben im Scanner umschalten – die alte Kamera wird gestoppt, die neue startet, ohne das Spiel zu verlassen. Eine noch nicht eingerichtete Kamera startet automatisch mit „Neu ausrichten“.
+3. **Späterer Start:** Scanner schließen (Kamera aus) und neu öffnen – die zuletzt gewählte Kamera startet ohne Neueinrichtung direkt im Live-Bild. Die andere Kamera behält ihre eigene Einrichtung.
+4. **Handy-App:** Einstellungen → Live-Scanner zeigt die empfohlene Karte oben; unten bleiben „Kamera für den alten Weg“ und „Am Handy spielen (optional)“ erhalten. Der Live-Scanner nutzt auf dem Handy weiter zuerst die Rückkamera und bietet bei mehreren Kameras die Auswahl mit Namen.
 
 ## Neu in Version 4.7
 
@@ -458,11 +468,12 @@ Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung z
 
 ### Kamera in der Handy-App
 
-- **Einstellungen → Kamera**: Dort steht der Status **Handy-Kamera ist bereit**.
-- **Board einrichten**: Board fotografieren, vier Punkte antippen (**20 oben, 6 rechts, 3 unten, 11 links**), dann das leere Board fotografieren. Für den Live-Scanner reicht diese Einrichtung; die Kamera muss dabei dieselbe Rückkamera sein.
-- **Live-Scanner starten**: Die Rückkamera läuft als Live-Bild. Wirf einen Dart und halte ihn kurz ruhig. Die App trägt sichere Treffer automatisch mit Zahl und Ring ein; unsichere Treffer zeigt sie im Prüfpanel zum Bestätigen oder Verwerfen. Ein neuer Dart zählt nur einmal; nimmst du ihn heraus, setzt sich die Erkennung still zurück. **Pause/Weiter** hält die Erkennung an, **Neu ausrichten** friert das Bild für vier Punkte und ein neues leeres Board ein, **Kamera aus** beendet den Live-Bild-Stream und gibt die Handeingabe frei. Es wird nichts aufgenommen oder gespeichert.
-- **Foto scannen**: Die Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App wertet das Foto auf dem Handy aus. Das bleibt als Rückfallebene, wenn du keine Kamera-Erlaubnis gibst oder die Live-Kamera gerade nicht verfügbar ist.
-- Nimm immer die Rückkamera und halte das Handy fest. Bei schlechter Erkennung: **Referenz neu aufnehmen**.
+- **Einstellungen → Live-Scanner**: Die Karte **Live-Scanner** steht oben mit **Live-Scanner starten** als Hauptknopf. Darunter bleibt der bisherige Foto-Weg mit Board einrichten, Kamera testen, Referenz und Zurücksetzen erhalten.
+- **Kamera-Auswahl:** Sind mehrere Kameras vorhanden, zeigt der Live-Scanner oben eine Auswahl mit Namen (z. B. Frontkamera und Rückkamera). Ohne Auswahl nutzt die App zuerst die Rückkamera. Ein Wechsel während des Live-Betriebs stoppt die alte Kamera und startet die neue, ohne das Spiel zu verlassen.
+- **Einmal ausrichten:** Beim ersten Start mit einer Kamera startet automatisch **Neu ausrichten**. Das Bild friert ein; tippe **20 oben, 6 rechts, 3 unten, 11 links** an, speichere die Kalibrierung und bestätige das leere Board. Die Hinweiszeile nennt immer den nächsten Punkt. Kalibrierung und Referenzbild werden mit der Kamera-Kennung gespeichert; ein späterer Start mit derselben Kamera läuft direkt los. Eine andere Kamera wird einmal separat ausgerichtet.
+- **Live-Bild:** Wirf einen Dart und halte ihn kurz ruhig. Die App trägt sichere Treffer automatisch mit Zahl und Ring ein; unsichere Treffer zeigt sie im Prüfpanel zum Bestätigen oder Verwerfen. Ein neuer Dart zählt nur einmal; nimmst du ihn heraus, setzt sich die Erkennung still zurück. **Pause/Weiter** hält die Erkennung an, **Neu ausrichten** friert das Bild für vier Punkte und ein neues leeres Board ein, **Kamera aus** beendet den Live-Bild-Stream und gibt die Handeingabe frei. Das Live-Bild wird nicht aufgenommen oder gespeichert.
+- **Foto scannen:** Die Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App wertet das Foto auf dem Handy aus. Das bleibt als Rückfallebene, wenn du keine Kamera-Erlaubnis gibst oder die Live-Kamera gerade nicht verfügbar ist.
+- Halte das Handy fest. Bei schlechter Erkennung: **Referenz neu aufnehmen** (gilt für die aktuell gewählte Kamera).
 
 ### Daten auf dem Handy
 
@@ -514,7 +525,7 @@ Alle Regeln stehen auch als Erklärung in der App: Tippe auf das **i** neben dem
 
 ## Designs
 
-FlightBull hat ein einziges Design: **FlightBull** (Schwarz / Weiß / Rot, Technik-Layout). Unter **Ich → Design** siehst du die eine Design-Kachel. Alte gespeicherte Design-IDs werden automatisch auf FlightBull abgebildet; bestehende Spielstände bleiben erhalten. Die Galerie mit allen 97 Seiten liegt unter `app/designs/index.html`.
+FlightBull hat ein einziges Design: **FlightBull** (Schwarz / Weiß / Rot, Technik-Layout). Unter **Ich → Design** siehst du die eine Design-Kachel. Alte gespeicherte Design-IDs werden automatisch auf FlightBull abgebildet; bestehende Spielstände bleiben erhalten. Die Galerie mit allen 99 Seiten liegt unter `app/designs/index.html`.
 
 ## Turnier
 
@@ -586,11 +597,24 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 
 ## Kamera einrichten
 
+### Live-Scanner am Laptop oder PC (empfohlen)
+
+1. FlightBull am Laptop starten: **`starten.bat`** doppelklicken. Der Browser öffnet die App; falls nicht, im Browser **`http://localhost:3012`** oder **`http://127.0.0.1:3012`** öffnen. (Ist Port 3012 belegt, nimmt die App den nächsten freien Port und zeigt ihn an.)
+2. Beim ersten Mal fragt der Browser nach dem Kamerazugriff: **Zulassen** wählen. Das geht nur über `localhost`/`127.0.0.1` oder HTTPS, nicht über `http://<PC-IP>` im WLAN.
+3. Ein Spiel starten und oben in der Kamera-Karte **Live-Scanner starten** antippen. Alternativ: **Auto-Scoring → Live-Scanner starten**.
+4. Sind mehrere Kameras angeschlossen (z. B. Laptop-Webcam und USB-Webcam), wähle oben im Scanner unter **Kamera** die richtige mit Namen aus. Die zuletzt gewählte Kamera merkt sich die App. Der Wechsel ist auch im laufenden Live-Betrieb möglich.
+5. Beim ersten Mal mit dieser Kamera startet automatisch **Neu ausrichten**: Das Bild friert ein. Tippe nacheinander die Mitte der Doppelfelder an – **20 oben**, **6 rechts**, **3 unten**, **11 links**; die Statuszeile sagt dir, welcher Punkt als nächstes kommt. Dann **Kalibrierung speichern** und das leere Board mit **Leeres Board aufnehmen** bestätigen.
+6. Fertig: Das Live-Bild läuft. Wirf einen Dart und halte ihn kurz ruhig; sichere Treffer werden automatisch eingetragen. **Pause/Weiter**, **Neu ausrichten** und **Kamera aus** stehen unten bereit. Kalibrierung und Referenzbild werden pro Kamera gespeichert; beim nächsten Start mit derselben Kamera geht es ohne Neueinrichtung direkt ins Live-Bild. Nach einem Kamerawechsel oder Umstellen der Kamera einmal neu ausrichten.
+
+### Optionaler zweiter Weg: Python-Scorer-Dienst und Foto
+
+Der bisherige Weg bleibt vollständig erhalten: Foto-Scannen sowie der Python-Scorer-Dienst mit Kalibrierblatt, Testwurf, Vorschau und Messwerten. Auf der Auto-Scoring-Seite und in den Einstellungen steht er unter dem empfohlenen Live-Scanner. Die folgenden Abschnitte beschreiben diesen optionalen Weg.
+
 ### Webcam am PC
 
 - USB-Webcam **fest und mittig** vor das Board. Das Board soll das Bild gut ausfüllen (etwa 0,8 bis 1,5 m Abstand).
 - Lampe von vorne, kein Fenster im Rücken, keine Reflexion auf dem Board.
-- **Einstellungen → Kamera → Webcam am PC** wählen. Die App sucht angeschlossene Kameras selbst und wählt eine funktionierende aus.
+- **Einstellungen → Kamera für den alten Weg → Webcam am PC** wählen. Die App sucht angeschlossene Kameras selbst und wählt eine funktionierende aus.
 - **Verbindung testen** drücken. Mit **Kameras suchen** startest du die Suche noch einmal.
 
 ### Handy per USB
@@ -598,7 +622,7 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 - Viele Android-Handys ab Android 14 können sich als USB-Webcam melden (zum Beispiel Pixel). Nicht jedes Modell kann das. Ein iPhone geht am Windows-PC so nicht ohne Zusatz-App.
 - Handy mit einem **Datenkabel** an den PC anschließen.
 - Am Handy die USB-Meldung antippen und **Webcam** wählen.
-- In der App **Einstellungen → Kamera → Handy per USB** wählen und **Verbindung testen** drücken. Die App findet das Handy selbst und wählt es aus.
+- In der App **Einstellungen → Kamera für den alten Weg → Handy per USB** wählen und **Verbindung testen** drücken. Die App findet das Handy selbst und wählt es aus.
 - Kein Bild? Prüfen, ob der Webcam-Modus am Handy wirklich läuft, und noch einmal **Verbindung testen** drücken.
 
 ### Handy im WLAN
@@ -610,7 +634,7 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 ### Am Handy spielen (Handy-Kamera)
 
 - Handy und PC müssen im **gleichen WLAN** sein. Die App am PC starten.
-- Am PC **Einstellungen → Kamera → Am Handy spielen** öffnen. Dort steht eine Adresse wie `http://192.168.1.20:42712/`.
+- Am PC **Einstellungen → Am Handy spielen (optional)** öffnen. Dort steht eine Adresse wie `http://192.168.1.20:42712/`.
 - Diese Adresse im Browser des Handys öffnen. Die App erkennt das Handy und nutzt direkt die **Kamera des Handys**. Eine IP-Kamera-App oder ein USB-Kabel brauchst du dafür nicht.
 - **Live scannen** antippen. Die Rückkamera läuft als Live-Bild; ein neuer ruhiger Dart wird automatisch eingetragen, unsichere Treffer erscheinen im Prüfpanel. Foto scannen bleibt als Rückfallebene.
 - **Wichtig im Browser:** Der Live-Scanner braucht HTTPS oder localhost. Öffnest du die Adresse im WLAN über `http://…`, gibt der Browser die Kamera nicht für Live-Bild frei; dann zeigt die App eine klare Meldung und du nutzt **Foto scannen** (oder die Android-App).
@@ -620,7 +644,9 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 
 ### Einmal einrichten
 
-1. **Board einrichten** drücken. Das Livebild oder Foto erscheint.
+Beim Live-Scanner startet diese Einrichtung automatisch, wenn für die gewählte Kamera noch Kalibrierung oder Referenz fehlen. Du kannst sie jederzeit über **Neu ausrichten** wiederholen.
+
+1. **Board einrichten** oder **Neu ausrichten** drücken. Das Livebild (oder Foto beim alten Weg) erscheint.
 2. Auf dem Bild die **Mitte der Doppelfelder** antippen, in dieser Reihenfolge:
    1. **20** (oben)
    2. **6** (rechts)
@@ -628,13 +654,13 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
    4. **11** (links)
 3. **Kalibrierung speichern**.
 4. Jetzt **alle Darts aus dem Board** nehmen. Licht wie beim Spielen. Dann **Leeres Board aufnehmen** (am Handy: **Leeres Board fotografieren**).
-5. **Fertig**.
+5. **Fertig**. Die Einrichtung wird mit der Kamera-Kennung gespeichert und gilt für diese Kamera.
 
 ### Mit der Kamera spielen
 
-**Live-Scanner (Handy-App und Handy-Browser über HTTPS/localhost):** Du wirfst Dart für Dart. Jeder neue ruhige Dart wird nach kurzer Stabilisierung automatisch eingetragen; nimmst du die Darts nach dem Zug heraus, setzt sich die Erkennung still zurück. Bei unsicheren Treffern, Clock oder abweichendem Bildformat erscheint das Prüfpanel. Pause, Neu ausrichten und Kamera aus stehen im Live-Bild bereit. Wackeln oder eine Hand im Bild löst keinen Treffer aus.
+**Live-Scanner (empfohlen – Laptop-Webcam, USB-Webcam, Handy-App und Handy-Browser über HTTPS/localhost):** Kamera oben im Scanner wählen (bei mehreren Kameras), einmal ausrichten, dann Dart für Dart werfen. Jeder neue ruhige Dart wird nach kurzer Stabilisierung automatisch eingetragen; nimmst du die Darts nach dem Zug heraus, setzt sich die Erkennung still zurück. Bei unsicheren Treffern, Clock oder abweichendem Bildformat erscheint das Prüfpanel. Pause, Neu ausrichten und Kamera aus stehen im Live-Bild bereit. Wackeln oder eine Hand im Bild löst keinen Treffer aus.
 
-**Foto-Scannen und PC-Scorer:**
+**Foto-Scannen und PC-Scorer (optionaler zweiter Weg):**
 
 - Drei Darts werfen und **stecken lassen**.
 - Darts vom vorigen Spieler vorher herausnehmen.
@@ -656,7 +682,7 @@ Beim Live-Scanner wird pro Auswertung nur ein neuer Dart eingetragen. Wackeln od
 
 Deshalb der Bestätigungsschritt. Die Erkennung ist bei **501/301** und **Cricket** am zuverlässigsten. Bei **Around the Clock** zählt die Reihenfolge. Deshalb zeigt die App dort immer die Prüfliste; sortiere die Treffer mit **↑** und **↓**.
 
-Wenn die Erkennung schlechter wird: **Referenz neu aufnehmen** und die Kamera wieder mittig ausrichten. Nach einem Kamera-Umbau: **Board einrichten** noch einmal.
+Wenn die Erkennung schlechter wird: **Referenz neu aufnehmen** und die Kamera wieder mittig ausrichten. Nach einem Kamera-Umbau oder Wechsel der Kamera: **Neu ausrichten** (beim Live-Scanner) bzw. **Board einrichten** noch einmal. Die Einrichtung wird pro Kamera gespeichert.
 
 ## Daten und Sicherung
 
@@ -677,7 +703,10 @@ Android nach der Kamera-Erlaubnis fragen lassen bzw. in den Android-Einstellunge
 In den Android-Einstellungen für **FlightBull** die Kamera erlauben und den Live-Scanner neu starten. Ohne Erlaubnis bleibt **Foto scannen** verfügbar. Im Handy-Browser über `http://…` im WLAN geht kein Live-Bild; nutze HTTPS/localhost, die FlightBull-App oder **Foto scannen**.
 
 **„Kamera 1 lässt sich nicht öffnen“ oder „Keine Kamera gefunden“**
-Eine andere App (Zoom, Teams, Kamera) belegt die Webcam. Diese App schließen, USB-Kabel prüfen, in den Einstellungen **Kameras suchen** oder **Verbindung testen** drücken. Die App wählt eine funktionierende Kamera selbst aus.
+Eine andere App (Zoom, Teams, Kamera) belegt die Webcam. Diese App schließen, USB-Kabel prüfen, im Live-Scanner oben eine andere Kamera wählen oder in den Einstellungen **Kameras suchen** bzw. **Verbindung testen** drücken.
+
+**Laptop- oder USB-Webcam erscheint nicht im Browser**
+Über `http://localhost:3012` oder `http://127.0.0.1:3012` öffnen, in den Browser-Einstellungen die Kamera-Berechtigung für diese Seite erlauben und prüfen, ob eine andere App die Webcam belegt. Bei mehreren Kameras erscheint oben im Scanner die Auswahl mit Namen.
 
 **Handy liefert kein Bild**
 - **Per USB:** Datenkabel benutzt? Am Handy den USB-Webcam-Modus eingeschaltet? Noch einmal **Verbindung testen** drücken. Das Handy-Modell unterstützt den Modus vielleicht nicht. Dann nutze die App direkt im Handy-Browser.

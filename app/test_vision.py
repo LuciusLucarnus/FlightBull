@@ -225,6 +225,137 @@ def test_kamera_live_route():
             app.KAMERA, app.KALIBRIERUNG, app.REFERENZ, app.REFERENZ_INFO = alt
 
 
+
+def test_kamera_pro_geraet_routen():
+    import base64
+    import json
+    import tempfile
+    import threading
+    import urllib.error
+    import urllib.request
+    from pathlib import Path
+
+    import app
+
+    basis = board_bild()
+    H = vision.kalibrieren(punkte())
+    ok, roh = cv2.imencode(".jpg", basis, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+    pruefe(ok, "Testbild konnte nicht kodiert werden")
+    bild_url = "data:image/jpeg;base64," + base64.b64encode(roh.tobytes()).decode("ascii")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        ordner = Path(tmp)
+        alt = (app.KAMERA, app.KALIBRIERUNG, app.REFERENZ, app.REFERENZ_INFO)
+        app.KAMERA = ordner
+        app.KALIBRIERUNG = ordner / "kalibrierung.json"
+        app.REFERENZ = ordner / "referenz.jpg"
+        app.REFERENZ_INFO = ordner / "referenz.json"
+        httpd = None
+        try:
+            httpd = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+            httpd.daemon_threads = True
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            port = httpd.server_address[1]
+            basis_url = "http://127.0.0.1:%d" % port
+
+            def hole(pfad):
+                try:
+                    with urllib.request.urlopen(basis_url + pfad, timeout=5) as r:
+                        return r.status, json.loads(r.read().decode("utf-8"))
+                except urllib.error.HTTPError as e:
+                    return e.code, json.loads(e.read().decode("utf-8"))
+
+            def post(pfad, objekt):
+                req = urllib.request.Request(
+                    basis_url + pfad,
+                    data=json.dumps(objekt).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                try:
+                    with urllib.request.urlopen(req, timeout=10) as r:
+                        return r.status, json.loads(r.read().decode("utf-8"))
+                except urllib.error.HTTPError as e:
+                    return e.code, json.loads(e.read().decode("utf-8"))
+
+            # Alte globale Einrichtung aus 4.7: wird für die erste gewählte Kamera übernommen.
+            app.KALIBRIERUNG.write_text(
+                json.dumps({"H": H.tolist(), "aufloesung": [900, 900], "zeit": "alt-kalib"}), encoding="utf-8"
+            )
+            cv2.imwrite(str(app.REFERENZ), basis)
+            app.REFERENZ_INFO.write_text(json.dumps({"zeit": "alt-ref"}), encoding="utf-8")
+            status, daten = hole("/api/kamera/live?geraet=alte-kamera")
+            pruefe(status == 200 and daten.get("ok") is True, "Alte Einrichtung nicht übernommen: %s" % daten)
+            alte_pfade = app.geraet_pfade({"id": "alte-kamera"})
+            pruefe(alte_pfade["kalibrierung"].exists() and alte_pfade["referenz"].exists(), "Alte Einrichtung nicht pro Kamera gespeichert")
+            alt_info = json.loads(alte_pfade["kalibrierung"].read_text(encoding="utf-8"))
+            pruefe((alt_info.get("geraet") or {}).get("id") == "alte-kamera", "Kamera-Kennung fehlt in übernommener Kalibrierung")
+
+            # Eine andere Kamera bekommt nicht die Einrichtung der alten Kamera.
+            status, daten = hole("/api/kamera/live?geraet=fremde-kamera")
+            pruefe(status == 400 and "eingerichtet" in daten.get("fehler", ""), "Fremde Kamera bekam alte Einrichtung: %s" % daten)
+
+            # USB-Kamera einrichten und Referenz speichern.
+            status, daten = post("/api/kamera/einrichten", {
+                "punkte": punkte(), "bild": bild_url,
+                "geraet": {"id": "usb-webcam", "name": "USB-Webcam"},
+            })
+            pruefe(status == 200 and daten.get("ok") is True, "USB-Kalibrierung fehlgeschlagen: %s" % daten)
+            pruefe((daten.get("geraet") or {}).get("id") == "usb-webcam", "USB-Kamera-Kennung fehlt in Antwort")
+            usb_pfade = app.geraet_pfade({"id": "usb-webcam"})
+            usb_info = json.loads(usb_pfade["kalibrierung"].read_text(encoding="utf-8"))
+            pruefe((usb_info.get("geraet") or {}).get("name") == "USB-Webcam", "Kamera-Name fehlt in gespeicherter Kalibrierung")
+            pruefe(not usb_pfade["referenz"].exists(), "Alte Referenz der Kamera nicht mit neuer Kalibrierung geleert")
+            status, daten = hole("/api/kamera/live?geraet=usb-webcam")
+            pruefe(status == 400 and "Referenz" in daten.get("fehler", ""), "Fehlende Referenz der USB-Kamera nicht gemeldet")
+
+            status, daten = post("/api/kamera/referenz", {
+                "bild": bild_url, "geraet": {"id": "usb-webcam", "name": "USB-Webcam"},
+            })
+            pruefe(status == 200 and daten.get("ok") is True, "USB-Referenz fehlgeschlagen: %s" % daten)
+            pruefe(usb_pfade["referenz"].exists() and usb_pfade["referenz_info"].exists(), "USB-Referenz nicht pro Kamera gespeichert")
+
+            # Laptop-Kamera separat einrichten.
+            status, daten = post("/api/kamera/einrichten", {
+                "punkte": punkte(), "bild": bild_url,
+                "geraet": {"id": "laptop-cam", "name": "Laptop-Webcam"},
+            })
+            pruefe(status == 200, "Laptop-Kalibrierung fehlgeschlagen: %s" % daten)
+            status, daten = post("/api/kamera/referenz", {
+                "bild": bild_url, "geraet": {"id": "laptop-cam", "name": "Laptop-Webcam"},
+            })
+            pruefe(status == 200, "Laptop-Referenz fehlgeschlagen: %s" % daten)
+            laptop_pfade = app.geraet_pfade({"id": "laptop-cam"})
+            pruefe(laptop_pfade["kalibrierung"].exists() and laptop_pfade["referenz"].exists(), "Laptop-Einrichtung nicht gespeichert")
+
+            status, daten = hole("/api/kamera/live?geraet=usb-webcam")
+            pruefe(status == 200 and (daten.get("geraet") or {}).get("name") == "USB-Webcam", "USB-Kamera liefert falsche Daten: %s" % daten.get("geraet"))
+            pruefe((daten.get("referenz") or {}).get("bild", "").startswith("data:image/jpeg;base64,"), "USB-Referenzbild fehlt")
+            pruefe(usb_pfade["referenz"].exists(), "USB-Referenz wurde von Laptop-Kamera überschrieben")
+            status, daten = hole("/api/kamera/live?geraet=laptop-cam")
+            pruefe(status == 200 and (daten.get("geraet") or {}).get("name") == "Laptop-Webcam", "Laptop-Kamera liefert falsche Daten")
+            status, daten = hole("/api/kamera/live?geraet=alte-kamera")
+            pruefe(status == 200 and (daten.get("geraet") or {}).get("id") == "alte-kamera", "Alte Kamera-Einrichtung verloren")
+
+            status, daten = hole("/api/kamera/status?geraet=usb-webcam")
+            pruefe(status == 200 and daten.get("kalibriert") is True and bool(daten.get("referenz")), "Status pro Kamera falsch: %s" % daten)
+
+            # Zurücksetzen nur für die Laptop-Kamera.
+            status, daten = post("/api/kamera/zuruecksetzen", {"geraet": {"id": "laptop-cam", "name": "Laptop-Webcam"}})
+            pruefe(status == 200 and daten.get("ok") is True, "Zurücksetzen der Laptop-Kamera fehlgeschlagen")
+            status, _ = hole("/api/kamera/live?geraet=laptop-cam")
+            pruefe(status == 400, "Zurückgesetzte Laptop-Kamera liefert noch Daten")
+            status, daten = hole("/api/kamera/live?geraet=usb-webcam")
+            pruefe(status == 200 and (daten.get("geraet") or {}).get("id") == "usb-webcam", "USB-Kamera beim Zurücksetzen der Laptop-Kamera beschädigt")
+            pruefe(usb_pfade["kalibrierung"].exists() and usb_pfade["referenz"].exists(), "USB-Dateien beim Zurücksetzen der Laptop-Kamera gelöscht")
+            pruefe(not laptop_pfade["kalibrierung"].exists() and not laptop_pfade["referenz"].exists(), "Laptop-Dateien nicht gelöscht")
+        finally:
+            if httpd is not None:
+                httpd.shutdown()
+                httpd.server_close()
+            app.KAMERA, app.KALIBRIERUNG, app.REFERENZ, app.REFERENZ_INFO = alt
+
+
 def main():
     test("Feldzuordnung", test_felder)
     test("Kalibrierung", test_kalibrierung)
@@ -234,6 +365,7 @@ def main():
     test("Helligkeit wird ausgeglichen", test_helligkeit)
     test("JPEG-Ausgabe", test_jpeg)
     test("Live-Endpunkt liefert Kalibrierung und Referenz", test_kamera_live_route)
+    test("Kamera-Auswahl: Einrichtung pro Kamera getrennt", test_kamera_pro_geraet_routen)
     if fehler:
         print("\n%d Test(s) fehlgeschlagen, %d bestanden." % (fehler, anzahl))
         sys.exit(1)

@@ -366,6 +366,103 @@ async function liveApiTest() {
   pruefe(r2.status === 400 && /Referenz/.test(d2.fehler || ""), "Fehlende Referenz nicht gemeldet");
 }
 
+
+function neuerSpeicher() {
+  const speicher = new Map();
+  global.localStorage = {
+    getItem: function (k) { return speicher.has(k) ? speicher.get(k) : null; },
+    setItem: function (k, v) { speicher.set(k, String(v)); },
+    removeItem: function (k) { speicher.delete(k); }
+  };
+  return speicher;
+}
+
+async function kameraProGeraetTest() {
+  const speicher = neuerSpeicher();
+  const H = Vision.kalibrieren(punkte());
+  speicher.set("dart-abend-kamera-kalibrierung-v1", JSON.stringify({ H: H, aufloesung: [900, 900], zeit: "alt-kalib" }));
+  speicher.set("dart-abend-kamera-referenz-v1", JSON.stringify({ bild: "data:image/jpeg;base64,ALT", zeit: "alt-ref", aufloesung: [900, 900] }));
+  require("./web/lokal.js").starte();
+
+  const rAlt = await fetch("api/kamera/live?geraet=cam-usb");
+  const dAlt = await rAlt.json();
+  pruefe(rAlt.ok && dAlt.ok === true, "Alte Einrichtung nicht für erste Kamera geladen");
+  pruefe(dAlt.referenz && dAlt.referenz.bild === "data:image/jpeg;base64,ALT", "Alte Referenz nicht übernommen");
+  const v2 = JSON.parse(speicher.get("dart-abend-kamera-kalibrierung-v2:cam-usb") || "null");
+  pruefe(v2 && v2.geraet && v2.geraet.id === "cam-usb", "Kamera-Kennung nicht in v2-Kalibrierung gespeichert");
+  const v2Ref = JSON.parse(speicher.get("dart-abend-kamera-referenz-v2:cam-usb") || "null");
+  pruefe(v2Ref && v2Ref.geraet && v2Ref.geraet.id === "cam-usb", "Kamera-Kennung nicht in v2-Referenz gespeichert");
+
+  speicher.set("dart-abend-kamera-kalibrierung-v2:cam-laptop", JSON.stringify({
+    H: H, aufloesung: [1280, 720], zeit: "lap-kalib", geraet: { id: "cam-laptop", name: "Laptop-Webcam" }
+  }));
+  speicher.set("dart-abend-kamera-referenz-v2:cam-laptop", JSON.stringify({
+    bild: "data:image/jpeg;base64,LAP", zeit: "lap-ref", aufloesung: [1280, 720], geraet: { id: "cam-laptop", name: "Laptop-Webcam" }
+  }));
+  speicher.set("dart-abend-kamera-geraete-v1", JSON.stringify(["cam-usb", "cam-laptop"]));
+
+  const rLap = await fetch("api/kamera/live?geraet=cam-laptop");
+  const dLap = await rLap.json();
+  pruefe(rLap.ok && dLap.referenz && dLap.referenz.bild === "data:image/jpeg;base64,LAP", "Laptop-Kamera liefert falsche Referenz");
+  pruefe(dLap.kalibrierung === "lap-kalib" && dLap.aufloesung[0] === 1280, "Laptop-Kalibrierung nicht getrennt geladen");
+  const rUsb = await fetch("api/kamera/live?geraet=cam-usb");
+  const dUsb = await rUsb.json();
+  pruefe(rUsb.ok && dUsb.referenz && dUsb.referenz.bild === "data:image/jpeg;base64,ALT", "USB-Kamera wurde von Laptop-Daten überschrieben");
+
+  const rDritt = await fetch("api/kamera/live?geraet=cam-dritt");
+  const dDritt = await rDritt.json();
+  pruefe(rDritt.status === 400 && /eingerichtet/i.test(dDritt.fehler || ""), "Dritte Kamera bekam fremde Kalibrierung");
+
+  const rStatus = await fetch("api/kamera/status?geraet=cam-laptop");
+  const dStatus = await rStatus.json();
+  pruefe(rStatus.ok && dStatus.kalibriert === true && dStatus.referenz === "lap-ref", "Kamera-Status pro Gerät falsch");
+}
+
+async function kameraResetProGeraetTest() {
+  const speicher = neuerSpeicher();
+  const H = Vision.kalibrieren(punkte());
+  const eintrag = function (id, name, ref) {
+    speicher.set("dart-abend-kamera-kalibrierung-v2:" + id, JSON.stringify({
+      H: H, aufloesung: [900, 900], zeit: id + "-kalib", geraet: { id: id, name: name }
+    }));
+    speicher.set("dart-abend-kamera-referenz-v2:" + id, JSON.stringify({
+      bild: "data:image/jpeg;base64," + ref, zeit: id + "-ref", aufloesung: [900, 900], geraet: { id: id, name: name }
+    }));
+  };
+  eintrag("cam-a", "Kamera A", "AAA");
+  eintrag("cam-b", "Kamera B", "BBB");
+  speicher.set("dart-abend-kamera-geraete-v1", JSON.stringify(["cam-a", "cam-b"]));
+  speicher.set("dart-abend-kamera-kalibrierung-v1", JSON.stringify({
+    H: H, aufloesung: [900, 900], zeit: "cam-a-kalib", geraet: { id: "cam-a", name: "Kamera A" }
+  }));
+  speicher.set("dart-abend-kamera-referenz-v1", JSON.stringify({
+    bild: "data:image/jpeg;base64,AAA", zeit: "cam-a-ref", aufloesung: [900, 900], geraet: { id: "cam-a", name: "Kamera A" }
+  }));
+  require("./web/lokal.js").starte();
+
+  const r = await fetch("api/kamera/zuruecksetzen", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ geraet: { id: "cam-a", name: "Kamera A" } })
+  });
+  const d = await r.json();
+  pruefe(r.ok && d.ok === true, "Zurücksetzen der Kamera fehlgeschlagen");
+  pruefe(!speicher.has("dart-abend-kamera-kalibrierung-v2:cam-a"), "Kalibrierung der gewählten Kamera nicht gelöscht");
+  pruefe(speicher.has("dart-abend-kamera-kalibrierung-v2:cam-b"), "Kalibrierung der anderen Kamera wurde mitgelöscht");
+  pruefe(speicher.has("dart-abend-kamera-referenz-v2:cam-b"), "Referenz der anderen Kamera wurde mitgelöscht");
+  pruefe(JSON.parse(speicher.get("dart-abend-kamera-geraete-v1") || "[]").indexOf("cam-a") < 0, "Gelöschte Kamera noch in der Liste");
+  const rA = await fetch("api/kamera/live?geraet=cam-a");
+  const rB = await fetch("api/kamera/live?geraet=cam-b");
+  const dB = await rB.json();
+  pruefe(rA.status === 400, "Gelöschte Kamera liefert noch Daten");
+  pruefe(rB.ok && dB.referenz && dB.referenz.bild === "data:image/jpeg;base64,BBB", "Andere Kamera nicht mehr nutzbar");
+
+  const rAlle = await fetch("api/kamera/zuruecksetzen", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  pruefe(rAlle.ok, "Vollständiges Zurücksetzen fehlgeschlagen");
+  pruefe(!speicher.has("dart-abend-kamera-kalibrierung-v2:cam-b"), "Vollständiges Zurücksetzen ließ v2-Daten stehen");
+  pruefe(!speicher.has("dart-abend-kamera-kalibrierung-v1"), "Vollständiges Zurücksetzen ließ alte Kalibrierung stehen");
+}
+
 (async function () {
   try {
     await liveApiTest();
@@ -374,6 +471,24 @@ async function liveApiTest() {
   } catch (e) {
     fehler++;
     console.log("FAIL Live: lokaler Endpunkt liefert Kalibrierung und Referenz");
+    console.log("     " + (e && e.message ? e.message : e));
+  }
+  try {
+    await kameraProGeraetTest();
+    anzahl++;
+    console.log("ok   Live: Einrichtung pro Kamera gespeichert und getrennt geladen");
+  } catch (e) {
+    fehler++;
+    console.log("FAIL Live: Einrichtung pro Kamera gespeichert und getrennt geladen");
+    console.log("     " + (e && e.message ? e.message : e));
+  }
+  try {
+    await kameraResetProGeraetTest();
+    anzahl++;
+    console.log("ok   Live: Zurücksetzen löscht nur die gewählte Kamera");
+  } catch (e) {
+    fehler++;
+    console.log("FAIL Live: Zurücksetzen löscht nur die gewählte Kamera");
     console.log("     " + (e && e.message ? e.message : e));
   }
   if (fehler) {

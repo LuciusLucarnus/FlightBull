@@ -4319,13 +4319,60 @@
     .fb-live-ladebalken span { animation: none; width: 100%; }
   }
 </style>
+<style id="flightbull-4-8">
+  /* ---------- Runde 4.8: Kamera-Auswahl & Live-Scanner als Hauptweg ---------- */
+  .fb-live-geraet {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px;
+    padding: 6px 8px 6px 12px; border: 1px solid var(--linie2); border-radius: 12px; background: #17181c;
+  }
+  .fb-live-geraet[hidden] { display: none; }
+  .fb-live-geraet label { font-family: var(--fb-body); font-size: 13px; font-weight: 700; letter-spacing: .02em; color: #b9bbc1; }
+  body[data-theme="flightbull"] .fb-live .fb-live-geraet select {
+    width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--linie2); background: #101113; color: #f4f5f7;
+    font-family: var(--fb-body); font-size: 16px; font-weight: 600; text-overflow: ellipsis;
+  }
+  body[data-theme="flightbull"] .fb-live .fb-live-geraet select:disabled { opacity: .55; }
+  @media (min-width: 640px) {
+    .fb-live-buehne { width: min(100%, 41dvh); }
+    .fb-live-knoepfe { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .fb-live-knoepfe .fb-live-pause { grid-column: auto; }
+  }
+  @media (max-width: 639.98px) {
+    .fb-live-buehne { width: min(100%, 36dvh); }
+    body[data-theme="flightbull"] .fb-live .fb-live-tipp { display: none; }
+  }
+  body[data-theme="flightbull"] .fb-live .fb-live-status { font-size: 16px; color: #f4f5f7; }
+  body[data-theme="flightbull"] .fb-live .fb-live-status.fb-live-warn { color: #ffd166; }
+  body[data-theme="flightbull"] .fb-live .fb-live-status.fb-live-ok { color: #8ee0a8; }
+  @media (max-width: 420px) {
+    .fb-live-geraet { grid-template-columns: 1fr; gap: 4px; padding: 8px 10px 10px; }
+    .fb-live-geraet label { padding-left: 2px; }
+  }
+  body[data-theme="flightbull"] .karte.fb-live-start { padding: 18px; border-color: rgba(230, 62, 74, .45); }
+  body[data-theme="flightbull"] .karte.fb-live-start h2 { margin: 4px 0 6px; }
+  body[data-theme="flightbull"] .karte.fb-live-start .fb-label { color: #ff8c94; }
+  .fb-live-start .knopfreihe { margin-top: 12px; }
+  body[data-theme="flightbull"] .fb-live-start .knopf.gross { flex: 1 1 100%; min-height: 54px; font-size: 17px; }
+  .fb-live-start-schritte {
+    margin: 10px 0 0; padding-left: 1.25em; display: grid; gap: 6px;
+    font-family: var(--fb-body); font-size: 15px; line-height: 1.45; color: #d7d8dc;
+  }
+  .fb-live-start-schritte b { color: #f4f5f7; }
+  .fb-live-start-url { margin: 10px 0 0; font-family: var(--fb-body); font-size: 13px; line-height: 1.45; color: #9a9ca2; }
+  .fb-live-start-url b { color: #d7d8dc; font-weight: 600; }
+  body[data-theme="flightbull"] .karte.fb-scorer-alt { padding: 14px 16px; }
+  body[data-theme="flightbull"] .karte.fb-scorer-alt .fb-label { color: #9a9ca2; }
+  body[data-theme="flightbull"] .karte.fb-scorer-alt p { margin: 6px 0 0; }
+  body[data-theme="flightbull"] .start-scorer .fb-abschnitt { margin-top: 20px; }
+</style>
 </head>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.7</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.8</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>
