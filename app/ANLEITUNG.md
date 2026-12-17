@@ -1,7 +1,11 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.1) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.2) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.2
+
+Funktionstest der ganzen App mit Fehlerbehebungen, ohne neue Spielfunktionen: FlightBull lässt sich jetzt als PWA installieren und startet offline aus dem Service-Worker-Cache; der letzte Spielstand wird zusätzlich lokal gespiegelt und ist nach einem Offline-Neustart als „Weiterspielen“ da. Dialoge schließen per X-Knopf oben rechts, Griff oben, Zurück-Taste oder Tippen daneben, halten den Fokus im Dialog und bleiben über der Tab-Leiste. Unter **Ich** gibt es eine Profilkarte für den aktiven Spieler (Name ändern, Pro-Schalter, Zurücksetzen mit Bestätigung). Kontraste auf roten Flächen sind dunkler und erreichen mindestens 4,5:1, `prefers-reduced-motion` schaltet auch Übergänge von Pseudo-Elementen ab. Der Kamera-Scorer zeigt ohne Dienst klar „Keine Verbindung“ und fällt auf Handeingabe zurück; mit laufendem Simulationsdienst trägt er Treffer automatisch ein.
 
 ## Neu in Version 4.1
 

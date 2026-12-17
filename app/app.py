@@ -23,10 +23,12 @@ import sys
 import threading
 import time
 import traceback
+import urllib.error
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote
+from urllib.parse import parse_qs, unquote, urlparse
 
 FROZEN = bool(getattr(sys, "frozen", False))
 BASIS = (
@@ -51,7 +53,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.1"
+VERSION = "4.2"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -145,6 +147,36 @@ def atomar_schreiben(pfad: Path, text: str) -> None:
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp, pfad)
+
+
+def scorer_proxy(url: str, pfad: str, methode: str = "GET", daten=None, timeout: float = 8.0):
+    """Fragt den Scorer-Dienst vom Server aus ab, damit der Browser bei fehlender Verbindung keine Netzwerkfehler meldet.
+
+    Liefert (status, content_type, rohdaten, fehler). status 0 bedeutet: nicht erreichbar.
+    """
+    try:
+        basis = str(url or "").strip().rstrip("/")
+        teile = urlparse(basis)
+        if teile.scheme not in ("http", "https") or not teile.netloc or not str(pfad or "").startswith("/api/"):
+            return 0, "", b"", "Ungültige Adresse."
+        koerper = None
+        kopf = {"Accept": "application/json, */*"}
+        if methode == "POST":
+            koerper = json.dumps(daten if isinstance(daten, dict) else {}).encode("utf-8")
+            kopf["Content-Type"] = "application/json"
+        req = urllib.request.Request(basis + pfad, data=koerper, headers=kopf, method=methode)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as antwort:
+                roh = antwort.read(8 * 1024 * 1024)
+                return int(antwort.status), str(antwort.headers.get("Content-Type") or ""), roh, ""
+        except urllib.error.HTTPError as exc:
+            try:
+                roh = exc.read(2 * 1024 * 1024)
+            except Exception:
+                roh = b""
+            return int(exc.code), str((exc.headers.get("Content-Type") if exc.headers else "") or ""), roh, ""
+    except Exception:
+        return 0, "", b"", "Scorer nicht erreichbar."
 
 
 def daten_laden() -> dict:
@@ -1467,6 +1499,10 @@ class Handler(BaseHTTPRequestHandler):
             "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
             "/zuschauer": ("zuschauer.html", "text/html; charset=utf-8"),
             "/zuschauer.html": ("zuschauer.html", "text/html; charset=utf-8"),
+            "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+            "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
+            "/icons/icon-192.png": ("icons/icon-192.png", "image/png"),
+            "/icons/icon-512.png": ("icons/icon-512.png", "image/png"),
             "/logo.svg": ("flightbull-mark-white.svg", "image/svg+xml"),
             "/logo-mono.svg": ("flightbull-mark-white.svg", "image/svg+xml"),
             "/flightbull-app-icon.svg": ("flightbull-app-icon.svg", "image/svg+xml"),
@@ -1616,6 +1652,55 @@ class Handler(BaseHTTPRequestHandler):
                 }
             )
             return
+        if pfad in ("/api/scorer/status", "/api/scorer/vorschau", "/api/scorer/kalibrierblatt"):
+            try:
+                q = parse_qs(self.path.split("?", 1)[1]) if "?" in self.path else {}
+            except Exception:
+                q = {}
+            ziel = (q.get("url") or [""])[0]
+            if pfad == "/api/scorer/status":
+                status, _typ, roh, fehler = scorer_proxy(ziel, "/api/status", timeout=4.0)
+                obj = None
+                if not fehler:
+                    try:
+                        obj = json.loads(roh.decode("utf-8"))
+                    except Exception:
+                        obj = None
+                if status == 200 and isinstance(obj, dict):
+                    self._json(obj, 200)
+                else:
+                    text = (obj.get("fehler") if isinstance(obj, dict) and obj.get("fehler") else "") or fehler or "Scorer nicht erreichbar."
+                    self._json({"ok": False, "fehler": str(text)}, 200)
+                return
+            if pfad == "/api/scorer/vorschau":
+                status, typ, roh, fehler = scorer_proxy(ziel, "/api/vorschau", timeout=12.0)
+                if status == 200 and roh:
+                    self.send_response(200)
+                    self.send_header("Content-Type", typ or "image/jpeg")
+                    self.send_header("Content-Length", str(len(roh)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    try:
+                        self.wfile.write(roh)
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                else:
+                    self._json({"ok": False, "fehler": fehler or "Vorschau nicht verfügbar."}, 200)
+                return
+            status, typ, roh, fehler = scorer_proxy(ziel, "/api/kalibrierblatt", timeout=8.0)
+            if status == 200 and roh:
+                self.send_response(200)
+                self.send_header("Content-Type", typ or "application/octet-stream")
+                self.send_header("Content-Length", str(len(roh)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                try:
+                    self.wfile.write(roh)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+            else:
+                self._json({"ok": False, "fehler": fehler or "Kalibrierblatt nicht verfügbar."}, 200)
+            return
         if pfad == "/api/kamera/status":
             self._json(kamera_status())
             return
@@ -1703,6 +1788,30 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             self.close_connection = True
             self._fehler("Die Anfrage konnte nicht gelesen werden.")
+            return
+        if pfad == "/api/scorer/api":
+            try:
+                obj = json.loads(self._roh.decode("utf-8") or "{}") if self._roh else {}
+            except Exception:
+                obj = {}
+            if not isinstance(obj, dict):
+                obj = {}
+            ziel = str(obj.get("url") or "")
+            ziel_pfad = str(obj.get("pfad") or "")
+            methode = "POST" if str(obj.get("methode") or "GET").upper() == "POST" else "GET"
+            if ziel_pfad not in ("/api/kalibrieren", "/api/referenz", "/api/testwurf", "/api/messwerte"):
+                self._json({"ok": False, "status": 0, "fehler": "Unbekannter Scorer-Endpunkt."}, 200)
+                return
+            timeout = 40.0 if ziel_pfad == "/api/messwerte" else (20.0 if ziel_pfad in ("/api/kalibrieren", "/api/referenz", "/api/testwurf") else 8.0)
+            status, _typ, roh, fehler = scorer_proxy(ziel, ziel_pfad, methode, obj.get("body"), timeout)
+            if fehler:
+                self._json({"ok": False, "status": 0, "fehler": fehler}, 200)
+                return
+            try:
+                daten = json.loads(roh.decode("utf-8"))
+            except Exception:
+                daten = {"ok": False, "fehler": "Ungültige Antwort vom Scorer."}
+            self._json({"ok": True, "status": status, "daten": daten}, 200)
             return
         if pfad == "/api/state":
             obj, fehler = self._body_json()

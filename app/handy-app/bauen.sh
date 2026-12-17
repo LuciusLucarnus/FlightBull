@@ -45,8 +45,8 @@ ZIEL_AAB="$HIER/../FlightBull.aab"
 HAERTUNG="${HAERTUNG:-1}"
 PROPS="$HIER/keystore.properties"
 
-VERSION_NAME="4.1"
-VERSION_CODE=24
+VERSION_NAME="4.2"
+VERSION_CODE=25
 MIN_SDK=24
 TARGET_SDK=36
 
@@ -146,8 +146,10 @@ export PATH="$JDK/bin:$PATH"
 echo "1/10 Aufräumen und Web-Dateien kopieren (Härtung: $HAERTUNG)"
 rm -rf "$BAU" "$HIER/assets/web"
 mkdir -p "$BAU/gen" "$BAU/classes" "$BAU/dex" "$BAU/aab" "$HIER/assets/web/fonts"
-cp "$WEB/index.html" "$WEB/logik.js" "$WEB/lokal.js" "$WEB/ui.js" "$WEB/flightbull-app-icon.svg" "$WEB/flightbull-android-foreground.svg" "$WEB/flightbull-mark-white.svg" "$WEB/flightbull-logo-white.svg" "$WEB/flightbull-logo-dark-bg.svg" "$HIER/assets/web/"
+cp "$WEB/index.html" "$WEB/logik.js" "$WEB/lokal.js" "$WEB/ui.js" "$WEB/flightbull-app-icon.svg" "$WEB/flightbull-android-foreground.svg" "$WEB/flightbull-mark-white.svg" "$WEB/flightbull-logo-white.svg" "$WEB/flightbull-logo-dark-bg.svg" "$WEB/zuschauer.html" "$WEB/manifest.webmanifest" "$WEB/sw.js" "$HIER/assets/web/"
 cp "$WEB/fonts/"*.woff2 "$HIER/assets/web/fonts/"
+mkdir -p "$HIER/assets/web/icons"
+cp "$WEB/icons/"*.png "$HIER/assets/web/icons/"
 
 PYTHON="${PYTHON:-$HIER/../.venv/bin/python}"
 if [ ! -x "$PYTHON" ]; then PYTHON=python3; fi

@@ -581,6 +581,19 @@ public class MainActivity extends Activity {
             dateiCallback.onReceiveValue(null);
             dateiCallback = null;
         }
+        if (webView != null) {
+            webView.evaluateJavascript(
+                    "(function(){try{return !!(window.__flightbullBack && window.__flightbullBack());}catch(e){return false;}})()",
+                    new ValueCallback<String>() {
+                        @Override
+                        public void onReceiveValue(String value) {
+                            if (!"true".equals(value)) {
+                                MainActivity.super.onBackPressed();
+                            }
+                        }
+                    });
+            return;
+        }
         super.onBackPressed();
     }
 
