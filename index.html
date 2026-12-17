@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlightBull: Dart-Scorer mit Kamera-Scoring</title>
+  <meta name="description" content="FlightBull ist ein Dart-Scorer für Handy und PC: Würfe per Kamera oder von Hand zählen, gegen Bots spielen, trainieren und Statistiken führen, ohne Konto und ohne Werbung.">
+  <meta name="theme-color" content="#08090a">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:site_name" content="FlightBull">
+  <meta property="og:title" content="FlightBull: Dart-Scorer mit Kamera-Scoring">
+  <meta property="og:description" content="Dart zählen, trainieren, gegen Bots spielen. Mit Kamera-Scoring. Kostenlos spielbar, ohne Konto und ohne Werbung.">
+  <meta property="og:image" content="assets/brand/flightbull-logo-dark-bg.svg">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/flightbull-app-icon.svg">
+  <link rel="preload" href="assets/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/screenshots/02-spiel.png" fetchpriority="high">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="FlightBull, zum Seitenanfang">
+        <img src="assets/brand/flightbull-mark-white.svg" width="1470" height="1530" alt="">
+        <span class="brand-text">FlightBull</span>
+      </a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <a href="#funktionen">Funktionen</a>
+        <a href="#warum">Warum</a>
+        <a href="#galerie">Galerie</a>
+        <a href="#preise">Preise</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <h1 class="hero-brand" id="hero-title">
+            <img src="assets/brand/flightbull-logo-white.svg" width="906" height="960" alt="">
+            <span class="visually-hidden">FlightBull: Dart-Scorer mit Kamera-Scoring für Handy und PC</span>
+          </h1>
+          <p class="hero-claim">Dart zählen, trainieren, gegen Bots spielen. <span class="claim-accent">Mit Kamera-Scoring.</span></p>
+          <p class="hero-lead">FlightBull ist ein Dart-Scorer für Handy und PC. Er zählt deine Würfe per Kamera oder von Hand, führt Statistik und Elo, trainiert mit dir und spielt gegen Bots, ohne Konto.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#funktionen">Was FlightBull kann</a>
+            <a class="btn btn-ghost" href="#galerie">Screenshots ansehen</a>
+          </div>
+          <p class="hero-meta">Kostenlos spielbar, ohne Werbung und ohne Konto. Deine Daten bleiben lokal.</p>
+          <p class="hero-note">Version 3.0. Noch nicht im Play Store.</p>
+        </div>
+
+        <figure class="hero-figure">
+          <div class="phone-frame">
+            <img src="assets/screenshots/02-spiel.png" width="1080" height="1920" alt="FlightBull-Spielbildschirm: 501/301 mit Anna und einem Bot, Restpunkte 321 und 432, Dart-Eingabe und Ansage-Knopf." fetchpriority="high" decoding="async">
+          </div>
+          <figcaption>Spielansicht, Version 3.0</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section features" id="funktionen" aria-labelledby="funktionen-title">
+      <div class="container">
+        <header class="section-head">
+          <h2 id="funktionen-title">Was FlightBull kann</h2>
+          <p class="section-intro">Scoring, Auto-Scoring, Bots und Training in einer App für Handy und PC.</p>
+        </header>
+
+        <div class="feature-ledger">
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Scoring</p>
+              <h3>X01, Cricket und mehr</h3>
+            </header>
+            <div class="feature-body">
+              <p>FlightBull zählt für dich, allein, mit Freunden oder gemischt mit Bots, für 2 bis 8 Spieler. X01 läuft mit 301 oder 501 und wahlweise mit Double-Out und Double-In. Cricket gibt es als Standard oder Cut Throat.</p>
+              <dl class="mode-table">
+                <div class="mode-row">
+                  <dt>Training</dt>
+                  <dd>121 · Around the Clock · Bob's 27 · Catch 40 · Shanghai</dd>
+                </div>
+                <div class="mode-row">
+                  <dt>Gruppe</dt>
+                  <dd>Elimination · Killer · Shanghai · X01 Teams</dd>
+                </div>
+                <div class="mode-row">
+                  <dt>Turnier</dt>
+                  <dd>K.-o.-System · Doppel-K.-o. · Jeder gegen jeden</dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+
+          <article class="feature-row feature-row--camera">
+            <header class="feature-head">
+              <p class="feature-label">Auto-Scoring</p>
+              <h3>Auto-Scoring per Kamera</h3>
+            </header>
+            <div class="feature-body">
+              <p>Erkannte Treffer landen automatisch im laufenden Spiel, am Handy oder mit dem Laptop-Scorer.</p>
+              <ol class="camera-steps">
+                <li>
+                  <span class="step-key">Handy</span>
+                  <p>Board fotografieren. Die App wertet das Bild direkt auf dem Gerät aus.</p>
+                </li>
+                <li>
+                  <span class="step-key">Laptop-Scorer</span>
+                  <p>Kamera-Scorer mit Webcam, Handy per USB oder Handy im WLAN verbinden.</p>
+                </li>
+                <li>
+                  <span class="step-key">Kalibrierung</span>
+                  <p>Einmal kalibrieren und gutes Licht einplanen. Die manuelle Eingabe bleibt immer möglich.</p>
+                </li>
+              </ol>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Bots</p>
+              <h3>Gegen echte Profis</h3>
+            </header>
+            <div class="feature-body">
+              <p>Leicht, Mittel oder Stark, dazu 12 benannte Hausmarken und 12 Profi-Bots wie Luke Littler, Luke Humphries und Gerwyn Price. Die Werte sind Näherungen auf Basis öffentlicher Statistiken.</p>
+              <p>Jeder Bot hat eine Spielerkarte. Du bekommst sie, wenn du ihn in einem Leg schlägst.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Coach</p>
+              <h3>Lernen mit Plan</h3>
+            </header>
+            <div class="feature-body">
+              <p>15 Coach-Lektionen in fünf Stufen: Grundlagen, Scoring, Doppel, Checkout und Konstanz. Jede Lektion hat Text, Tipp und eine Übung, die du direkt startest.</p>
+              <p>Die ersten fünf Lektionen sind frei. FlightBull Pro öffnet die übrigen zehn.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Training</p>
+              <h3>Training aus deinen Stats</h3>
+            </header>
+            <div class="feature-body">
+              <p>Der Trainingsplan schaut auf deine eigenen Statistiken und nimmt zuerst das, was bei dir schwach ist: Doppel, Zahlen, Checkout-Quote oder Average. Dazu bekommst du die passende Übung und einen Startknopf.</p>
+              <p>Außerdem: Daily Checkout, Aufwärm-Timer, Ghost-Leg, Wurfbild-Heatmap und Checkout-Vorschläge aus deinen Doppelwerten.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Online</p>
+              <h3>Online-Liga im WLAN</h3>
+            </header>
+            <div class="feature-body">
+              <p>Online-Räume, Live-Lobby und Online-Liga laufen über einen FlightBull-Server, den du selbst startest. Das klappt im eigenen WLAN, ohne Konto und ohne Cloud.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Zuschauer</p>
+              <h3>Großanzeige für TV &amp; Laptop</h3>
+            </header>
+            <div class="feature-body">
+              <p>Die Zuschauer-Anzeige zeigt den laufenden Spielstand per Link und QR-Code auf dem Fernseher oder Laptop. Sie ist nur lesend. Niemand kann von dort ins Spiel eingreifen.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Verlauf</p>
+              <h3>Replay, Wurf für Wurf</h3>
+            </header>
+            <div class="feature-body">
+              <p>Jedes gespeicherte Spiel lässt sich Wurf für Wurf als Replay ansehen. Statistik, Elo-Verlauf, Head-to-Head, Leg-Verlauf und Dart-Sets zeigen dir, wo du stehst.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Rekorde</p>
+              <h3>Bestwerte im Blick</h3>
+            </header>
+            <div class="feature-body">
+              <p>Jeder neue Bestwert wird gefeiert und mit Datum und altem Wert gespeichert. Es zählen eigene Spiele in X01 und Elimination.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Wrapped</p>
+              <h3>Dein Dart-Jahr in Folien</h3>
+            </header>
+            <div class="feature-body">
+              <p>Der Jahresrückblick packt dein Dart-Jahr in Wrapped-Folien, mit deinem besten Leg und deinem Jahresmotto.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Backup</p>
+              <h3>Daten in deiner Hand</h3>
+            </header>
+            <div class="feature-body">
+              <p>Alle Daten lassen sich als JSON-Datei exportieren und auf einem anderen Gerät wieder importieren. Automatische Cloud-Backups sind aus.</p>
+            </div>
+          </article>
+
+          <article class="feature-row">
+            <header class="feature-head">
+              <p class="feature-label">Sprache</p>
+              <h3>Sprachansage</h3>
+            </header>
+            <div class="feature-body">
+              <p>Optional sagt die App nach jeder Aufnahme Spieler und Stand an. Würfe per Sprache gehen ebenfalls, wo das Gerät Spracheingabe unterstützt.</p>
+            </div>
+          </article>
+        </div>
+
+        <p class="fine-print">Hinweis zu den Profi-Bots: Ihre Werte sind Näherungen auf Basis öffentlicher Statistiken. Die genannten Spieler stehen in keiner Verbindung zu FlightBull.</p>
+      </div>
+    </section>
+
+    <section class="section why" id="warum" aria-labelledby="warum-title">
+      <div class="container">
+        <article class="letter">
+          <header class="letter-head">
+            <img class="letter-logo" src="assets/brand/flightbull-logo-black.svg" width="906" height="960" alt="">
+            <h2 id="warum-title">Warum ich das gebaut habe</h2>
+          </header>
+
+          <div class="letter-body">
+            <p class="letter-lead">Bei uns läuft fast jedes Treffen mit Freunden gleich ab: Jemand bringt die Darts mit, wir suchen uns ein Board und fangen an zu werfen. Nur das Mitzählen nervt.</p>
+            <p>Einer sitzt daneben, rechnet mit, schreibt auf und diskutiert nachher, ob es jetzt die 81 oder die 57 waren. Nach ein paar Legs schleichen sich Fehler ein, und irgendwann zählt jeder ein bisschen anders. Wer wirft, soll sich aufs Board konzentrieren, nicht auf den Taschenrechner.</p>
+            <p>Also habe ich FlightBull gebaut: eine App, die automatisch mitzählt, auf dem Handy läuft und Spaß macht. Die Kamera erkennt die Treffer und trägt sie ins laufende Spiel ein. Wer lieber selbst tippt, kann das weiterhin. Die manuelle Eingabe bleibt immer da.</p>
+            <p>Mit der Zeit ist daraus mehr geworden: Bots, Statistiken, ein Coach, ein Jahresrückblick. Ich baue FlightBull für unsere Dartabende. Wenn es bei euch genauso läuft, freue ich mich, wenn die App bei euch landet.</p>
+          </div>
+
+          <footer class="letter-sign">
+            <p class="letter-name">Lukas</p>
+            <p class="letter-role">Entwickler von FlightBull</p>
+          </footer>
+        </article>
+      </div>
+    </section>
+
+    <section class="section gallery" id="galerie" aria-labelledby="galerie-title">
+      <div class="container">
+        <header class="section-head gallery-head">
+          <h2 id="galerie-title">So sieht FlightBull aus</h2>
+          <div class="gallery-aside">
+            <p class="section-intro">Sieben Screenshots aus Version 3.0. Klicke oder tippe auf ein Bild, um es groß zu öffnen.</p>
+            <div class="gallery-controls" data-gallery-controls hidden>
+              <button type="button" data-gallery-prev aria-controls="gallery-track">Zurück</button>
+              <button type="button" data-gallery-next aria-controls="gallery-track">Weiter</button>
+            </div>
+          </div>
+        </header>
+
+        <ul class="gallery-track" id="gallery-track" role="list" tabindex="0" aria-label="Screenshots aus Version 3.0">
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/01-start.png" aria-label="Screenshot groß öffnen: Start und Daily Checkout">
+              <span class="phone-frame">
+                <img src="assets/screenshots/01-start.png" width="1080" height="1920" alt="Startbildschirm von FlightBull mit Streak, Tagesziel, Daily Checkout, Auto-Scoring-Kachel und Modus-Auswahl." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Start &amp; Daily Checkout</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/02-spiel.png" aria-label="Screenshot groß öffnen: Spiel und Ansage">
+              <span class="phone-frame">
+                <img src="assets/screenshots/02-spiel.png" width="1080" height="1920" alt="Spielbildschirm von FlightBull: 501/301 mit Anna und einem Bot, Restpunkte, Dart-Eingabe und Ansage." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Spiel &amp; Ansage</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/03-statistik-heatmap.png" aria-label="Screenshot groß öffnen: Wurfbild und Heatmap">
+              <span class="phone-frame">
+                <img src="assets/screenshots/03-statistik-heatmap.png" width="1080" height="1920" alt="Statistikbildschirm Wurfbild: Heatmap der Dart-Scheibe mit Trefferquote und Spielerauswahl." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Wurfbild &amp; Heatmap</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/04-coach-trainingsplan.png" aria-label="Screenshot groß öffnen: Coach und Trainingsplan">
+              <span class="phone-frame">
+                <img src="assets/screenshots/04-coach-trainingsplan.png" width="1080" height="1920" alt="Coach-Bildschirm mit Trainingsplan aus eigenen Stats: schwache Doppel, schwache Zahlen und Checkout-Quote." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Coach &amp; Trainingsplan</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/05-rekorde.png" aria-label="Screenshot groß öffnen: Persönliche Rekorde">
+              <span class="phone-frame">
+                <img src="assets/screenshots/05-rekorde.png" width="1080" height="1920" alt="Rekorde-Bildschirm mit persönlichen Bestleistungen wie bester Leg, beste 3-Dart-Average und meiste 180er." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Persönliche Rekorde</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/06-botkarten.png" aria-label="Screenshot groß öffnen: Bot-Kartensammlung">
+              <span class="phone-frame">
+                <img src="assets/screenshots/06-botkarten.png" width="1080" height="1920" alt="Bot-Kartensammlung mit Profi-Karten wie Luke Littler, Luke Humphries, Gian van Veen und Gerwyn Price." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Bot-Kartensammlung</span></span>
+            </a>
+          </li>
+          <li class="gallery-item">
+            <a class="shot" href="assets/screenshots/07-wrapped.png" aria-label="Screenshot groß öffnen: Jahresrückblick Wrapped">
+              <span class="phone-frame">
+                <img src="assets/screenshots/07-wrapped.png" width="1080" height="1920" alt="Wrapped-Jahresrückblick 2026 mit dem Jahresmotto, dem besten Leg und der Zusammenfassung des Dart-Jahres." loading="lazy" decoding="async">
+              </span>
+              <span class="shot-meta"><span class="shot-title">Jahresrückblick Wrapped</span></span>
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section pricing" id="preise" aria-labelledby="preise-title">
+      <div class="container">
+        <header class="section-head">
+          <h2 id="preise-title">Kostenlos spielen. Pro einmalig freischalten.</h2>
+          <p class="section-intro">FlightBull ist kostenlos spielbar. Pro ist als einmalige Freischaltung gedacht und öffnet die übrigen Coach-Lektionen.</p>
+        </header>
+
+        <div class="plans">
+          <article class="plan">
+            <header class="plan-head">
+              <h3 class="plan-name">Kostenlos</h3>
+              <p class="plan-state">Jetzt spielbar</p>
+            </header>
+            <p class="plan-lead">Alles, was du fürs Spielen, Trainieren und Auswerten brauchst:</p>
+            <ul class="plan-list">
+              <li>Scoring für X01, Cricket, Trainings- und Gruppenspiele</li>
+              <li>Bots, Turniere und die ersten fünf Coach-Lektionen</li>
+              <li>Training aus deinen Stats, Statistik, Replay, Rekorde und Wrapped</li>
+              <li>Backup und optionale Sprachansage</li>
+              <li>Online-Liga und Zuschauer-Anzeige über deinen eigenen Server im WLAN</li>
+            </ul>
+          </article>
+
+          <article class="plan plan--pro">
+            <header class="plan-head">
+              <h3 class="plan-name">FlightBull Pro</h3>
+              <p class="plan-state plan-state--wait">Noch nicht kaufbar</p>
+            </header>
+            <p class="plan-lead">Einmalig freischalten und die übrigen Coach-Lektionen sind offen.</p>
+            <ul class="plan-list">
+              <li>Die übrigen 10 der 15 Coach-Lektionen</li>
+              <li>Einmalige Freischaltung, kein Abo</li>
+              <li>Alle anderen Funktionen bleiben kostenlos</li>
+            </ul>
+            <p class="plan-note">In Version 3.0 ist noch keine echte Bezahlung eingebaut. Pro lässt sich lokal und kostenlos als Testkennzeichen aktivieren. Einen Preis gibt es noch nicht.</p>
+          </article>
+        </div>
+
+        <ul class="principles" aria-label="Grundsätze von FlightBull">
+          <li class="principle">
+            <h3>Keine Werbung</h3>
+            <p>Keine Anzeigen, keine Abos, kein Tracking.</p>
+          </li>
+          <li class="principle">
+            <h3>Keine Echtgeld-Wetten</h3>
+            <p>Coins in den Wetten sind reines Spielgeld: kein Echtgeld, keine Auszahlung, kein Glücksspiel um Geld.</p>
+          </li>
+          <li class="principle">
+            <h3>Keine Konten</h3>
+            <p>Keine Registrierung, keine Anmeldung, kein Cloud-Zwang.</p>
+          </li>
+          <li class="principle">
+            <h3>Daten bleiben lokal</h3>
+            <p>Spiele, Spieler, Statistiken und Backups liegen auf deinem Gerät. Online-Liga und Zuschauer-Anzeige laufen über deinen eigenen Server im WLAN.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section faq" id="faq" aria-labelledby="faq-title">
+      <div class="container faq-grid">
+        <header class="faq-head">
+          <h2 id="faq-title">Fragen zur App</h2>
+        </header>
+
+        <div class="faq-list">
+          <details open>
+            <summary><span class="faq-question">Was brauche ich fürs Auto-Scoring?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body">
+              <p>Am Handy reichen Handy-Kamera und gutes Licht. Du fotografierst das Board, die App wertet das Bild direkt auf dem Gerät aus. Am Laptop oder PC brauchst du den Kamera-Scorer und eine Kamera: Webcam, Handy per USB oder Handy im WLAN. Die Kalibrierung machst du einmal. Die manuelle Eingabe bleibt immer möglich.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="faq-question">Geht FlightBull auch offline?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body">
+              <p>Ja. Ohne Server läuft FlightBull komplett offline. Nur Online-Räume, Live-Lobby, Online-Liga und die Zuschauer-Anzeige brauchen deinen selbst gestarteten FlightBull-Server im eigenen WLAN.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="faq-question">Brauche ich ein Konto?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body">
+              <p>Nein. Es gibt keine Registrierung und keine Anmeldung. Spiele, Spieler, Statistiken, Coins und Backups bleiben standardmäßig lokal auf deinem Gerät.</p>
+            </div>
+          </details>
+          <details>
+            <summary><span class="faq-question">Läuft FlightBull auf Android und iPhone?</span><span class="faq-icon" aria-hidden="true"></span></summary>
+            <div class="faq-body">
+              <p>Die Handy-App ist derzeit für Android gebaut (ab Android 7.0) und noch nicht im Play Store. Eine iPhone-App gibt es nicht. Am PC läuft FlightBull als Desktop-App.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <a class="footer-brand" href="#top" aria-label="FlightBull, zum Seitenanfang">
+          <img src="assets/brand/flightbull-logo-white.svg" width="906" height="960" alt="">
+        </a>
+        <p class="footer-claim">Dart zählen, trainieren, gegen Bots spielen. Mit Kamera-Scoring. Gebaut von Lukas für den Dartabend mit Freunden.</p>
+        <nav class="footer-nav" aria-label="Fußzeile">
+          <a href="#funktionen">Funktionen</a>
+          <a href="#warum">Warum</a>
+          <a href="#galerie">Galerie</a>
+          <a href="#preise">Preise</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+      </div>
+
+      <div class="footer-status">
+        <p>Stand: Version 3.0, Dezember 2026.</p>
+        <p>FlightBull ist noch nicht im Play Store.</p>
+      </div>
+
+      <div class="footer-legal">
+        <p>© 2026 FlightBull. Ein Projekt von Lukas.</p>
+        <p>Profi-Bots sind Näherungswerte auf Basis öffentlicher Statistiken; keine Verbindung zu den genannten Spielern.</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <header class="lightbox-bar">
+        <h2 class="lightbox-title" id="lightbox-title">Start &amp; Daily Checkout</h2>
+        <div class="lightbox-tools">
+          <p class="lightbox-count" id="lightbox-count">01 / 07</p>
+          <button class="lightbox-close" type="button" data-lightbox-close>Schließen</button>
+        </div>
+      </header>
+      <div class="lightbox-stage">
+        <img class="lightbox-img" id="lightbox-img" src="assets/screenshots/01-start.png" alt="Startbildschirm von FlightBull mit Streak, Tagesziel, Daily Checkout, Auto-Scoring-Kachel und Modus-Auswahl.">
+      </div>
+      <footer class="lightbox-foot">
+        <button class="lightbox-nav" type="button" data-lightbox-prev>Zurück</button>
+        <button class="lightbox-nav" type="button" data-lightbox-next>Weiter</button>
+      </footer>
+    </div>
+  </dialog>
+</body>
+</html>
