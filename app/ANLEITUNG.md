@@ -1,7 +1,16 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.5) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.6) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.6
+
+Der frühere Reiter für Quoten-Tipps und alles, was nur dafür existierte, ist vollständig entfernt: die eigene Ansicht, die Bedienelemente im Spiel-Setup, Kontostand und Tagesbonus, der Verlauf, die Sonderlogik, Styles, Tests und die zugehörigen Store- und Hilfetexte. Die App hat jetzt **sechs Reiter** (Spielen, Turnier, Verlauf, Coach, Statistik, Einstellungen); die Tab-Leiste ist gleichmäßig verteilt und die übrige Bedienung bleibt unverändert. Alte gespeicherte Stände und Backups mit den früheren Zusatzfeldern werden beim Laden still ignoriert und führen zu keinem Fehler. Die Galerie hat 95 Seiten, die Store-Screenshots sind neu erzeugt. Version 4.6 (versionCode 29).
+
+### Was du in 4.6 kurz prüfen kannst
+1. **Reiter:** Unten sind es sechs Reiter ohne Lücke; der frühere Reiter ist weg, alle übrigen Seiten öffnen wie gewohnt.
+2. **Alte Daten:** Ein alter Spielstand oder ein altes Backup lässt sich weiter laden, ohne Fehlermeldung; die früheren Zusatzfelder tauchen nirgends auf.
+3. **Store & Galerie:** Die Store-Screenshots und die Galerie unter `app/designs/index.html` zeigen die App ohne den früheren Reiter und mit Version 4.6.
 
 ## Neu in Version 4.5
 
@@ -19,20 +28,20 @@ Runde für die installierte Android-App, ohne neue Spielfunktionen und ohne Desi
 Robustheits- und Textrunde ohne neue Funktionen und ohne entfernte Funktionen. Die App hält jetzt große Systemschrift (150 % und 200 %) bei 360 und 390 px aus: kein abgeschnittener Text, keine überlappenden Knöpfe, kein horizontaler Überlauf, alle wichtigen Aktionen bleiben erreichbar. Die Tab-Leiste scrollt nur, wenn sie wirklich nicht mehr passt, und rückt den aktiven Reiter ins Sichtfeld. Im Querformat (740 × 360) und auf Tablet/Desktop (820 × 1180, 1280 × 800) nutzen Start, Spiel, Statistik und Tabellen die Breite sinnvoll; Dialoge bleiben auf lesbare Breite begrenzt. Der Server komprimiert Text-Assets mit Gzip, dadurch ist die App bei langsamem Netz deutlich schneller bedienbar (Slow 4G: 8,1 s → 3,2 s). Sichtbare Texte sind klarer und einheitlicher (u. a. „ohne Elo“ statt „Unrated“, „Geist-Leg“, „Wurfbild-Aufzeichnung“, „Tages-Checkout“, „Serie“, „Beste Aufnahme“, Dezimalkomma); Bedeutung und Anrede bleiben gleich. Fokusringe, `aria-live`-Statusmeldungen und der dunkle Zustand bei `prefers-color-scheme` sind nachgezogen. Version 4.4 (versionCode 27).
 
 ### Was du in 4.4 kurz prüfen kannst
-1. **Große Schrift:** In den Android-Einstellungen die Schriftgröße auf 150 % oder 200 % stellen und Start, alle 7 Reiter sowie Erklärung, Wochenliga, Backup und Paywall öffnen – nichts wird abgeschnitten oder überlappt.
+1. **Große Schrift:** In den Android-Einstellungen die Schriftgröße auf 150 % oder 200 % stellen und Start, alle 6 Reiter sowie Erklärung, Wochenliga, Backup und Paywall öffnen – nichts wird abgeschnitten oder überlappt.
 2. **Querformat/Tablet:** Handy quer halten oder Tablet/Desktop öffnen – Start, X01-Spiel, Statistik und Dialoge bleiben lesbar, Dialoge werden nicht über die ganze Breite gezogen.
 3. **Tempo/Offline:** Bei langsamem Netz startet die App schneller; ein laufendes Spiel überlebt Neuladen und Offline-Gang als „Weiterspielen“.
 4. **Texte:** „ohne Elo“, „Geist-Leg“, „Tages-Checkout“, „Serie“, „Beste Aufnahme“ und Dezimalkomma sind durchgängig; keine Werbefloskeln oder doppelten Ausrufezeichen mehr.
 
 ## Neu in Version 4.3
 
-Design- und Feinschliff-Runde ohne neue Funktionen und ohne entfernte Funktionen. Die App ist ruhiger und besser lesbar: kleine Beschriftungen sind jetzt mindestens 13 px groß und in normaler Schreibweise statt gesperrter Großbuchstaben, die untere Tab-Leiste ist 13 px hoch beschriftet, und Texte brechen auch auf schmalen Handys (360 px) nicht mehr mitten in Wörtern oder lassen einzelne Wörter allein stehen (z. B. Daily-Titel, „am Zug“, „Replay →“, Trainingsplan-Knöpfe). Wurfbild (zweispaltige Liste ohne Scrollen), Leg-Verlauf (lesbare Achsen, zweispaltige Chips), Verlauf (Score bleibt zusammen), Coach, Wetten, Botkarten, Ich (Kamera-Status und Set-Knöpfe einzeilig) und die Zuschauer-Anzeige sind aufgeräumt; Rot bleibt sparsamer Akzent, Logo und Dartboard-Farben sind unverändert.
+Design- und Feinschliff-Runde ohne neue Funktionen und ohne entfernte Funktionen. Die App ist ruhiger und besser lesbar: kleine Beschriftungen sind jetzt mindestens 13 px groß und in normaler Schreibweise statt gesperrter Großbuchstaben, die untere Tab-Leiste ist 13 px hoch beschriftet, und Texte brechen auch auf schmalen Handys (360 px) nicht mehr mitten in Wörtern oder lassen einzelne Wörter allein stehen (z. B. Daily-Titel, „am Zug“, „Replay →“, Trainingsplan-Knöpfe). Wurfbild (zweispaltige Liste ohne Scrollen), Leg-Verlauf (lesbare Achsen, zweispaltige Chips), Verlauf (Score bleibt zusammen), Coach, Botkarten, Ich (Kamera-Status und Set-Knöpfe einzeilig) und die Zuschauer-Anzeige sind aufgeräumt; Rot bleibt sparsamer Akzent, Logo und Dartboard-Farben sind unverändert.
 
 Dialoge haben jetzt einen 48 px hohen Griff über die volle Breite und einen 48 × 48 px großen X-Knopf; schließen geht weiter über Griff, X, Zurück, Escape, Tippen daneben oder den Schließen-Knopf. Die Live-Lobby schließt ohne Netzwerkfehler. Der Kamera-Scorer zeigt ohne Dienst genau einen klaren Hinweis, die Handeingabe bleibt immer möglich; im Server-/Browser-Betrieb läuft die Abfrage über den Server, in der Offline-App im WLAN fragt die App den Scorer direkt. Version 4.3 (versionCode 26).
 
 ### Was du in 4.3 kurz prüfen kannst
 1. **Start, Verlauf, Statistik:** Daily-Titel und Scores ohne einzelne Wörter in der letzten Zeile; Wurfbild-Legende und Leg-Verlauf-Achsen lesbar.
-2. **Coach, Wetten, Botkarten, Ich:** Trainingsplan-Knöpfe einzeilig, „Offen“ nicht doppelt, Botkarten in normaler Schreibweise, Kamera-Status und Set-Knöpfe einzeilig.
+2. **Coach, Botkarten, Ich:** Trainingsplan-Knöpfe einzeilig, „Offen“ nicht doppelt, Botkarten in normaler Schreibweise, Kamera-Status und Set-Knöpfe einzeilig.
 3. **Dialoge und Zuschauer:** Griff und X groß genug zum Tippen, Sheet bleibt über der Tab-Leiste; `/zuschauer` auch bei 360 px lesbar.
 4. **Live-Lobby und Scorer:** Lobby schließen → Gast landet ohne Fehlermeldung in der Online-Übersicht; Scorer ohne Dienst → ein Hinweis, Handeingabe funktioniert.
 
@@ -42,7 +51,7 @@ Funktionstest der ganzen App mit Fehlerbehebungen, ohne neue Spielfunktionen: Fl
 
 ## Neu in Version 4.1
 
-Design-Politur auf Basis der 4.0-Screenshots – nur Oberfläche, keine Funktion und keine Logik entfernt. Ruhigere Hierarchie mit klarer Hauptaktion und Hauptzahl, entboxte Kacheln und Zeilen, saubere Abstände, keine unglücklichen Umbrüche bei 360 px (z. B. „Double‑Out“), Labels in normaler Schrift statt gesperrter Mini-Großbuchstaben. Rot bleibt sparsamer Akzent: Zug-Ende, Bust, „Nicht gelöst“ und das Wrapped-Motto sind jetzt dunkel mit weißem Text statt roter Vollflächen. Dialoge kommen als Bottom-Sheet von unten, Scores ticken sanft, Tab- und Moduswechsel haben kurze Übergänge, Wurf/Undo/Zugende geben kurze Haptik (wo Android es hergibt) – `prefers-reduced-motion` schaltet alles ab. Im Spiel steht die große Restzahl rechts, einfache Pad-Tasten zeigen nur eine Zahl, breite Statistik-Tabellen werden auf dem Handy zu lesbaren Karten. Alle 7 Reiter, Safe-Areas, Logo-SVGs und Funktionen bleiben unverändert.
+Design-Politur auf Basis der 4.0-Screenshots – nur Oberfläche, keine Funktion und keine Logik entfernt. Ruhigere Hierarchie mit klarer Hauptaktion und Hauptzahl, entboxte Kacheln und Zeilen, saubere Abstände, keine unglücklichen Umbrüche bei 360 px (z. B. „Double‑Out“), Labels in normaler Schrift statt gesperrter Mini-Großbuchstaben. Rot bleibt sparsamer Akzent: Zug-Ende, Bust, „Nicht gelöst“ und das Wrapped-Motto sind jetzt dunkel mit weißem Text statt roter Vollflächen. Dialoge kommen als Bottom-Sheet von unten, Scores ticken sanft, Tab- und Moduswechsel haben kurze Übergänge, Wurf/Undo/Zugende geben kurze Haptik (wo Android es hergibt) – `prefers-reduced-motion` schaltet alles ab. Im Spiel steht die große Restzahl rechts, einfache Pad-Tasten zeigen nur eine Zahl, breite Statistik-Tabellen werden auf dem Handy zu lesbaren Karten. Alle 6 Reiter, Safe-Areas, Logo-SVGs und Funktionen bleiben unverändert.
 
 ### Was Lukas auf dem Handy prüfen soll
 1. **Startseite (390 und 360 px):** Kacheln, Fortschritt (Streak/Tagesziel nebeneinander, Wochenliga eigene Zeile), Daily Checkout, Wrapped – nichts gequetscht, kein Wort mitten umbrochen.
@@ -50,12 +59,12 @@ Design-Politur auf Basis der 4.0-Screenshots – nur Oberfläche, keine Funktion
 3. **Zug-Ende / Bust / Nicht gelöst / Wrapped-Motto:** dunkler Screen, weißer WEITER-Balken mit rotem Ring, automatischer Weiterwechsel nach 4 Sekunden; Wrapped-Motto dunkel mit roter Oberkante.
 4. **Dialoge (z. B. Erklärung, Wochenliga, Einstellungen):** Sheet kommt von unten, Griff oben, Inhalt startet oben, Schließen gut erreichbar, unten sicher über der Systemleiste; auf Tablet/Desktop zentriert.
 5. **Statistik & Verlauf:** breite Tabellen als Karten ohne Abschneiden, KPI gut lesbar, Filter im Verlauf zweispaltig, Datum vollständig.
-6. **Botkarten, Coach, Turnier, Ich, Wetten:** ruhige Listen, 2×2-Filter, gesperrte Botkarten kompakt, Aktionen auf einer Linie, nichts unter 13 px.
+6. **Botkarten, Coach, Turnier, Ich:** ruhige Listen, 2×2-Filter, gesperrte Botkarten kompakt, Aktionen auf einer Linie, nichts unter 13 px.
 7. **System:** 3-Tasten- und Gesten-Navigation (Safe-Areas wie in 3.3), Zurück-Taste, Drehung, reduzierte Bewegung in den Android-Einstellungen (keine Animationen), Update über die alte Signatur.
 
 ## Neu in Version 4.0
 
-Ruhigeres, besser lesbares Design: Fließtext ab 16 px, nichts unter 13 px, jeder Knopf und jede Zeile mindestens 48 px hoch, die untere Tab-Leiste bleibt mit allen 7 Reitern gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Daily Checkout, Wrapped und der Kamera-Scorer sind ruhig darunter gruppiert. Alle Bildschirme haben klarere Abschnitte und mehr Abstand; alle Funktionen bleiben erhalten.
+Ruhigeres, besser lesbares Design: Fließtext ab 16 px, nichts unter 13 px, jeder Knopf und jede Zeile mindestens 48 px hoch, die untere Tab-Leiste bleibt mit allen 6 Reitern gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Daily Checkout, Wrapped und der Kamera-Scorer sind ruhig darunter gruppiert. Alle Bildschirme haben klarere Abschnitte und mehr Abstand; alle Funktionen bleiben erhalten.
 
 ## Was die App kann
 
@@ -79,7 +88,6 @@ Ruhigeres, besser lesbares Design: Fließtext ab 16 px, nichts unter 13 px, jede
 - **Gespielte Spiele mit Replay:** Jedes abgeschlossene Spiel liegt in **Verlauf** mit Datum, Modus, Spielern, Ergebnis und Average und lässt sich filtern. Ein Spiel öffnet sich als Wurf-für-Wurf-Replay mit Scheibe, Restscore, Running Average, Aufnahmenliste, Anfang/Ende, Vor/Zurück und Autoplay-Tempo.
 - **Erweiterte Statistik:** In **Statistik** gibt es pro Spieler und pro Dart-Set Filter nach Modus, Zeitraum und Gegner, eine Übersicht **Gestern / Diese Woche / Dieser Monat**, 3-Dart- und First-9-Average, Checkout-Quote, 180er und 140+, besten Leg, beste Aufnahme, Darts pro Leg, Bust-Rate, Tendenz über die letzten 5 und 20 Spiele, Vergleich zum eigenen Durchschnitt, Doppel-Quote pro Doppel und Trefferquote pro Zahl (1 bis 20 und Bull).
 - **Coach mit Lektionen:** 15 eigene Lektionen in fünf Stufen (Grundlagen, Punkte, Doppel, Checkout, Konstanz). Die ersten 5 sind frei, die übrigen 10 öffnet **FlightBull Pro** über einen eigenen Paywall-Bildschirm. Pro lässt sich in dieser Version lokal und kostenlos als Kennzeichen speichern; eine echte Zahlung soll später über den Store laufen. Jede Lektion hat Text, Tipp und eine direkt startbare Übung. Oben im Coach steht außerdem der **Trainingsplan aus eigenen Stats** (siehe Version 2.6).
-- **Coins-Wetten (nur Spielgeld):** Im Spiel-Setup und im Reiter **Wetten** setzt man Coins auf eigene Spiele, Bots oder Profi-Bot-Duelle. Die Quote entsteht aus der Elo-Stärke, die Auszahlung wird nach dem Spiel automatisch gutgeschrieben oder der Einsatz abgezogen. Der Verlauf und der Coin-Stand werden lokal gespeichert; bei 0 Coins gibt es einmal täglich +25 Coins. Es gibt kein Echtgeld, keine Store-Käufe und keine Werbung für Glücksspiel.
 - **Wurfbild-Aufzeichnung mit Verteilung:** In X01 und den Trainingsspielen (121, Around the Clock, Bob's 27, Catch 40, Shanghai) zeichnet die App auf Wunsch jeden eingetragenen Dart auf – nach Segment und Ring (Doppel, Einfach, Triple) oder als Fehlwurf. Das kostet keinen zusätzlichen Tipp. In **Statistik** siehst du eine Verteilung der getroffenen Segmente und die Trefferquote je Zahl.
 - **Leg-Verlauf:** Jedes Leg wird mit Darts, Average, Checkout-Quote und Dauer gespeichert. In **Statistik** gibt es eine Liste und eine Kurve über die Legs eines Matches.
 - **Handicap:** In X01 kannst du lokal und in Online-Räumen pro Spieler einen niedrigeren Startrest (z. B. 501 gegen 401) oder 0 bis 2 zusätzliche Darts vergeben. Im lokalen Setup schlägt die App außerdem automatisch eine Vorgabe aus dem Elo-Unterschied vor („Elo-Unterschied 180 → Vorgabe 90“: der Schwächere startet mit 90 Punkten weniger, also 411 statt 501). Der Vorschlag lässt sich an- und ausschalten; ohne Elo-Daten bleibt er leer. Spiele mit Handicap sind immer **ohne Elo**.
@@ -99,7 +107,7 @@ Ruhigeres, besser lesbares Design: Fließtext ab 16 px, nichts unter 13 px, jede
 - **Sitzungs-Abzeichen:** Erster 180er, drei Legs in Folge, bester Average und sauberer Checkout – sichtbar im Profil, ohne Online-Zwang.
 - **Mini-Ansicht:** Kleine, auch kopier- und teilbare Ansicht des letzten Spielstands, die über die Reiter hinweg sichtbar bleibt.
 - **Tages-Checkout:** Jeden Tag drei Checkout-Aufgaben (leicht, mittel, schwer), aus dem Datum erzeugt und für alle gleich – mit Eingabe oder Trainingsmodus, bester Route, Erklärung und Tages-Serie.
-- **Serie, Tagesziel und Wochenliga:** Serie für aktive Tage, einstellbares Tagesziel mit Fortschritt auf der Startseite, Wochenliga in fünf Stufen mit Auf- und Abstieg, Freunden aus der Online-Liga oder Bots sowie Serien-Schutz für 30 Coins.
+- **Serie, Tagesziel und Wochenliga:** Serie für aktive Tage, einstellbares Tagesziel mit Fortschritt auf der Startseite, Wochenliga in fünf Stufen mit Auf- und Abstieg, Freunden aus der Online-Liga oder Bots.
 - **Geist-Leg:** Der beste Leg pro Spieler, Modus und Dart-Set läuft im Spiel als Geist parallel mit – mit Restvergleich nach jedem Dart und Auswertung pro Aufnahme.
 - **Jahresrückblick (Wrapped):** Eigener Knopf auf der Startseite, sobald du in diesem Jahr mindestens 3 Spiele gespielt hast – und eine Karte unter **Statistik**. Bis zu 8 große Folien zum Durchblättern (bester Leg, häufigste Zahl, meiste 180er, Lieblingsdoppel, Lieblings-Bot, längste Serie, meistgespielter Modus, Jahresmotto), am Ende **Teilen als Bild** (Canvas-PNG, auf dem Handy über den Teilen-Dialog, sonst mit Download).
 - **Rekorde:** Unter **Statistik** eine Karte **Rekorde** mit den persönlichen Bestleistungen: bester Leg (wenigste Darts), bester 3-Dart-Average, bester Average eines Legs, meiste 180er in einem Leg, beste Doppelquote eines Legs (ab 2 Checkout-Versuchen), längster Checkout und meistgespielte Aufnahme. Jeder neue Rekord wird nach dem Spiel gefeiert („Neuer Rekord, 2 Darts besser als vorher“), mit Datum und altem Wert gespeichert und in einem kleinen Verlauf der letzten 10 Werte gezeigt. Dazu eine Bestenliste pro Modus und ein Teilen-Knopf.
@@ -192,7 +200,7 @@ Der Ton wurde im Browser mit Playwright über die echte WebAudio-Kette geprüft 
 - **Ton AN, aber kein neues bestes Leg:** Leg mit 9 Darts gegen einen bestehenden 5-Darts-Ghost → Ghost bleibt bei 5, kein Oszillator.
 
 ### Kurzer Selbsttest
-- **Backup-Roundtrip:** Export → Import als Datei und Import per Einfügen mit 5 Spielern, 21 Spielen, 432 Coins, Coach-Fortschritt, Pro, Trainingsplan, Ghosts, Abzeichen und Daily. Alle Daten kamen identisch zurück, Bestätigung und Toast stimmen.
+- **Backup-Roundtrip:** Export → Import als Datei und Import per Einfügen mit 5 Spielern, 21 Spielen, Coach-Fortschritt, Pro, Trainingsplan, Ghosts, Abzeichen und Daily. Alle Daten kamen identisch zurück, Bestätigung und Toast stimmen.
 - **Online-Pause mit Wiederverbindung:** Zwei Browser (Anna als Gastgeberin, Ben als Gast) mit echtem Server. Ben schließt die Seite → nach 6 Sekunden erscheint bei Anna „Ben ist offline. Das Spiel pausiert …“, die Wurfeingabe ist gesperrt, der Spielstand bleibt [501, 501]. Ben öffnet die Seite neu → die Sitzung wird automatisch wiederhergestellt, die Pause verschwindet; Annas nächster Dart (S20) kommt an (481). Raum danach gelöscht, keine offenen Räume.
 - **Zuschauer-Seite rein lesend:** `/zuschauer` hat 0 Eingabefelder, 0 Speicher-Schreibzugriffe und stellt nur GET-Anfragen an `/api/zuschauer/status`; leerer Zustand, Live-Anzeige, 180!-Markierung und Aktualisierung (Anna 121 → 81, Ben am Zug) funktionieren, kein Überlauf bei 390/1280 px, keine JS-Fehler.
 - **Testdateien:** lagen nur unter `/tmp`, nicht im Projekt. Der Server-Spielstand (`daten/daten.json`), die täglichen Sicherungen und alle echten Nutzerdaten blieben unverändert (Prüfsumme vor/nach dem Test gleich), Räume am Ende 0.
@@ -219,7 +227,7 @@ Der Finish-Vorschlag im Spiel bevorzugt jetzt die Doppel, die du laut deinem Ver
 Unter **Statistik** zeigt die Karte **Head-to-Head** die direkte Bilanz gegen einen Gegner aus deinen gespeicherten 1-gegen-1-Spielen: Siege, Niederlagen, Siegquote, Average beider Seiten, bestes Leg (Darts und Average) und die letzten direkten Spiele. Gegner wählst du über Chips; Menschen stehen vor Bots. Mehrspieler-, Team- und Trainingsspiele zählen nicht mit.
 
 ### Backup Export/Import
-Unter **Ich** (Einstellungen) exportiert **Backup exportieren** alle Daten als JSON-Datei (`flightbull-backup-JJJJ-MM-TT.json`) oder als Text in die Zwischenablage: Spieler, Spiele, Statistiken, Coins, Fortschritt, Einstellungen und laufendes Spiel. **Backup importieren** liest eine Datei oder eingefügten Text ein, zeigt eine Zusammenfassung und ersetzt nach Bestätigung alle Daten auf dem Gerät.
+Unter **Ich** (Einstellungen) exportiert **Backup exportieren** alle Daten als JSON-Datei (`flightbull-backup-JJJJ-MM-TT.json`) oder als Text in die Zwischenablage: Spieler, Spiele, Statistiken, Fortschritt, Einstellungen und laufendes Spiel. **Backup importieren** liest eine Datei oder eingefügten Text ein, zeigt eine Zusammenfassung und ersetzt nach Bestätigung alle Daten auf dem Gerät.
 
 ### Zuschauer-Link fürs große Display
 Läuft FlightBull auf dem Server (Port 3012), zeigt **Ich** die Karte **Zuschauer-Anzeige** mit Link und QR-Code (z. B. `http://192.168.1.20:3012/zuschauer`). Im laufenden Spiel findest du Link und QR-Code auch im Zahnrad-Menü. Öffne den Link auf TV oder Laptop im gleichen WLAN: Die Seite zeigt nur den Spielstand (Namen, Rest, Legs, letzte Aufnahme, 180!), aktualisiert jede Sekunde und hat keine Eingabefelder. Das klappt auch ganz ohne Internet. Im reinen Handy-Betrieb ohne Server oder in der APK erscheint statt des Links ein Hinweis auf den PC-Server.
@@ -237,13 +245,13 @@ Unter **Ich** schaltest du **Ton bei 180 und bestem Leg** ein oder aus. Standard
 
 ### Design-Pass: näher an der 3-Handy-Referenz
 
-Nur Layout, Abstände, Typografie und Kontrast wurden geändert – keine neuen Funktionen, keine Änderung an der Logik, Logo und Icons unverändert. Die Oberfläche bleibt flach: 1-px-Rahmen in Grau, Radius 2–4 px, Großbuchstaben-Labels mit Laufweite, große kondensierte Zahlen, dezentes dunkles Raster. In der UI gibt es nur Schwarz, Weiß und Rot (Rot unter ca. 10 % der Fläche); das Dartboard behält seine offiziellen Farben. Frühere grüne und goldene Akzente (Coach, Wetten, Liga, Daily gelöst, Geist, Replay, Bot-Karten) sind entfernt.
+Nur Layout, Abstände, Typografie und Kontrast wurden geändert – keine neuen Funktionen, keine Änderung an der Logik, Logo und Icons unverändert. Die Oberfläche bleibt flach: 1-px-Rahmen in Grau, Radius 2–4 px, Großbuchstaben-Labels mit Laufweite, große kondensierte Zahlen, dezentes dunkles Raster. In der UI gibt es nur Schwarz, Weiß und Rot (Rot unter ca. 10 % der Fläche); das Dartboard behält seine offiziellen Farben. Frühere grüne und goldene Akzente (Coach, Liga, Daily gelöst, Geist, Replay, Bot-Karten) sind entfernt.
 
 - **Start/Menü:** Kompakter Markenkopf mit kleinem Logo, **FLIGHTBULL** und Versionszeile **DART SCORER · V 2.5**. Darunter drei Fortschritts-Kacheln (Streak, Tagesziel, Wochenliga), die Daily-Checkout-Karte, der rote Auto-Scoring-Balken, das 2-Spalten-Raster **MODI** mit sechs flachen Kacheln (X01 mit rotem Balken links, Cricket, Training, Gruppenspiele, Online spielen, Bots & Karten), der Jahresrückblick-Einstieg und die Fußnote.
 - **Spiel vorbereiten:** Spielerzeilen mit Avatar-Kreis, Name, Wurfreihenfolge und großer Zahl rechts (501 oder BOT), aktive Zeile mit rotem Balken links; 2-Spalten-Bot-Katalog; Schalter als kleine Pillen (rot AN, grau AUS); der Start-Knopf ist ein voller roter Balken mit Unterzeile (Modus · Startwert · Spielerzahl).
 - **Spiel:** Kopf mit Modus-Titel, Match-Info-Zeile und rotem Status-Punkt (Lokal/Online); zwei große Score-Karten mit Name, riesiger Restzahl und letztem Wurf („Zuletzt …“); Dart-Fach-Reihe 1–4 mit Summe; 4-Spalten-Eingaberaster mit eckigen Tasten (1–20, Einfach/Doppel/Dreifach, 0, 25, 50, Undo); darunter die bisherige Aktionsleiste. Das Board bleibt in offiziellen Farben.
 - **Statistik:** Oben vier Kennzahl-Kacheln (**3-Dart-Average**, **First-9-Average**, **Doppel-Quote**, **Höchster Turn**), jeweils mit Vergleich gegen den häufigsten Gegner („vs. Bot Mittel …“). Die **Wurfbild-Heatmap** ist jetzt in offiziellen Boardfarben gehalten (helle getroffene Segmente, Ringe in Rot/Grün, weiße Zahlen am Außenring, Legende inkl. Bull-Anteil) statt weiß/rot. Danach Leg-Verlauf (weiße und rote Linie auf dunklem Raster), Elo-Rangliste, Rekorde, Wurf-Statistik, erweiterte Statistik, Jahresrückblick und Statistik pro Dart-Set.
-- **Alle weiteren Bereiche** (Daily Checkout, Rekorde, Bot-Karten, Live-Lobby, Wrapped, Zug-Ende, Turnier, Coach, Wetten, Ich, Verlauf, Replay, Online) nutzen dieselben Rahmen, Abstände, Karten und Großbuchstaben-Labels. Alle Aktionen und Daten bleiben unverändert.
+- **Alle weiteren Bereiche** (Daily Checkout, Rekorde, Bot-Karten, Live-Lobby, Wrapped, Zug-Ende, Turnier, Coach, Ich, Verlauf, Replay, Online) nutzen dieselben Rahmen, Abstände, Karten und Großbuchstaben-Labels. Alle Aktionen und Daten bleiben unverändert.
 
 ### Tests und Galerie
 
@@ -305,7 +313,7 @@ Du gibst die Darts über das Pad ein oder wirfst sie im **Trainingsmodus** auf d
 
 ### Streak, Tagesziel und Wochenliga
 
-Für jeden Spieler wird lokal gespeichert, an welchen Tagen er mindestens eine Aufnahme oder eine Trainingslektion gemacht hat. Daraus entsteht der **Streak** (Tage in Folge, mit Bestwert). Ein **Streak-Freeze** schützt einmal pro Kalenderwoche einen verpassten Tag und kostet 30 Coins; er ist nur möglich, wenn der Tag davor aktiv war und genug Coins vorhanden sind.
+Für jeden Spieler wird lokal gespeichert, an welchen Tagen er mindestens eine Aufnahme oder eine Trainingslektion gemacht hat. Daraus entsteht der **Streak** (Tage in Folge, mit Bestwert).
 
 Unter **Ich → Streak, Tagesziel & Wochenliga** stellst du Spieler, Ziel-Art und Ziel ein: **Darts**, **Legs**, **Lektionen** oder **Aufgaben** (z. B. 60 Darts, 1 Leg, 1 Lektion). Die Startseite zeigt den Fortschritt des Tages als Karte mit Prozentbalken.
 
@@ -338,10 +346,6 @@ Der Bereich **Statistik → Erweitert** filtert nach Spieler, Dart-Set, Modus, Z
 ### Coach und FlightBull Pro
 
 Der Reiter **Coach** enthält 15 Lektionen in den Stufen Grundlagen, Scoring, Doppel, Checkout und Konstanz. Die ersten 5 Lektionen sind frei, darunter „Doppel 16 in 10 Darts“, „Checkout 40 bis 60“ und „Streuung auf der 20“. Jede Lektion besteht aus einem kurzen Text, einem Tipp und einer Übung mit Trefferzähler und Auswertung. Die übrigen 10 Lektionen öffnen einen eigenen **Pro-Paywall-Bildschirm**. Da noch kein Bezahlsystem eingebaut ist, speichert **Pro lokal freischalten** ein lokales Kennzeichen; der Bildschirm sagt ehrlich, dass die Zahlung später über den Store laufen soll. Es gibt keine echte Zahlung.
-
-### Coins und Wetten
-
-Der Reiter **Wetten** und das **Wett-Tool** im Spiel-Setup arbeiten ausschließlich mit Coins (Start: 100). Vor einem Spiel setzt man Coins auf einen Spieler; die Quote wird aus der Elo-Stärke berechnet. Nach dem Spiel wird die Wette abgerechnet: Sieg bringt Einsatz × Quote, Niederlage kostet den Einsatz. Man kann nie mehr setzen, als man hat. Der Verlauf zeigt offene, gewonnene und verlorene Wetten; bei 0 Coins füllt ein täglicher Bonus von +25 Coins den Stand einmal pro Tag auf. Im Reiter **Wetten** kann man außerdem ein **Profi-Bot-Duell** auf 501 Double-Out starten und auf einen der beiden Profis setzen. Alles ist Spielgeld, lokal gespeichert und ohne Store-Kauf.
 
 ### Dartboard-Farben
 

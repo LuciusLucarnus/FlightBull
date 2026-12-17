@@ -329,12 +329,6 @@ const coachErledigt = {
   "d-16": { datum: "2026-12-12T19:05:00.000Z", typ: "darts", bestanden: true, treffer: 6, geschafft: 6, anzahl: 10, quote: 60 },
   "c-40-60": { datum: "2026-12-14T18:40:00.000Z", typ: "checkout", bestanden: true, treffer: 4, geschafft: 4, anzahl: 5, quote: 80 }
 };
-const wettVerlauf = [
-  { id: "w_smp_4", datum: "2026-12-16T17:05:00.000Z", spieler: "Luke Littler", gegner: "Luke Humphries", modus: "Profi-Bot-Duell", einsatz: 4, quote: 1.73, potenzial: 7, status: "offen", gewonnen: null, auszahlung: null, netto: null, abgerechnet: null },
-  { id: "w_smp_3", datum: "2026-12-15T20:35:00.000Z", spieler: "Anna", gegner: "Ida Eisern", modus: "501/301", einsatz: 7, quote: 2.0, potenzial: 14, status: "gewonnen", gewonnen: true, auszahlung: 14, netto: 7, abgerechnet: "2026-12-15T20:58:00.000Z" },
-  { id: "w_smp_2", datum: "2026-12-15T19:10:00.000Z", spieler: "Luke Humphries", gegner: "Luke Littler", modus: "Profi-Bot-Duell", einsatz: 5, quote: 2.37, potenzial: 12, status: "verloren", gewonnen: false, auszahlung: 0, netto: -5, abgerechnet: "2026-12-15T19:16:00.000Z" },
-  { id: "w_smp_1", datum: "2026-12-14T19:25:00.000Z", spieler: "Anna", gegner: "Ben", modus: "501/301", einsatz: 10, quote: 1.96, potenzial: 20, status: "gewonnen", gewonnen: true, auszahlung: 20, netto: 10, abgerechnet: "2026-12-14T19:52:00.000Z" }
-];
 /* ---------- 2.1: Daily Checkout, Aktivität, Tagesziel, Wochenliga, Ghosts ---------- */
 let daily = { ergebnisse: {}, serieBest: 0 };
 ["2026-12-12", "2026-12-13", "2026-12-14", "2026-12-15", "2026-12-16"].forEach(function (datum) {
@@ -396,13 +390,11 @@ const basis = {
   onlineLigen: onlineLigen,
   pro: { aktiv: false, seit: null },
   coach: { erledigt: coachErledigt },
-  wetten: { coins: 112, letzterBonus: null, verlauf: wettVerlauf },
   daily: daily,
   aktivitaet: aktivitaet,
   tagesziel: { spieler: "Anna", art: "darts", ziel: 60 },
   wochenliga: wochenliga,
-  ghosts: ghosts,
-  streakFreeze: { woche: "", tage: [] }
+  ghosts: ghosts
 };
 
 const daten = {

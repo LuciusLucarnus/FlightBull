@@ -6,7 +6,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.5";
+  const VERSION = "4.6";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -145,8 +145,6 @@
     },
     scorerStream: null,
     scorerLetzteId: null,
-    wett: { spieler: "", einsatz: "" },
-    wetten: { botA: "", botB: "", botWahl: "", botEinsatz: "" },
     coach: { ansicht: "liste", lektionId: null, uebung: null, ergebnis: null },
     daily: { ansicht: "liste", stufe: "leicht", darts: [], mult: 1, ergebnis: null },
     geistWahl: "",
@@ -392,13 +390,13 @@
       erledigt: coachRoh.erledigt && typeof coachRoh.erledigt === "object" && !Array.isArray(coachRoh.erledigt) ? coachRoh.erledigt : {}
     };
     daten.trainingsplan = L.normalisiereTrainingsplan(daten.trainingsplan);
-    daten.wetten = L.normalisiereWetten(daten.wetten);
+    delete daten.wetten;
     daten.daily = L.normalisiereDaily(daten.daily);
     daten.aktivitaet = L.normalisiereAktivitaet(daten.aktivitaet);
     daten.tagesziel = L.normalisiereTagesziel(daten.tagesziel);
     daten.wochenliga = L.normalisiereWochenliga(daten.wochenliga);
     daten.ghosts = L.normalisiereGhosts(daten.ghosts);
-    daten.streakFreeze = L.normalisiereStreakFreeze(daten.streakFreeze);
+    delete daten.streakFreeze;
     daten.botKarten = L.normalisiereBotKarten(daten.botKarten);
     daten.rekorde = L.rekordeBerechnen(daten.verlauf);
     daten.einstellungen.design = designGueltig(daten.einstellungen.design) || DESIGN_STANDARD;
@@ -3527,7 +3525,6 @@
     else if (S.tab === "turnier") html = turnierHtml();
     else if (S.tab === "verlauf") html = S.replay ? replayHtml() : verlaufHtml();
     else if (S.tab === "coach") html = coachHtml();
-    else if (S.tab === "wetten") html = wettenHtml();
     else if (S.tab === "statistik") html = statistikHtml();
     else html = einstellungenHtml();
     if (!grossAktiv && !S.aufwaermAktiv && S.miniAktiv && laufend) html += miniHtml(laufend);
@@ -3587,7 +3584,6 @@
       kameraStatus(true);
     }
     if (tab === "turnier") kameraStatus(false);
-    if (tab === "wetten") wettBonusAutomatisch(false);
     if (tab === "spiel") kameraStatus(true);
     if (tab === "spiel" && S.daten && S.daten.laufendesSpiel && S.daten.laufendesSpiel.autoScoring && S.daten.laufendesSpiel.sieger == null && !S.scorerStream) {
       scorerStatusHolen(false).then(function (st) { if (st) scorerStreamStarten(); });
@@ -4133,16 +4129,14 @@
   function fortschrittKarteHtml() {
     const name = aktiverSpielerName();
     const heute = heuteDatum();
-    const streak = L.streakBerechnen(S.daten.aktivitaet, name, heute, { freezes: S.daten.streakFreeze.tage });
+    const streak = L.streakBerechnen(S.daten.aktivitaet, name, heute);
     const ziel = L.tageszielFortschritt(S.daten, name, heute);
     const wl = L.wochenligaTabelle(S.daten, { woche: L.isoWoche(heute) });
-    const freeze = L.streakFreezeMoeglich(S.daten, name, heute);
     return '<div class="fb-fortschritt">' +
       '<div class="fb-fortschritt-spalte"><span class="fb-label">Serie</span><b>' + streak.aktuell + '</b><small>Tage in Folge' + (streak.best > streak.aktuell ? " · Bestwert " + streak.best : "") + '</small></div>' +
       '<div class="fb-fortschritt-spalte"><span class="fb-label">Tagesziel</span><b>' + ziel.wert + ' / ' + ziel.ziel + '</b><small>' + esc(ziel.artName) + ' · ' + esc(name) + '</small><div class="fb-balken"><i style="width:' + ziel.prozent + '%"></i></div></div>' +
       '<button type="button" class="fb-fortschritt-spalte fb-liga-mini" data-aktion="wochenliga-oeffnen"><span class="fb-label">Wochenliga</span><b>' + esc(wl.stufeName) + '</b><small>Platz ' + wl.eigene.platz + ' · ' + wl.eigene.punkte + ' Punkte</small></button>' +
-    '</div>' +
-    (freeze.moeglich ? '<div class="fb-freeze-zeile"><button type="button" class="knopf leise" data-aktion="freeze-anwenden">Serien-Schutz (' + freeze.kosten + ' Coins)</button></div>' : '');
+    '</div>';
   }
 
   function dailyKopfHtml(unter) {
@@ -4288,8 +4282,7 @@
     const name = aktiverSpielerName();
     const heute = heuteDatum();
     const fortschritt = L.tageszielFortschritt(S.daten, name, heute);
-    const streak = L.streakBerechnen(S.daten.aktivitaet, name, heute, { freezes: S.daten.streakFreeze.tage });
-    const freeze = L.streakFreezeMoeglich(S.daten, name, heute);
+    const streak = L.streakBerechnen(S.daten.aktivitaet, name, heute);
     const namen = (S.daten.namen || []).slice();
     if (name && namen.indexOf(name) < 0) namen.push(name);
     const spielerOpts = (namen.length ? namen : ["Du"]).map(function (n) {
@@ -4299,8 +4292,7 @@
       return '<option value="' + a.key + '"' + (a.key === tz.art ? " selected" : "") + '>' + esc(a.name) + '</option>';
     }).join("");
     return '<div class="karte fb-motivation"><span class="fb-label">Serie, Tagesziel &amp; Wochenliga</span><h2>Dein Tagesfortschritt</h2>' +
-      '<p class="hinweis">Serie: ' + streak.aktuell + ' Tage in Folge (Bestwert ' + streak.best + '). Ein Serien-Schutz bewahrt die Serie einmal pro Woche an einem verpassten Tag und kostet ' + L.STREAK_FREEZE_KOSTEN + ' Coins.</p>' +
-      (freeze.moeglich ? '<div class="knopfreihe"><button type="button" class="knopf gold klein" data-aktion="freeze-anwenden">Serien-Schutz für ' + esc(freeze.tag) + ' einsetzen (' + freeze.kosten + ' Coins)</button></div>' : '') +
+      '<p class="hinweis">Serie: ' + streak.aktuell + ' Tage in Folge (Bestwert ' + streak.best + ').</p>' +
       '<div class="fb-tagesziel-form">' +
         '<label class="feld"><span class="fb-label">Spieler</span><select id="tageszielSpieler" class="eingabe">' + spielerOpts + '</select></label>' +
         '<label class="feld"><span class="fb-label">Ziel-Art</span><select id="tageszielArt" class="eingabe">' + artOpts + '</select></label>' +
@@ -4343,7 +4335,7 @@
 
   function wrappedOeffnen() {
     const jahr = new Date().getFullYear();
-    const r = L.jahresrueckblick(S.daten.verlauf, S.daten.aktivitaet, jahr, { freezes: S.daten.streakFreeze.tage });
+    const r = L.jahresrueckblick(S.daten.verlauf, S.daten.aktivitaet, jahr);
     const folien = L.wrappedFolien(r);
     if (!folien.length) { toast("Noch keine Spiele in " + jahr + " – der Rückblick kommt mit dem ersten Spiel."); return; }
     S.wrapped = { daten: r, folien: folien, index: 0 };
@@ -5422,7 +5414,6 @@
           botLeiste("start") +
           '<p class="hinweis start-hinweis">Tippe 1 bis 8 Namen an und füge bei Bedarf Bots hinzu. Die Zahlen zeigen die Wurfreihenfolge.</p>' +
         "</div>" +
-        (istTeam ? "" : wettSetupHtml()) +
         '<div class="start-schritt">' +
           '<div class="schritt-kopf"><span class="schritt-nr" aria-hidden="true">2</span><h2>Regeln</h2></div>' +
           regel +
@@ -6358,26 +6349,6 @@
       return roh;
     });
     if (spieler.length < 2 || !spieler.some(function (p) { return !p.bot; })) return;
-    let wettPlatz = null;
-    if (!onlineAktiv() && S.wett && String(S.wett.einsatz == null ? "" : S.wett.einsatz).trim() !== "") {
-      const einsatz = Number(String(S.wett.einsatz).trim());
-      const namen = S.auswahl.map(function (p) { return p.name; });
-      const wahl = S.wett.spieler && namen.indexOf(S.wett.spieler) >= 0 ? S.wett.spieler : "";
-      if (!wahl) { toast("Bitte einen Spieler für die Wette wählen oder den Einsatz leeren."); return; }
-      if (!L.wettEinsatzGueltig(einsatz, S.daten.wetten.coins)) {
-        toast(!Number.isFinite(einsatz) || einsatz < 1 ? "Der Einsatz muss mindestens 1 Coin sein." : "Nicht genug Coins: Du kannst höchstens " + S.daten.wetten.coins + " Coins setzen.");
-        return;
-      }
-      const q = wettQuotenFuerNamen(namen).find(function (x) { return x.name === wahl; });
-      if (!q) { toast("Quote konnte nicht berechnet werden."); return; }
-      const res = L.wettPlatzieren(S.daten.wetten, {
-        spieler: wahl, einsatz: einsatz, quote: q.quote,
-        gegner: namen.filter(function (n) { return n !== wahl; }).join(", "),
-        modus: L.MODUS_NAME[modus] || modus
-      });
-      if (!res.ok) { toast(res.fehler); return; }
-      wettPlatz = res;
-    }
     let spiel;
     try {
       spiel = L.neuesSpiel({
@@ -6407,15 +6378,6 @@
       spiel.geistSpieler = geist.spieler;
     }
     spiel.autoScoring = !!S.scorerModus;
-    if (wettPlatz) {
-      spiel.wette = {
-        id: wettPlatz.wette.id, spieler: wettPlatz.wette.spieler, einsatz: wettPlatz.wette.einsatz,
-        quote: wettPlatz.wette.quote, potenzial: wettPlatz.wette.potenzial, abgerechnet: false
-      };
-      S.daten.wetten = wettPlatz.wetten;
-      S.wett = { spieler: "", einsatz: "" };
-      toast("Wette platziert: " + wettPlatz.wette.einsatz + " Coins auf " + wettPlatz.wette.spieler + " (Quote " + fmtZahl(wettPlatz.wette.quote, 2) + ").");
-    }
     const autoScoring = spiel.autoScoring;
     S.scorerModus = false;
     if (autoScoring) {
@@ -7240,7 +7202,6 @@
     const gewinner = spiel.spieler[spiel.sieger];
     const elo = eloVorschau(spiel);
     const modus = spiel.modus;
-    const wettErgebnisHtml = wettAbrechnenFuerSpiel(spiel);
     let kopf, zeilen;
     if (modus === "x01" || modus === "elimination") {
       kopf = "<tr><th>Spieler</th><th>Legs</th><th>Schnitt</th><th>Bestes</th><th>180</th><th>Finish</th><th>Elo</th></tr>";
@@ -7322,7 +7283,6 @@
       }))) +
       '<div class="stat-rahmen" style="margin-top:14px"><table class="statistik"><thead>' + kopf + "</thead><tbody>" + zeilen + "</tbody></table></div>" +
       abzeichenHtml +
-      wettErgebnisHtml +
       geistErgebnisHtml(spiel) +
       '<div class="knopfreihe">' + (imOnline ? onlineKnoepfe + '<button type="button" class="knopf" data-aktion="ergebnis-teilen">Teilen</button>' : lokalKnoepfe) + "</div>",
       false,
@@ -8630,7 +8590,7 @@
 
   function backupKarteHtml() {
     return '<div class="karte fb-backup-karte"><h2>Backup</h2>' +
-      '<p class="hinweis">Alle Daten als Datei sichern und auf einem anderen Gerät wieder einlesen: Spieler, Spiele, Statistiken, Coins, Fortschritt, Einstellungen und laufendes Spiel.</p>' +
+      '<p class="hinweis">Alle Daten als Datei sichern und auf einem anderen Gerät wieder einlesen: Spieler, Spiele, Statistiken, Fortschritt, Einstellungen und laufendes Spiel.</p>' +
       '<div class="knopfreihe" style="margin-top:12px">' +
         '<button type="button" class="knopf gold" data-aktion="backup-export">Backup exportieren</button>' +
         '<button type="button" class="knopf" data-aktion="backup-import">Backup importieren</button>' +
@@ -8642,7 +8602,7 @@
     const text = JSON.stringify(bak, null, 2);
     modal(
       '<p class="ueber">Backup</p><h2>Alle Daten exportieren</h2>' +
-      '<p class="hinweis">Enthält ' + (S.daten.namen || []).length + ' Spieler, ' + (S.daten.verlauf || []).length + ' Spiele, Statistiken, Coins, Fortschritt, Einstellungen und das laufende Spiel.</p>' +
+      '<p class="hinweis">Enthält ' + (S.daten.namen || []).length + ' Spieler, ' + (S.daten.verlauf || []).length + ' Spiele, Statistiken, Fortschritt, Einstellungen und das laufende Spiel.</p>' +
       '<textarea class="eingabe fb-backup-text" id="backupText" aria-label="Backup-Text" rows="5" readonly>' + esc(text) + '</textarea>' +
       '<div class="knopfreihe">' +
         '<button type="button" class="knopf gold" data-aktion="backup-datei">Als Datei speichern</button>' +
@@ -8773,8 +8733,8 @@
     const datumText = info.exportiert ? datum(info.exportiert, true) : "unbekanntem Datum";
     modal(
       '<p class="ueber">Backup importieren</p><h2>Alle Daten ersetzen?</h2>' +
-      '<p class="hinweis">Backup vom ' + esc(datumText) + ' · ' + (info.spieler || 0) + ' Spieler · ' + (info.spiele || 0) + ' Spiele' + (info.coins != null ? ' · ' + info.coins + ' Coins' : '') + '.</p>' +
-      '<p class="hinweis">Alle Spieler, Spiele, Statistiken, Coins und Fortschritte auf diesem Gerät werden durch das Backup ersetzt.</p>' +
+      '<p class="hinweis">Backup vom ' + esc(datumText) + ' · ' + (info.spieler || 0) + ' Spieler · ' + (info.spiele || 0) + ' Spiele.</p>' +
+      '<p class="hinweis">Alle Spieler, Spiele, Statistiken und Fortschritte auf diesem Gerät werden durch das Backup ersetzt.</p>' +
       '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="modal-zu">Abbrechen</button>' +
       '<button type="button" class="knopf gold" data-aktion="backup-uebernehmen">Backup einlesen</button></div>',
       true
@@ -8911,7 +8871,7 @@
         '<small>' + (pro ? "Pro ist lokal aktiv – alle Coach-Lektionen sind offen. Kein Echtgeld, keine Zahlung." : "Pro ist aus. Die fünf freien Coach-Lektionen sind offen; Pro lässt sich lokal zum Testen einschalten.") + '</small></div>' +
         '<button type="button" class="schalter ' + (pro ? "an" : "") + '" data-aktion="ich-pro-toggle" aria-pressed="' + pro + '" aria-label="FlightBull Pro lokal"><span class="punkt"></span>' + (pro ? "An" : "Aus") + '</button></div>' +
       '<div class="fb-option"><div class="fb-option-text"><strong>Alle Daten zurücksetzen</strong>' +
-        '<small>Löscht Spieler, Spiele, Statistiken, Coins, Fortschritt, Karten und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</small></div>' +
+        '<small>Löscht Spieler, Spiele, Statistiken, Fortschritt, Karten und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</small></div>' +
         '<button type="button" class="knopf rot klein" data-aktion="ich-reset">Zurücksetzen</button></div>' +
       '</div>';
   }
@@ -9112,7 +9072,6 @@
     }
     if (S.h2hGegner === alt) S.h2hGegner = neu;
     if (S.eingabeName === alt) S.eingabeName = neu;
-    if (S.wett && S.wett.spieler === alt) S.wett.spieler = neu;
     if (S.wrapped) S.wrapped = null;
     S.rekorde = null;
     speichern();
@@ -9384,7 +9343,6 @@
       { name: eigener, bot: false, stufe: 0 },
       { name: p.bot, bot: true, stufe: info ? info.stufe : 3 }
     ];
-    S.wett = { spieler: "", einsatz: "" };
     S.coach.ansicht = "liste";
     S.coach.lektionId = null;
     S.tab = "spiel";
@@ -9394,239 +9352,6 @@
     speichern();
     spielStarten();
     S.eloAktiv = eloVorher;
-  }
-
-  /* ---------- Coins & Wetten ---------- */
-
-  function wettBonusAutomatisch(mitToast) {
-    if (!S.daten) return false;
-    const r = L.wettBonusPruefen(S.daten.wetten);
-    if (!r.ok) return false;
-    S.daten.wetten = r.wetten;
-    speichern();
-    if (mitToast !== false) toast("Tagesbonus: +" + r.bonus + " Coins.");
-    return true;
-  }
-
-  function wettQuotenFuerNamen(namen) {
-    const elo = {};
-    try {
-      const b = L.eloBerechnen(S.daten.verlauf || []);
-      if (b && b.spieler) Object.keys(b.spieler).forEach(function (n) { elo[n] = b.spieler[n].elo; });
-    } catch (e) {}
-    return L.wettQuoten((namen || []).map(function (n) {
-      return { name: n, elo: elo[n] != null ? elo[n] : L.eloStart(n) };
-    }));
-  }
-
-  function wettSetupHtml() {
-    if (!S.daten || !S.daten.wetten) return "";
-    const coins = S.daten.wetten.coins;
-    const namen = S.auswahl.map(function (p) { return p.name; });
-    if (namen.length < 2) return "";
-    const quotes = wettQuotenFuerNamen(namen);
-    const w = S.wett || (S.wett = { spieler: "", einsatz: "" });
-    if (w.spieler && namen.indexOf(w.spieler) < 0) w.spieler = "";
-    const wahlQ = quotes.find(function (q) { return q.name === w.spieler; });
-    const einsatz = Number(w.einsatz);
-    const gueltig = L.wettEinsatzGueltig(einsatz, coins);
-    const pot = wahlQ && gueltig ? Math.round(einsatz * wahlQ.quote) : null;
-    return '<div class="start-schritt wett-setup"><div class="schritt-kopf"><span class="schritt-nr" aria-hidden="true">W</span><h2>Wette <small class="legende-klein">(nur Coins)</small></h2></div>' +
-      '<p class="hinweis">Setze vor dem Spiel Coins auf einen Spieler. Die Quote entsteht aus der Elo-Stärke der Spieler. Kein Echtgeld, keine Store-Käufe.</p>' +
-      '<div class="wett-coins-zeile"><span class="wett-coins-chip">Coins: <b>' + coins + '</b></span><span class="legende-klein">Start 100 · bei 0 einmal täglich +25</span></div>' +
-      '<div class="chips wett-spieler-chips">' + quotes.map(function (q) {
-        const an = w.spieler === q.name;
-        return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-spieler" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + fmtZahl(q.quote, 2) + '</small></button>';
-      }).join("") + '</div>' +
-      '<div class="wett-einsatz-zeile"><label class="filter-feld"><span>Einsatz in Coins</span>' +
-        '<input id="wettEinsatz" class="eingabe" type="number" min="1" max="' + coins + '" step="1" inputmode="numeric" placeholder="z. B. 10" value="' + esc(w.einsatz) + '"' + (coins <= 0 ? " disabled" : "") + '></label>' +
-        '<div class="wett-quick">' + [5, 10, 25, 50].map(function (n) {
-          return '<button type="button" class="knopf leise klein" data-aktion="wett-einsatz-quick" data-wert="' + n + '"' + (coins < n ? " disabled" : "") + '>' + n + '</button>';
-        }).join("") + '<button type="button" class="knopf leise klein" data-aktion="wett-einsatz-quick" data-wert="alle"' + (coins <= 0 ? " disabled" : "") + '>Alles</button></div></div>' +
-      '<div class="wett-potenzial" data-wett-potenzial>' + (wahlQ
-        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wahlQ.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
-        : 'Wähle einen Spieler für die Wette – oder starte ohne Wette.') + '</div>' +
-      (coins <= 0 ? '<p class="hinweis">Dein Coin-Stand ist 0. Unter „Wetten“ bekommst du einmal täglich +25 Coins.</p>' : '') +
-    '</div>';
-  }
-
-  function wettAbrechnenFuerSpiel(spiel) {
-    if (!spiel || !spiel.wette || spiel.wette.abgerechnet || spiel.sieger == null || !S.daten) return "";
-    const sieger = spiel.spieler[spiel.sieger];
-    if (!sieger) return "";
-    const gewonnen = sieger.name === spiel.wette.spieler;
-    const r = L.wettAbrechnen(S.daten.wetten, spiel.wette.id, gewonnen);
-    if (!r.ok) { spiel.wette.abgerechnet = true; return ""; }
-    S.daten.wetten = r.wetten;
-    let bonus = 0;
-    if (S.daten.wetten.coins <= 0) {
-      const b = L.wettBonusPruefen(S.daten.wetten);
-      if (b.ok) { S.daten.wetten = b.wetten; bonus = b.bonus; }
-    }
-    spiel.wette.abgerechnet = true;
-    spiel.wette.gewonnen = gewonnen;
-    spiel.wette.auszahlung = r.auszahlung;
-    spiel.wette.netto = r.wette.netto;
-    spiel.wette.bonus = bonus;
-    speichern();
-    return '<div class="wett-ergebnis ' + (gewonnen ? "gewonnen" : "verloren") + '"><span class="fb-label">WETTE ' + (gewonnen ? "GEWONNEN" : "VERLOREN") + '</span>' +
-      '<p><strong>' + esc(spiel.wette.spieler) + '</strong> · Einsatz ' + spiel.wette.einsatz + ' Coins · Quote ' + fmtZahl(spiel.wette.quote, 2) + '</p>' +
-      '<p>' + (gewonnen ? 'Auszahlung: <b>+' + r.auszahlung + ' Coins</b> (Netto +' + r.wette.netto + ')' : 'Auszahlung: 0 Coins (Einsatz verloren)') +
-      ' · Neuer Stand: <b>' + S.daten.wetten.coins + ' Coins</b>' + (bonus ? ' · Tagesbonus +' + bonus + ' Coins' : '') + '</p></div>';
-  }
-
-  function wettPotenzialTextAktualisieren() {
-    if (!S.daten || !S.daten.wetten) return;
-    const coins = S.daten.wetten.coins;
-    const w = S.wett || {};
-    const namen = S.auswahl.map(function (p) { return p.name; });
-    const quotes = namen.length >= 2 ? wettQuotenFuerNamen(namen) : [];
-    const wq = quotes.find(function (q) { return q.name === w.spieler; });
-    const einsatz = Number(w.einsatz);
-    const ok = L.wettEinsatzGueltig(einsatz, coins);
-    $$("[data-wett-potenzial]").forEach(function (el) {
-      el.innerHTML = wq
-        ? (ok ? 'Mögliche Auszahlung: <b>' + Math.round(einsatz * wq.quote) + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wq.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
-        : 'Wähle einen Spieler für die Wette – oder starte ohne Wette.';
-    });
-    const ws = S.wetten || {};
-    const bq = L.wettQuoten([{ name: ws.botA, elo: L.eloStart(ws.botA) }, { name: ws.botB, elo: L.eloStart(ws.botB) }]).find(function (q) { return q.name === ws.botWahl; });
-    const bE = Number(ws.botEinsatz);
-    const bOk = L.wettEinsatzGueltig(bE, coins);
-    $$("[data-wett-bot-potenzial]").forEach(function (el) {
-      el.innerHTML = bq
-        ? (bOk ? 'Mögliche Auszahlung: <b>' + Math.round(bE * bq.quote) + ' Coins</b> (Einsatz ' + bE + ' × Quote ' + fmtZahl(bq.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
-        : 'Wähle einen Profi-Bot für die Wette.';
-    });
-  }
-
-  function wettSpielerWaehlen(name) {
-    if (!S.wett) S.wett = { spieler: "", einsatz: "" };
-    S.wett.spieler = S.wett.spieler === name ? "" : name;
-    render();
-  }
-
-  function wettEinsatzSetzen(wert) {
-    if (!S.wett) S.wett = { spieler: "", einsatz: "" };
-    const coins = S.daten.wetten.coins;
-    if (wert === "alle") S.wett.einsatz = coins > 0 ? String(coins) : "";
-    else S.wett.einsatz = String(Math.max(1, Math.min(coins, Number(wert) || 1)));
-    render();
-  }
-
-  function wettenHtml() {
-    const w = S.daten.wetten;
-    const pro = L.proBots();
-    const ws = S.wetten || (S.wetten = { botA: "", botB: "", botWahl: "", botEinsatz: "" });
-    if (!ws.botA || !pro.some(function (b) { return b.name === ws.botA; })) ws.botA = pro[0] ? pro[0].name : "";
-    if (!ws.botB || !pro.some(function (b) { return b.name === ws.botB; }) || ws.botB === ws.botA) {
-      const alt = pro.find(function (b) { return b.name !== ws.botA; });
-      ws.botB = alt ? alt.name : ws.botA;
-    }
-    if (!ws.botWahl || (ws.botWahl !== ws.botA && ws.botWahl !== ws.botB)) ws.botWahl = ws.botA;
-    const quotes = L.wettQuoten([{ name: ws.botA, elo: L.eloStart(ws.botA) }, { name: ws.botB, elo: L.eloStart(ws.botB) }]);
-    const wahlQ = quotes.find(function (q) { return q.name === ws.botWahl; }) || quotes[0];
-    const einsatz = Number(ws.botEinsatz);
-    const laeuft = S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger == null;
-    const gueltig = L.wettEinsatzGueltig(einsatz, w.coins) && ws.botA !== ws.botB && !!wahlQ;
-    const pot = wahlQ && gueltig ? Math.round(einsatz * wahlQ.quote) : null;
-    const botOpts = function (wert) {
-      return pro.map(function (b) { return '<option value="' + esc(b.name) + '"' + (b.name === wert ? " selected" : "") + '>' + esc(b.name) + '</option>'; }).join("");
-    };
-    const botChips = quotes.map(function (q) {
-      const an = ws.botWahl === q.name;
-      return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-bot-wahl" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + fmtZahl(q.quote, 2) + '</small></button>';
-    }).join("");
-    const heute = L.tagDatum(new Date());
-    const bonusMoeglich = w.coins <= 0 && w.letzterBonus !== heute;
-    const duelHtml = '<div class="karte wett-duell-karte"><span class="fb-label">Profi-Bot-Duell</span><h2>Wette auf ein Duell zweier Profis</h2>' +
-      '<p class="hinweis">Wähle zwei Profi-Bots. Das Duell wird auf 501 mit Double-Out automatisch gespielt. Du setzt vorher Coins auf einen der beiden. Die Werte der Profi-Bots beruhen auf öffentlichen Statistiken und sind Näherungen.</p>' +
-      '<div class="wett-bot-wahl"><label class="filter-feld"><span>Profi-Bot A</span><select id="wettBotA" class="eingabe">' + botOpts(ws.botA) + '</select></label>' +
-        '<span class="wett-vs">gegen</span>' +
-        '<label class="filter-feld"><span>Profi-Bot B</span><select id="wettBotB" class="eingabe">' + botOpts(ws.botB) + '</select></label></div>' +
-      '<div class="wett-bot-werte">' + pro.filter(function (b) { return b.name === ws.botA || b.name === ws.botB; }).sort(function (a, b) { return a.name === ws.botA ? -1 : 1; }).map(function (b) {
-        return '<span class="wett-bot-info"><strong>' + esc(b.name) + '</strong> Ø ' + fmtZahl(b.avg, 1) + ' · Checkout ' + fmtZahl(b.checkoutQuote, 1) + ' % · 180er/Leg ' + fmtZahl(b.rate180, 3) + (b.naeherung ? ' ≈' : '') + '</span>';
-      }).join("") + '</div>' +
-      '<div class="chips wett-spieler-chips">' + botChips + '</div>' +
-      '<div class="wett-einsatz-zeile"><label class="filter-feld"><span>Einsatz in Coins</span><input id="wettBotEinsatz" aria-label="Einsatz in Coins gegen Bot" class="eingabe" type="number" min="1" max="' + w.coins + '" step="1" inputmode="numeric" placeholder="z. B. 10" value="' + esc(ws.botEinsatz) + '"' + (w.coins <= 0 ? " disabled" : "") + '></label>' +
-        '<div class="wett-quick">' + [5, 10, 25, 50].map(function (n) { return '<button type="button" class="knopf leise klein" data-aktion="wett-bot-einsatz-quick" data-wert="' + n + '"' + (w.coins < n ? " disabled" : "") + '>' + n + '</button>'; }).join("") +
-        '<button type="button" class="knopf leise klein" data-aktion="wett-bot-einsatz-quick" data-wert="alle"' + (w.coins <= 0 ? " disabled" : "") + '>Alles</button></div></div>' +
-      '<div class="wett-potenzial" data-wett-bot-potenzial>' + (wahlQ
-        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wahlQ.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + w.coins + ' Coins.')
-        : 'Wähle einen Profi-Bot für die Wette.') + '</div>' +
-      (laeuft ? '<p class="hinweis">Es läuft noch ein Spiel. Beende es zuerst, bevor du ein Profi-Bot-Duell startest.</p>' : "") +
-      '<div class="knopfreihe"><button type="button" class="knopf gold gross" data-aktion="wett-bot-duell"' + (!gueltig || laeuft ? " disabled" : "") + '>Duell starten &amp; setzen</button></div>' +
-      '<p class="legende-klein">Kein Echtgeld: Die Coins sind reines Spielgeld und werden nur lokal gespeichert. Keine Auszahlung, kein Store-Kauf, kein Glücksspiel.</p>' +
-    '</div>';
-    const verlauf = w.verlauf || [];
-    const verlaufHtml = '<div class="karte wett-verlauf-karte"><div class="fb-label">Wettverlauf</div><h2>Deine Wetten</h2>' +
-      (verlauf.length ? '<div class="wett-verlauf">' + verlauf.slice(0, 40).map(function (x) {
-        const status = x.status === "gewonnen" ? "gewonnen" : x.status === "verloren" ? "verloren" : "offen";
-        const statusText = status === "gewonnen" ? "Gewonnen" : status === "verloren" ? "Verloren" : "Offen";
-        const detail = status === "offen"
-          ? 'Mögliche Auszahlung <span class="wv-betrag">' + (x.potenzial != null ? x.potenzial : Math.round(x.einsatz * x.quote)) + ' Coins</span>'
-          : (status === "gewonnen" ? 'Auszahlung <span class="wv-betrag">+' + x.auszahlung + ' Coins</span> · Netto <span class="wv-betrag">+' + x.netto + '</span>' : 'Auszahlung <span class="wv-betrag">0 Coins</span> · Netto <span class="wv-betrag">' + x.netto + '</span>');
-        return '<div class="wett-verlauf-zeile"><span class="wett-status ' + status + '">' + statusText + '</span>' +
-          '<span class="wett-v-text"><strong>' + esc(x.spieler) + '</strong>' + (x.gegner ? " gegen " + esc(x.gegner) : "") + (x.modus ? " · " + esc(x.modus) : "") +
-            '<small>' + esc(datum(x.datum, true)) + ' · Einsatz ' + x.einsatz + ' Coins · Quote ' + fmtZahl(x.quote, 2) + '</small></span>' +
-          '<span class="wett-v-ergebnis">' + detail + '</span></div>';
-      }).join("") + '</div>' : '<p class="hinweis">Noch keine Wetten. Setze im Spiel-Setup oder oben bei einem Profi-Bot-Duell Coins.</p>') +
-    '</div>';
-    return '<section class="wetten"><div class="hero"><p class="ueber">Wetten · nur Spielgeld</p><h1>Coins &amp; Quoten</h1>' +
-      '<p class="unter">Setze Coins auf eigene Spiele zwischen Freunden, gegen Bots oder auf Profi-Bot-Duelle. Quoten entstehen aus der Elo-Stärke. Kein Echtgeld, keine echten Zahlungen, kein Glücksspiel.</p></div>' +
-      '<div class="karte wett-stand-karte"><div class="wett-stand"><span class="fb-label">Dein Coin-Stand</span><b class="wett-coins-gross">' + w.coins + '</b><small>Coins · lokal auf diesem Gerät gespeichert</small></div>' +
-        '<div class="wett-stand-regeln"><p><strong>So funktioniert es:</strong> Einsatz vor dem Spiel, Auszahlung nach dem Spiel (Einsatz × Quote bei Sieg, sonst 0). Du kannst nie mehr setzen, als du hast.</p>' +
-        '<p class="legende-klein">Start: 100 Coins · Bei 0 Coins füllt ein täglicher Bonus von +' + L.WETT_BONUS + ' Coins einmal pro Tag wieder auf.' + (bonusMoeglich ? ' <button type="button" class="knopf gold klein" data-aktion="wett-bonus">Tagesbonus abholen</button>' : (w.coins <= 0 ? ' Heute wurde der Bonus schon abgeholt.' : '')) + '</p></div></div>' +
-      duelHtml +
-      '<div class="karte wett-eigene-karte"><span class="fb-label">Eigene Spiele</span><h2>Wette auf dein eigenes Spiel</h2>' +
-        '<p class="hinweis">Zwischen Freunden oder gegen Bots: Wähle im Spiel-Setup unter „Wette“ einen Spieler und einen Einsatz. Die Wette wird beim Spielstart abgezogen und nach dem Spiel automatisch abgerechnet.</p>' +
-        '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="wett-zum-spiel">Zum Spiel-Setup</button></div></div>' +
-      verlaufHtml +
-      '<div class="karte wett-regeln-karte"><span class="fb-label">Regeln</span><h2>Nur Coins – kein Echtgeld</h2><ul class="wett-regeln">' +
-        '<li>Coins sind reines Spielgeld ohne Geldwert. Es gibt keine Einzahlung, keine Auszahlung und keine Store-Käufe.</li>' +
-        '<li>Quoten werden aus der Stärke (Elo) der Spieler berechnet: Stärkere haben eine niedrigere Quote, Außenseiter eine höhere.</li>' +
-        '<li>Du kannst nicht mehr setzen, als dein Coin-Stand erlaubt. Einsätze sind ganze Coins ab 1.</li>' +
-        '<li>Gewinn: Einsatz × Quote wird gutgeschrieben. Verlust: Der Einsatz ist weg. Bei 0 Coins gibt es einmal täglich +' + L.WETT_BONUS + ' Coins.</li>' +
-        '<li>Das ist kein Glücksspiel und keine Werbung dafür. Alles läuft offline und lokal.</li>' +
-      '</ul></div></section>';
-  }
-
-  function wettBotDuellStarten() {
-    const ws = S.wetten;
-    if (!ws) return;
-    if (S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger == null) { toast("Bitte erst das laufende Spiel beenden."); return; }
-    if (!ws.botA || !ws.botB || ws.botA === ws.botB) { toast("Bitte zwei verschiedene Profi-Bots wählen."); return; }
-    const quotes = L.wettQuoten([{ name: ws.botA, elo: L.eloStart(ws.botA) }, { name: ws.botB, elo: L.eloStart(ws.botB) }]);
-    const wahl = quotes.find(function (q) { return q.name === ws.botWahl; });
-    if (!wahl) { toast("Bitte einen Profi-Bot für die Wette wählen."); return; }
-    const einsatz = Math.floor(Number(ws.botEinsatz));
-    const gegner = wahl.name === ws.botA ? ws.botB : ws.botA;
-    const res = L.wettPlatzieren(S.daten.wetten, { spieler: wahl.name, einsatz: einsatz, quote: wahl.quote, gegner: gegner, modus: "Profi-Bot-Duell" });
-    if (!res.ok) { toast(res.fehler); return; }
-    let spiel;
-    try {
-      spiel = L.neuesSpiel({
-        modus: "x01", start: 501, doubleOut: true, doubleIn: false, legs: 1, elo: false,
-        spieler: [{ name: ws.botA, bot: true, stufe: 3 }, { name: ws.botB, bot: true, stufe: 3 }]
-      });
-    } catch (e) { toast(e.message); return; }
-    spiel.botDuell = true;
-    spiel.dartSet = undefined;
-    spiel.wette = { id: res.wette.id, spieler: res.wette.spieler, einsatz: res.wette.einsatz, quote: res.wette.quote, potenzial: res.wette.potenzial, abgerechnet: false };
-    S.daten.wetten = res.wetten;
-    S.wetten.botEinsatz = "";
-    S.daten.laufendesSpiel = spiel;
-    S.undo = [];
-    S.grossAnzeige = false;
-    S.tab = "spiel";
-    S.startAnsicht = "home";
-    S.kategorie = null;
-    S.mult = 1;
-    sprachReset();
-    speichern();
-    render();
-    try { window.scrollTo(0, 0); } catch (e) {}
-    toast("Profi-Bot-Duell läuft · Wette auf " + res.wette.spieler + " (Quote " + fmtZahl(res.wette.quote, 2) + ").");
   }
 
   /* ---------- Aktionen ---------- */
@@ -10435,15 +10160,6 @@
       try { window.scrollTo(0, 0); } catch (e) {}
       return;
     }
-    if (a === "freeze-anwenden") {
-      const r = L.streakFreezeAnwenden(S.daten, aktiverSpielerName(), heuteDatum());
-      if (!r.ok) { toast(r.grund || "Serien-Schutz nicht möglich."); return; }
-      S.daten = r.daten;
-      speichern();
-      render();
-      toast("Serien-Schutz aktiv: " + r.tag + " geschützt (−" + r.kosten + " Coins).");
-      return;
-    }
     if (a === "wochenliga-oeffnen") { modal(wochenligaHtml(), true, true); return; }
     if (a === "tagesziel-speichern" || a === "tagesziel-quick") {
       const tzAlt = L.normalisiereTagesziel(S.daten.tagesziel);
@@ -10489,19 +10205,6 @@
     if (a === "live-ende") { liveEnde(); return; }
     if (a === "live-antwort") { liveAntwort(Number(el.dataset.wert)); return; }
     if (a === "live-verlassen") { await liveVerlassen(); return; }
-
-    if (a === "wett-spieler") { wettSpielerWaehlen(el.dataset.wert); return; }
-    if (a === "wett-einsatz-quick") { wettEinsatzSetzen(el.dataset.wert); return; }
-    if (a === "wett-bonus") { if (wettBonusAutomatisch(true)) render(); else toast("Der Tagesbonus wurde heute schon abgeholt."); return; }
-    if (a === "wett-bot-wahl") { S.wetten.botWahl = el.dataset.wert; render(); return; }
-    if (a === "wett-bot-einsatz-quick") {
-      const coins = S.daten.wetten.coins;
-      S.wetten.botEinsatz = el.dataset.wert === "alle" ? (coins > 0 ? String(coins) : "") : String(Math.max(1, Math.min(coins, Number(el.dataset.wert) || 1)));
-      render();
-      return;
-    }
-    if (a === "wett-bot-duell") { wettBotDuellStarten(); return; }
-    if (a === "wett-zum-spiel") { oeffneTab("spiel"); return; }
 
     if (a === "kamera-art") {
       const neu = el.dataset.wert === "usb" ? "usb" : el.dataset.wert === "handy" ? "handy" : "webcam";
@@ -10594,18 +10297,6 @@
   }, true);
   document.addEventListener("input", function (e) {
     const id = e.target.id;
-    if (id === "wettEinsatz") {
-      if (!S.wett) S.wett = { spieler: "", einsatz: "" };
-      S.wett.einsatz = e.target.value;
-      wettPotenzialTextAktualisieren();
-      return;
-    }
-    if (id === "wettBotEinsatz") {
-      if (!S.wetten) S.wetten = { botA: "", botB: "", botWahl: "", botEinsatz: "" };
-      S.wetten.botEinsatz = e.target.value;
-      wettPotenzialTextAktualisieren();
-      return;
-    }
     if (id === "neuerName") S.eingabeName = e.target.value;
     else if (id === "neuerTurnierName") S.tuEingabe = e.target.value;
     else if (id === "turnierName") S.tuName = e.target.value;
@@ -10643,22 +10334,6 @@
     if (id === "statGegner") { S.statFilter.gegner = e.target.value; render(); return; }
     if (id === "replaySlider") { replayStopp(); replaySetIndex(Number(e.target.value) || 0); return; }
     if (id === "replayTempo") { if (S.replay) { S.replay.tempo = Number(e.target.value) || 1; if (S.replay.laeuft) { if (S.replayTimer) clearTimeout(S.replayTimer); render(); replayTick(); } } return; }
-    if (id === "wettBotA") {
-      S.wetten.botA = e.target.value;
-      if (S.wetten.botB === S.wetten.botA) { const alt = L.proBots().find(function (b) { return b.name !== S.wetten.botA; }); if (alt) S.wetten.botB = alt.name; }
-      if (S.wetten.botWahl !== S.wetten.botA && S.wetten.botWahl !== S.wetten.botB) S.wetten.botWahl = S.wetten.botA;
-      render();
-      return;
-    }
-    if (id === "wettBotB") {
-      S.wetten.botB = e.target.value;
-      if (S.wetten.botB === S.wetten.botA) { const alt = L.proBots().find(function (b) { return b.name !== S.wetten.botB; }); if (alt) S.wetten.botA = alt.name; }
-      if (S.wetten.botWahl !== S.wetten.botA && S.wetten.botWahl !== S.wetten.botB) S.wetten.botWahl = S.wetten.botA;
-      render();
-      return;
-    }
-    if (id === "wettEinsatz") { if (!S.wett) S.wett = { spieler: "", einsatz: "" }; S.wett.einsatz = e.target.value; return; }
-    if (id === "wettBotEinsatz") { if (!S.wetten) S.wetten = { botA: "", botB: "", botWahl: "", botEinsatz: "" }; S.wetten.botEinsatz = e.target.value; return; }
     if (id === "dartSetWahl") {
       S.dartSetWahl = e.target.value || "";
       S.geistWahl = "";
@@ -11210,7 +10885,6 @@
     S.daten = normalisiere(laufendNotfallAnwenden(roh));
     L.ghostsAktualisieren(S.daten);
     const wlStart = L.wochenligaAbschluss(S.daten, new Date());
-    const bonusBeimStart = wettBonusAutomatisch(false);
     S.eloAktiv = S.daten.einstellungen.elo !== false;
     S.tuElo = S.daten.einstellungen.elo !== false;
     designAnwenden();
@@ -11243,7 +10917,6 @@
     if (S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger != null) zeigeSieg();
     if (S.startWarnung) toast(S.startWarnung);
     else if (wlStart && wlStart.hinweis) toast(wlStart.hinweis);
-    else if (bonusBeimStart) toast("Tagesbonus: +" + L.WETT_BONUS + " Coins.");
     infoLaden(false);
     kameraStatus(true);
     onlineWiederherstellen();

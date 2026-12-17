@@ -35,8 +35,8 @@ Every saved match can be replayed throw by throw. Stats, Elo history, head-to-he
 **Backup**
 All data can be exported as a JSON file and imported on another device.
 
-**Local, no ads, no real money**
-Matches, players, stats, coins and backups stay on your device by default. There are no accounts, no ads and no tracking. Coins in the betting feature are play money only: no real money, no cash-out, no real-money gambling.
+**Local and no ads**
+Matches, players, stats and backups stay on your device by default. There are no accounts, no ads and no tracking.
 
 **FlightBull Pro**
 FlightBull Pro is a one-time unlock and opens the remaining coach lessons. This version does not include real payment yet; Pro can be unlocked locally and free of charge as a test flag. There are no ads and no subscriptions.

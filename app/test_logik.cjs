@@ -2052,7 +2052,7 @@ test("Auto-Scoring: Doppel-Checkout, Bust und Miss laufen über die normale Spie
 });
 
 
-/* ---------- Version 2.0: Bots, Replay, Statistik, Coach, Wetten ---------- */
+/* ---------- Version 2.0: Bots, Replay, Statistik, Coach ---------- */
 
 function rngFest(seed) {
   let x = seed >>> 0;
@@ -2304,72 +2304,6 @@ test("Coach: mindestens 12 Lektionen in 5 Stufen, 5 frei, Rest Pro", function ()
   eq(L.coachUebungAuswerten(spiel, null).bestanden, true);
 });
 
-test("Wetten: Quoten aus Stärke, Einsatzgrenzen, Auszahlung und Bonus", function () {
-  eq(L.wettQuote(1200, 1200), 2);
-  const fav = L.wettQuote(1500, 1200);
-  const dog = L.wettQuote(1200, 1500);
-  assert.ok(fav < 2 && fav > 1, "Favorit hat niedrigere Quote: " + fav);
-  assert.ok(dog > 2, "Außenseiter hat höhere Quote: " + dog);
-  const q = L.wettQuoten([{ name: "A", elo: 1200 }, { name: "B", elo: 1500 }, { name: "C", elo: 900 }]);
-  eq(q.length, 3);
-  nah(q.reduce(function (s, x) { return s + x.chance; }, 0), 1, "Wahrscheinlichkeiten summieren zu 1");
-  assert.ok(q[1].quote < q[0].quote && q[0].quote < q[2].quote, "Quote folgt Stärke");
-  eq(L.wettEinsatzGueltig(10, 100), true);
-  eq(L.wettEinsatzGueltig(0, 100), false);
-  eq(L.wettEinsatzGueltig(101, 100), false);
-  eq(L.wettEinsatzGueltig(10.5, 100), false);
-  let w = L.normalisiereWetten(null);
-  eq(w.coins, L.WETT_START_COINS);
-  let r = L.wettPlatzieren(w, { spieler: "Anna", einsatz: 60, quote: 2.5, gegner: "Ben", modus: "x01" });
-  eq(r.ok, true);
-  eq(r.wetten.coins, 40);
-  eq(r.wette.status, "offen");
-  w = r.wetten;
-  const id = r.wette.id;
-  const zuViel = L.wettPlatzieren(w, { spieler: "Anna", einsatz: 50, quote: 2 });
-  eq(zuViel.ok, false);
-  eq(zuViel.wetten.coins, 40, "Kein Abzug bei ungültigem Einsatz");
-  r = L.wettAbrechnen(w, id, true, "2026-06-15T12:00:00Z");
-  eq(r.ok, true);
-  eq(r.auszahlung, 150);
-  eq(r.wetten.coins, 190);
-  eq(r.wette.status, "gewonnen");
-  eq(r.wette.netto, 90);
-  eq(L.wettAbrechnen(r.wetten, id, true).ok, false, "Wette nicht doppelt abrechnen");
-  w = r.wetten;
-  r = L.wettPlatzieren(w, { spieler: "Ben", einsatz: 190, quote: 1.5 });
-  eq(r.ok, true);
-  eq(r.wetten.coins, 0);
-  const id2 = r.wette.id;
-  const verloren = L.wettAbrechnen(r.wetten, id2, false);
-  eq(verloren.ok, true);
-  eq(verloren.auszahlung, 0);
-  eq(verloren.wetten.coins, 0);
-  eq(verloren.wette.status, "verloren");
-  // Nur bei 0 Coins gibt es den täglichen Bonus, einmal pro Tag.
-  const b0 = L.wettBonusPruefen(verloren.wetten, "2026-06-15");
-  eq(b0.ok, true);
-  eq(b0.bonus, L.WETT_BONUS);
-  eq(b0.wetten.coins, L.WETT_BONUS);
-  eq(L.wettBonusPruefen(b0.wetten, "2026-06-15").ok, false, "Nur einmal pro Tag");
-  const wieder0 = L.wettPlatzieren(b0.wetten, { spieler: "Anna", einsatz: L.WETT_BONUS, quote: 1.5 });
-  eq(wieder0.ok, true);
-  eq(wieder0.wetten.coins, 0);
-  eq(L.wettBonusPruefen(wieder0.wetten, "2026-06-15").ok, false, "Am selben Tag kein zweiter Bonus");
-  const b1 = L.wettBonusPruefen(wieder0.wetten, "2026-06-16");
-  eq(b1.ok, true);
-  eq(b1.wetten.coins, L.WETT_BONUS);
-  eq(L.wettBonusPruefen({ coins: 100, verlauf: [], letzterBonus: null }, "2026-06-16").ok, false, "Kein Bonus bei Guthaben");
-
-  // Wette auf ein echtes Spiel: Einsatz weg, Auszahlung nach Sieg
-  let s = L.neuesSpiel({ modus: "x01", start: 40, doubleOut: true, spieler: ["Anna", "Ben"], legs: 1 });
-  const wette = L.wettPlatzieren({ coins: 100, verlauf: [], letzterBonus: null }, { spieler: "Anna", einsatz: 20, quote: L.wettQuote(1200, 1200), gegner: "Ben" });
-  s = L.wurf(s, { segment: 20, mult: 2 }).spiel;
-  eq(s.sieger, 0);
-  const abr = L.wettAbrechnen(wette.wetten, wette.wette.id, s.spieler[s.sieger].name === "Anna");
-  eq(abr.wetten.coins, 80 + 40);
-});
-
 test("Elite-Profil der Spieler: Elo-Start für benannte und Pro-Bots", function () {
   eq(L.eloStart("Milo Mücke"), 760);
   eq(L.eloStart("Luke Littler"), 1880);
@@ -2445,26 +2379,13 @@ test("Daily Checkout: Serie zählt Tage, Lücke startet neu, Bestwert bleibt", f
 
 /* ---------- Streak, Tagesziel, Wochenliga ---------- */
 
-test("Streak: aktive Tage in Folge, Lücke bricht, Freeze schützt einmal pro Woche", function () {
+test("Streak: aktive Tage in Folge, Lücke bricht", function () {
   let a = {};
   a = L.aktivitaetErfassen(a, "Anna", "2026-12-14", { aufnahmen: 3, darts: 9 });
   a = L.aktivitaetErfassen(a, "Anna", "2026-12-15", { aufnahmen: 2, darts: 6 });
   eq(L.streakBerechnen(a, "Anna", "2026-12-15").aktuell, 2);
   eq(L.streakBerechnen(a, "Anna", "2026-12-16").aktuell, 2, "Heute noch offen");
   eq(L.streakBerechnen(a, "Anna", "2026-12-17").aktuell, 0, "Gestern verpasst");
-  const daten = { aktivitaet: a, wetten: { coins: 100, verlauf: [], letzterBonus: null }, streakFreeze: {} };
-  const m = L.streakFreezeMoeglich(daten, "Anna", "2026-12-17");
-  eq(m.moeglich, true);
-  eq(m.tag, "2026-12-16");
-  eq(m.kosten, L.STREAK_FREEZE_KOSTEN);
-  const r = L.streakFreezeAnwenden(daten, "Anna", "2026-12-17");
-  eq(r.ok, true);
-  eq(r.daten.wetten.coins, 100 - L.STREAK_FREEZE_KOSTEN);
-  eq(r.daten.streakFreeze.tage.indexOf("2026-12-16") >= 0, true);
-  eq(L.streakBerechnen(r.daten.aktivitaet, "Anna", "2026-12-17", { freezes: r.daten.streakFreeze.tage }).aktuell, 3);
-  eq(L.streakFreezeMoeglich(r.daten, "Anna", "2026-12-17").moeglich, false, "Nur einmal pro Woche");
-  const arm = { aktivitaet: a, wetten: { coins: 10, verlauf: [], letzterBonus: null }, streakFreeze: {} };
-  eq(L.streakFreezeAnwenden(arm, "Anna", "2026-12-17").ok, false, "Zu wenig Coins");
   // Eine Trainingslektion zählt ebenfalls als aktiver Tag.
   const b = L.aktivitaetErfassen({}, "Anna", "2026-12-16", { lektionen: 1 });
   eq(L.streakBerechnen(b, "Anna", "2026-12-16").aktuell, 1);
@@ -2536,7 +2457,6 @@ test("Wochenliga: Auf- und Abstieg am Wochenende, neue Woche ohne Doppelabschlus
     namen: ["Anna"],
     aktivitaet: L.aktivitaetErfassen({}, "Anna", "2026-12-16", { legs: 3, trainingsDarts: 60, aufgaben: 2, genau180: 1 }),
     tagesziel: { spieler: "Anna", art: "darts", ziel: 60 },
-    wetten: { coins: 100, verlauf: [], letzterBonus: null },
     wochenliga: { spieler: "Anna", stufe: "bronze", woche: woche, abgeschlossen: "", verlauf: [] }
   };
   const sonntag = new Date(2026, 11, 20, 12, 0, 0);
@@ -3284,7 +3204,7 @@ test("Trainingsplan: schwache Doppel, Zahlen und Checkout-Quote mit gespeicherte
 });
 
 test("Backup: bauen, prüfen, Fehlerfälle und Unabhängigkeit der Kopie", function () {
-  const daten = { version: 1, namen: ["Anna", "Ben"], verlauf: [{ id: "g1" }], wetten: { coins: 112 }, einstellungen: { ton: true } };
+  const daten = { version: 1, namen: ["Anna", "Ben"], verlauf: [{ id: "g1" }], einstellungen: { ton: true } };
   const bak = L.backupBauen(daten, "2026-12-16T10:00:00.000Z");
   eq(bak.format, "flightbull-backup");
   eq(bak.app, "FlightBull");
@@ -3295,7 +3215,6 @@ test("Backup: bauen, prüfen, Fehlerfälle und Unabhängigkeit der Kopie", funct
   eq(r.ok, true);
   eq(r.info.spiele, 1);
   eq(r.info.spieler, 2);
-  eq(r.info.coins, 112);
   eq(r.daten.einstellungen.ton, true);
   eq(r.daten === daten, false);
   const roh = L.backupPruefen(JSON.stringify(daten));
