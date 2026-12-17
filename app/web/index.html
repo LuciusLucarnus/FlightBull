@@ -4211,6 +4211,99 @@
   @media (min-width: 640px) {
     body[data-theme="flightbull"] .modal-karte { padding-right: 64px; }
   }
+
+  /* ---------- Runde 4.4: Textskalierung, Umbruch, Tab-Leiste ---------- */
+  body[data-theme="flightbull"] .tabbar { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  body[data-theme="flightbull"] .tabbar::-webkit-scrollbar { display: none; }
+  body[data-theme="flightbull"] .tabbar button { flex: 1 0 auto; min-width: 48px; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+  body[data-theme="flightbull"] .tabbar .tab-text { white-space: nowrap; }
+  body[data-theme="flightbull"] .tabbar button:focus-visible { outline-offset: -3px; }
+  body[data-theme="flightbull"] .fb-modi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+  @media (max-width: 900px) { body[data-theme="flightbull"] .modal-karte.breit { max-width: 560px; } }
+  body[data-theme="flightbull"] .fb-modi .modus-zeile { min-width: 0; }
+  body[data-theme="flightbull"] .fb-modi .mz-sub { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-stat-top { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+  body[data-theme="flightbull"] .fb-stat-kachel { min-width: 0; }
+  body[data-theme="flightbull"] .fb-stat-sub,
+  body[data-theme="flightbull"] .fb-stat-gegen { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .elo-name strong { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .liga-fortschritt { flex-wrap: wrap; row-gap: 2px; }
+  body[data-theme="flightbull"] .liga-fortschritt em { flex: 1 1 5em; min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-elo-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); }
+  body[data-theme="flightbull"] .fb-elo-kpis small { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .stat-kpis { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+  body[data-theme="flightbull"] .fb-rekorde-kopf { flex-wrap: wrap; }
+  body[data-theme="flightbull"] .fb-rekorde-kopf > div { min-width: 0; }
+  body[data-theme="flightbull"] .fb-rekorde-kopf h2 { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-rekord-modi { flex-wrap: wrap; overflow-x: visible; }
+  body[data-theme="flightbull"] .fb-rekord-modi .seg { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .segmente { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  body[data-theme="flightbull"] .seg { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .bot-stufe { min-width: 0; max-width: 100%; }
+  body[data-theme="flightbull"] .pad-modis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-theme="flightbull"] .pad-modus { min-width: 0; }
+  body[data-theme="flightbull"] .pad-modus small { white-space: normal; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .spiel-kopf { flex-wrap: wrap; }
+  body[data-theme="flightbull"] .spiel-kopf-text { flex: 1 1 180px; min-width: 0; }
+  body[data-theme="flightbull"] .spiel-kopf-knoepfe { flex: 0 0 auto; margin-left: auto; }
+  body[data-theme="flightbull"] .spiel-kopf h1 { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-plan-aktionen { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8em), 1fr)); }
+  body[data-theme="flightbull"] .fb-plan-aktionen .knopf { white-space: normal; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-sp-name,
+  body[data-theme="flightbull"] .hc-name,
+  body[data-theme="flightbull"] .online-spieler-name,
+  body[data-theme="flightbull"] .leg-spieler-name,
+  body[data-theme="flightbull"] .uhr-name,
+  body[data-theme="flightbull"] .killer-name,
+  body[data-theme="flightbull"] .stat-spiel-zeile span,
+  body[data-theme="flightbull"] .bk-kurz b { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-link-box code { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .karte h1,
+  body[data-theme="flightbull"] .karte h2,
+  body[data-theme="flightbull"] .karte h3 { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .status-box { flex-wrap: wrap; }
+  body[data-theme="flightbull"] .status-box > span { min-width: 0; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .modal-karte { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .modal-karte h1,
+  body[data-theme="flightbull"] .modal-karte h2,
+  body[data-theme="flightbull"] .modal-karte h3,
+  body[data-theme="flightbull"] .modal-karte .ueber,
+  body[data-theme="flightbull"] .modal-karte p,
+  body[data-theme="flightbull"] .modal-karte li { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .modal-x { flex: 0 0 48px; min-width: 48px; min-height: 48px; }
+  body[data-theme="flightbull"] .wr-zu { flex: 0 0 48px; min-width: 48px; min-height: 48px; }
+  body[data-theme="flightbull"] .wr-knopf { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .wb-liste { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9em), 1fr)); }
+  body[data-theme="flightbull"] .wb-zeile { grid-template-columns: 1.6em minmax(0, 1fr) 2.4em 3.6em; }
+  body[data-theme="flightbull"] .fb-option { flex-wrap: wrap; }
+  body[data-theme="flightbull"] .fb-option-text { flex: 1 1 12em; }
+  body[data-theme="flightbull"] .fb-option-text strong,
+  body[data-theme="flightbull"] .fb-option-text small,
+  body[data-theme="flightbull"] .design-wahl .dw-name,
+  body[data-theme="flightbull"] .design-wahl .dw-sub,
+  body[data-theme="flightbull"] .fb-einst-zuschauer-text h2,
+  body[data-theme="flightbull"] .karte p,
+  body[data-theme="flightbull"] .karte .hinweis,
+  body[data-theme="flightbull"] .karte .legende-klein,
+  body[data-theme="flightbull"] .setup-titel h1,
+  body[data-theme="flightbull"] .setup-titel .unter { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .design-wahl { min-width: 0; }
+  body[data-theme="flightbull"] .wb-zeile { grid-template-columns: 2.2em minmax(0, 1fr) 2.4em 3.6em; }
+  body[data-theme="flightbull"] .elo-zeile { flex-wrap: wrap; row-gap: 6px; }
+  body[data-theme="flightbull"] .elo-rang { flex: 0 0 auto; width: 1.8em; }
+  body[data-theme="flightbull"] .elo-name { flex: 1 1 6em; }
+  body[data-theme="flightbull"] .elo-name small,
+  body[data-theme="flightbull"] .elo-name-zeile,
+  body[data-theme="flightbull"] .elo-name-zeile .bot-tag { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .elo-name-zeile .bot-tag { white-space: normal; }
+  body[data-theme="flightbull"] .elo-wert { margin-left: auto; }
+  body[data-theme="flightbull"] .fb-label { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .filter-raster,
+  body[data-theme="flightbull"] .verlauf-filter .filter-raster,
+  body[data-theme="flightbull"] .stat-filter-raster { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5em), 1fr)); }
+  body[data-theme="flightbull"] .stat-uebersicht { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6em), 1fr)); }
+  body[data-theme="flightbull"] .stat-ueber-zahlen { grid-template-columns: repeat(auto-fit, minmax(min(100%, 4.2em), 1fr)); }
+  body[data-theme="flightbull"] .stat-ueber-zahlen small { overflow-wrap: anywhere; }
 </style>
 <script>
   (function () {
@@ -4231,9 +4324,9 @@
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.3</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.4</small></span>
     </div>
-    <div class="speicher" id="speicher" role="status">Lokal gespeichert</div>
+    <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>
   <main id="inhalt" class="inhalt"></main>
   <footer class="fuss">
@@ -4272,7 +4365,7 @@
   </button>
 </nav>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-<div id="zugende" class="zugende" role="region" aria-label="Zug beendet" hidden></div>
+<div id="zugende" class="zugende" role="region" aria-label="Zug beendet" aria-live="polite" hidden></div>
 <div id="wrapped" class="wrapped" role="dialog" aria-modal="true" aria-label="Jahresrückblick" hidden></div>
 <div id="modal" class="modal" hidden></div>
 <script src="logik.js"></script>

@@ -14,6 +14,7 @@ import base64
 import copy
 import ctypes
 import datetime
+import gzip
 import json
 import os
 import random
@@ -53,7 +54,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.3"
+VERSION = "4.4"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -1071,7 +1072,7 @@ def online_aktion(code: str, obj: dict):
                 return None, "X01 Teams braucht 4 oder 6 Spieler (zwei Teams zu zweit oder zu dritt).", 409
             if raum.get("handicap"):
                 if not isinstance(spiel.get("einstellungen"), dict) or spiel["einstellungen"].get("elo") is not False:
-                    return None, "Handicap-Spiele sind Unrated.", 409
+                    return None, "Handicap-Spiele sind ohne Elo.", 409
             for i, s in enumerate(raum["spieler"]):
                 s["index"] = i
             raum["spiel"] = spiel
@@ -1571,8 +1572,14 @@ class Handler(BaseHTTPRequestHandler):
             self._fehler("Die Datei %s fehlt. Bitte den Ordner web neben die App legen." % name, 500)
             return
         daten = ziel.read_bytes()
+        komprimieren = any(t in typ for t in ("text/", "javascript", "json", "svg+xml")) and "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+        if komprimieren:
+            daten = gzip.compress(daten, compresslevel=6)
         self.send_response(200)
         self.send_header("Content-Type", typ)
+        if komprimieren:
+            self.send_header("Content-Encoding", "gzip")
+            self.send_header("Vary", "Accept-Encoding")
         self.send_header("Content-Length", str(len(daten)))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()

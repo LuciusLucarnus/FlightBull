@@ -6,7 +6,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.3";
+  const VERSION = "4.4";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -661,7 +661,7 @@
     { id: "shanghai", titel: "Shanghai", sub: "20 Runden, ein Ziel pro Runde" },
     { id: "killer", titel: "Killer", sub: "2 bis 8 Spieler · 5 Leben" },
     { id: "elimination", titel: "Elimination", sub: "501 für 3 bis 8 Spieler" },
-    { id: "x01-teams", titel: "X01 Teams", sub: "301/501 in zwei Teams · 4 oder 6 Spieler · Unrated" }
+    { id: "x01-teams", titel: "X01 Teams", sub: "301/501 in zwei Teams · 4 oder 6 Spieler · ohne Elo" }
   ];
 
   function onlineAktiv() {
@@ -1498,7 +1498,7 @@
     o.gespeichert = true;
     render();
     toast((spiel.einstellungen && spiel.einstellungen.elo === false
-      ? "Ergebnis im Verlauf gespeichert (Unrated)."
+      ? "Ergebnis im Verlauf gespeichert (ohne Elo)."
       : "Ergebnis im Verlauf gespeichert.") + (neueAbz.length ? " Neues Abzeichen: " + neueAbz.map(function (b) { return b.titel; }).join(", ") + "." : ""));
     rekordFeierZeigen();
   }
@@ -1554,12 +1554,12 @@
       '<div class="zeile"><input class="eingabe" id="onlineServer" inputmode="url" autocomplete="off" placeholder="http://192.168.1.20:3012" value="' + esc(o.serverUrl || S.onlineServer || basis || "") + '">' +
       '<button type="button" class="knopf" data-aktion="online-server-speichern">Speichern</button>' +
       (standard ? '<button type="button" class="knopf leise" data-aktion="online-server-standard">Standard</button>' : "") + "</div>" +
-      '<p class="online-server-status ' + esc(o.serverStatus || "") + '" id="onlineServerStatus" role="status">' + esc(onlineServerText(o)) + "</p>" +
+      '<p class="online-server-status ' + esc(o.serverStatus || "") + '" id="onlineServerStatus" role="status" aria-live="polite">' + esc(onlineServerText(o)) + "</p>" +
     "</div>";
   }
 
   function onlineFussHtml() {
-    return '<p class="online-status an" id="onlineStatus" role="status"><span class="online-punkt"></span>Verbunden</p>';
+    return '<p class="online-status an" id="onlineStatus" role="status" aria-live="polite"><span class="online-punkt"></span>Verbunden</p>';
   }
 
   function onlineHtml() {
@@ -1625,11 +1625,11 @@
           }).join("") + "</div>" +
           onlineVarianteHtml(o) +
           (modus === "x01-teams"
-            ? '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Team-Spiel: immer Unrated, zählt nicht in Spielerstatistik und Rangliste.</span></div>'
+            ? '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Team-Spiel: immer ohne Elo, zählt nicht in Spielerstatistik und Rangliste.</span></div>'
             : '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
               '<button type="button" class="schalter ' + (o.elo ? "an" : "") + '" data-aktion="online-elo" aria-pressed="' + !!o.elo + '"><span class="punkt"></span>' + (o.elo ? "An" : "Aus") + "</button></div>") +
-          '<p class="hinweis">' + (modus === "x01-teams" || !o.elo ? "Unrated: Das Ergebnis kommt in deinen Verlauf, aber nicht in die Rangliste." : "Mit Elo: Dein Ergebnis verändert nach dem Speichern deine Rangliste.") +
-            (modus === "x01" ? ' <span class="legende-klein">Handicap für einzelne Spieler stellst du nach dem Erstellen im Wartebereich ein – das Spiel ist dann Unrated.</span>' : "") + "</p>" +
+          '<p class="hinweis">' + (modus === "x01-teams" || !o.elo ? "Ohne Elo: Das Ergebnis kommt in deinen Verlauf, aber nicht in die Rangliste." : "Mit Elo: Dein Ergebnis verändert nach dem Speichern deine Rangliste.") +
+            (modus === "x01" ? ' <span class="legende-klein">Handicap für einzelne Spieler stellst du nach dem Erstellen im Wartebereich ein – das Spiel ist dann ohne Elo.</span>' : "") + "</p>" +
           '<button type="button" class="knopf gold gross" data-aktion="online-erstellen" ' + (o.busy ? "disabled" : "") + '>Raum erstellen</button>' +
         "</div>" +
         '<div class="karte online-karte">' +
@@ -2025,7 +2025,7 @@
     if (raum.modus === "x01") {
       if (o.host) {
         const startWerte = [401, 351, 301, 251, 201, 151, 101];
-        hcHtml = '<div class="hc-box online-hc"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Startrest senken oder zusätzliche Darts geben – z. B. 501 gegen 401. Handicap-Spiele sind immer Unrated.</span></div>' +
+        hcHtml = '<div class="hc-box online-hc"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Startrest senken oder zusätzliche Darts geben – z. B. 501 gegen 401. Handicap-Spiele sind immer ohne Elo.</span></div>' +
           leute.map(function (s) {
             const h = hc[s.name] || {};
             const start = h.start != null ? Number(h.start) : null;
@@ -2042,7 +2042,7 @@
               '</select></label></div>';
           }).join("") + '</div>';
       } else if (hcAktiv) {
-        hcHtml = '<div class="hc-box online-hc"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Vom Gastgeber eingestellt · Unrated</span></div>' +
+        hcHtml = '<div class="hc-box online-hc"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Vom Gastgeber eingestellt · ohne Elo</span></div>' +
           '<p class="hinweis">' + hcLeute.map(function (s) {
             const h = hc[s.name];
             const teile = [];
@@ -2051,14 +2051,14 @@
             return esc(s.name) + ": " + teile.join(", ");
           }).join(" · ") + "</p></div>";
       } else {
-        hcHtml = '<p class="hinweis">Der Gastgeber kann im Wartebereich ein Handicap einstellen (Startrest oder mehr Darts pro Aufnahme) – das Spiel ist dann Unrated.</p>';
+        hcHtml = '<p class="hinweis">Der Gastgeber kann im Wartebereich ein Handicap einstellen (Startrest oder mehr Darts pro Aufnahme) – das Spiel ist dann ohne Elo.</p>';
       }
     }
     return '<section class="start start-online start-lobby">' +
       '<div class="setup-kopf">' +
         '<button type="button" class="zurueck" data-aktion="online-verlassen" aria-label="Raum verlassen">' + ICONS.zurueck + '</button>' +
         '<div class="setup-titel"><p class="ueber">Online-Raum · Wartebereich</p><div class="titel-zeile"><h1>Raum ' + esc(o.code) + '</h1></div>' +
-          '<p class="unter">' + esc(onlineModusText(raum)) + " · Ein Leg · " + (hcAktiv ? "Handicap · " : "") + (raum.elo ? "Mit Elo" : "Unrated") + "</p></div>" +
+          '<p class="unter">' + esc(onlineModusText(raum)) + " · Ein Leg · " + (hcAktiv ? "Handicap · " : "") + (raum.elo ? "Mit Elo" : "ohne Elo") + "</p></div>" +
       '</div>' +
       (o.fehler ? '<div class="warnung online-fehler" role="alert">' + esc(o.fehler) + "</div>" : "") +
       '<div class="karte online-lobby">' +
@@ -2100,7 +2100,7 @@
       '<span class="badge">' + esc(L.modusName(spiel)) + "</span>" +
       '<span class="badge online-badge">Online · ' + esc(o.code) + "</span>" +
       (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
-      (ohneElo ? '<span class="badge elo-aus-badge">Unrated</span>' : "") +
+      (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "") +
     "</div>";
     const ergebnis = istTeam
       ? spiel.spieler.filter(function (p) { return p.team === gewinner.team; }).map(function (p) { return esc(p.name); }).join(" & ")
@@ -2111,8 +2111,8 @@
         '<span class="online-punkt"></span></div>' +
       '<p class="hinweis">' + ergebnis + "</p>" +
       (o.gespeichert
-        ? '<p class="hinweis">Ergebnis ist in deinem Verlauf gespeichert' + (ohneElo ? " (Unrated)." : ".") + teamZusatz + "</p>"
-        : '<p class="hinweis">Noch nicht gespeichert: Mit „Ergebnis speichern“ kommt es in deinen Verlauf' + (ohneElo ? " – als Unrated-Spiel." : " und in die Rangliste.") + teamZusatz + "</p>") +
+        ? '<p class="hinweis">Ergebnis ist in deinem Verlauf gespeichert' + (ohneElo ? " (ohne Elo)." : ".") + teamZusatz + "</p>"
+        : '<p class="hinweis">Noch nicht gespeichert: Mit „Ergebnis speichern“ kommt es in deinen Verlauf' + (ohneElo ? " – als Spiel ohne Elo." : " und in die Rangliste.") + teamZusatz + "</p>") +
       '<div class="knopfreihe">' +
         '<button type="button" class="knopf leise" data-aktion="online-verlassen">Raum verlassen</button>' +
         (o.host ? '<button type="button" class="knopf" data-aktion="online-revanche" ' + (o.busy ? "disabled" : "") + ">Revanche</button>" : "") +
@@ -2573,11 +2573,11 @@
       const spieler = s.spielerListe.length
         ? '<div class="stat-rahmen" style="margin-top:10px"><table class="statistik"><thead><tr><th>Spieler</th><th>Spiele</th><th>Schnitt</th><th>180</th><th>Checkouts</th></tr></thead><tbody>' +
           s.spielerListe.map(function (p) {
-            return '<tr><td>' + esc(p.name) + '</td><td>' + p.spiele + '</td><td>' + p.schnitt.toFixed(1) + '</td><td>' + p.genau180 + '</td><td>' + p.checkouts + '</td></tr>';
+            return '<tr><td>' + esc(p.name) + '</td><td>' + p.spiele + '</td><td>' + fmtZahl(p.schnitt, 1) + '</td><td>' + p.genau180 + '</td><td>' + p.checkouts + '</td></tr>';
           }).join("") + '</tbody></table></div>'
         : "";
       return '<div class="karte set-stat-karte"><div class="set-stat-kopf"><h3>' + esc(s.name) + '</h3><span class="set-tag ' + s.art + '">' + (s.art === "leih" ? "Geliehen" : "Eigene Darts") + '</span></div>' +
-        '<div class="set-zahlen"><span><b>Spiele</b>' + s.spiele + '</span><span><b>Legs</b>' + s.legs + '</span><span><b>Schnitt</b>' + (s.darts ? s.schnitt.toFixed(1) : "–") + '</span><span><b>180er</b>' + s.genau180 + '</span><span><b>Checkouts</b>' + s.checkouts + '</span></div>' + spieler + '</div>';
+        '<div class="set-zahlen"><span><b>Spiele</b>' + s.spiele + '</span><span><b>Legs</b>' + s.legs + '</span><span><b>Schnitt</b>' + (s.darts ? fmtZahl(s.schnitt, 1) : "–") + '</span><span><b>180er</b>' + s.genau180 + '</span><span><b>Checkouts</b>' + s.checkouts + '</span></div>' + spieler + '</div>';
     }).join("");
     return '<h2 class="abschnitt-titel">Dart-Sets</h2>' + karten;
   }
@@ -3146,15 +3146,15 @@
     if (z.fertig) {
       const b = L.aufwaermBericht(z);
       const ueb = (b.uebungen || []).map(function (e) {
-        return '<tr><td>' + esc(e.titel) + (e.zeitAus ? ' <span class="legende-klein">Zeit abgelaufen</span>' : e.abgebrochen ? ' <span class="legende-klein">abgebrochen</span>' : '') + '</td><td>' + e.treffer + '/' + e.darts + '</td><td>' + quoteProzent(e.quote) + '%</td></tr>';
+        return '<tr><td>' + esc(e.titel) + (e.zeitAus ? ' <span class="legende-klein">Zeit abgelaufen</span>' : e.abgebrochen ? ' <span class="legende-klein">abgebrochen</span>' : '') + '</td><td>' + e.treffer + '/' + e.darts + '</td><td>' + quoteProzent(e.quote) + ' %</td></tr>';
       }).join("");
       const letzte = (S.daten.aufwaermBerichte || []).slice(0, 3).map(function (r) {
-        return '<li>' + esc(datum(r.datum, true)) + ' · ' + quoteProzent(r.quote) + '% (' + r.treffer + '/' + r.darts + ')</li>';
+        return '<li>' + esc(datum(r.datum, true)) + ' · ' + quoteProzent(r.quote) + ' % (' + r.treffer + '/' + r.darts + ')</li>';
       }).join("");
       return '<section class="aufwaerm">' +
         '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="aufwaerm-verlassen" aria-label="Zurück zu den Trainingsspielen">' + ICONS.zurueck + '</button>' +
         '<div class="setup-titel"><p class="ueber">Aufwärm-Timer</p><div class="titel-zeile"><h1>Aufwärm-Bericht</h1></div><p class="unter">' + esc(b.note) + '</p></div></div>' +
-        '<div class="karte aufwaerm-bericht"><div class="aufwaerm-quote"><span class="aufwaerm-quote-zahl">' + quoteProzent(b.quote) + '%</span><span>Trefferquote</span></div>' +
+        '<div class="karte aufwaerm-bericht"><div class="aufwaerm-quote"><span class="aufwaerm-quote-zahl">' + quoteProzent(b.quote) + ' %</span><span>Trefferquote</span></div>' +
         '<div class="set-zahlen"><span><b>Treffer</b>' + b.treffer + '/' + b.darts + '</span><span><b>Dauer</b>' + zeitFormat(b.dauer) + '</span><span><b>Übungen</b>' + (b.uebungen || []).length + '</span></div>' +
         '<div class="stat-rahmen" style="margin-top:12px"><table class="statistik"><thead><tr><th>Übung</th><th>Treffer</th><th>Quote</th></tr></thead><tbody>' + ueb + '</tbody></table></div>' +
         '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="aufwaerm-start">Nochmal aufwärmen</button><button type="button" class="knopf" data-aktion="aufwaerm-verlassen">Fertig</button></div>' +
@@ -3166,7 +3166,7 @@
     const liste = z.uebungen.map(function (x, i) {
       const done = z.ergebnisse[i];
       return '<li class="' + (i === z.index ? "aktiv" : done ? "erledigt" : "") + '"><span>' + (i + 1) + '</span><div><b>' + esc(x.titel) + '</b><small>' +
-        (done ? done.treffer + '/' + done.darts + ' · ' + quoteProzent(done.quote) + '%' : x.darts + ' Darts · ' + zeitFormat(x.zeit) + ' Zeit') + '</small></div></li>';
+        (done ? done.treffer + '/' + done.darts + ' · ' + quoteProzent(done.quote) + ' %' : x.darts + ' Darts · ' + zeitFormat(x.zeit) + ' Zeit') + '</small></div></li>';
     }).join("");
     return '<section class="aufwaerm">' +
       '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="aufwaerm-verlassen" aria-label="Aufwärmen beenden">' + ICONS.zurueck + '</button>' +
@@ -3386,6 +3386,15 @@
     const spiel = $("#nav [data-wert='spiel']");
     const laeuftJetzt = !!(S.daten && S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger == null) || (onlineAktiv() && S.online.raum.spiel.sieger == null);
     if (spiel) spiel.classList.toggle("laeuft", laeuftJetzt);
+    const nav = $("#nav");
+    if (nav && nav.scrollWidth > nav.clientWidth + 1) {
+      const aktiv = nav.querySelector("button.aktiv");
+      if (aktiv) {
+        const nr = nav.getBoundingClientRect();
+        const ar = aktiv.getBoundingClientRect();
+        if (ar.left < nr.left || ar.right > nr.right) nav.scrollLeft += (ar.left + ar.width / 2) - (nr.left + nr.width / 2);
+      }
+    }
   }
 
   function render() {
@@ -3491,7 +3500,7 @@
   };
 
   const MODUS_INFO = {
-    x01: { titel: "X01", sub: "301 · 501 · Double‑Out", text: "301 oder 501 – auf null runterzählen. Double-Out und Double-In stellst du gleich ein.", kat: null },
+    x01: { titel: "X01", sub: "301 · 501 · Double-Out", text: "301 oder 501 – auf null runterzählen. Double-Out und Double-In stellst du gleich ein.", kat: null },
     cricket: { titel: "Cricket", sub: "Standard oder Cut Throat", text: "20 bis 15 und Bull schließen und dabei Punkte sammeln – oder als Cut Throat Strafpunkte verteilen.", kat: null },
     training121: { titel: "121", sub: "Checkout-Training mit 9 Darts", text: "Checke 121 mit 9 Darts auf ein Doppel und arbeite dich hoch – 10 Versuche pro Spieler.", kat: "training" },
     clock: { titel: "Around the Clock", sub: "1 bis 20, dann Bull – oder nur Doppel", text: "Der Reihe nach 1 bis 20 treffen, am Ende Bull. Auf Wunsch zählen nur Doppel.", kat: "training" },
@@ -3515,8 +3524,8 @@
         "Jeder Dart zählt: Einfach = Zahl, Doppel = 2×, Dreifach = 3×. Bull = 25, D-Bull = 50, 0 = daneben.",
         "Mit Double-Out muss der letzte Dart ein Doppel sein. Zu viel, zu wenig oder Rest 1 ist ein Bust: Die Aufnahme zählt nicht und der Punktestand bleibt.",
         "Bei Best of 3 oder Best of 5 wechselt der Startspieler nach jedem Leg. Wer zuerst genug Legs hat, gewinnt.",
-        "Handicap: Im Setup und im Online-Wartebereich kannst du einem Spieler einen niedrigeren Startrest (z. B. 401 statt 501) oder bis zu zwei zusätzliche Darts pro Aufnahme geben. Spiele mit Handicap sind immer Unrated.",
-        "Wurfbild-Tracking (optional): Jeder eingegebene Dart wird mit Zahl und Ring für die Heatmap in der Statistik gespeichert – ohne extra Tipp. Wer es nicht einschaltet, hat keine Nachteile.",
+        "Handicap: Im Setup und im Online-Wartebereich kannst du einem Spieler einen niedrigeren Startrest (z. B. 401 statt 501) oder bis zu zwei zusätzliche Darts pro Aufnahme geben. Spiele mit Handicap sind immer ohne Elo.",
+        "Wurfbild-Aufzeichnung (optional): Jeder eingegebene Dart wird mit Zahl und Ring für das Wurfbild in der Statistik gespeichert – ohne extra Tipp. Wer sie nicht einschaltet, hat keine Nachteile.",
         "Im Spiel: Rückgängig nimmt den letzten eigenen Wurf zurück – auch über einen Bust hinweg. „Aufnahme korrigieren“ ändert eine frühere Aufnahme im Verlauf, ohne das Leg neu zu starten. Nach dem Sieg startet „Revanche“ direkt mit denselben Spielern und Einstellungen. Das Symbol oben rechts öffnet die Große Anzeige; ein Tipp irgendwo schließt sie wieder."
       ]
     },
@@ -3648,8 +3657,8 @@
         "Catch 40: Checke 61 bis 100 mit Double-Out, max. 6 Darts pro Wert. Schnelle Finishes bringen mehr Punkte.",
         "Shanghai: 20 Runden, je eine Zielzahl. Single, Doppel und Triple in einer Aufnahme = sofortiger Sieg.",
         "Jeder Modus geht allein gegen Bot, mit Freunden oder gemischt. Die Zahlen antippen oder Darts scannen.",
-        "Wurfbild-Tracking (optional): In X01 und allen Trainingsmodi wird jeder eingegebene Dart mit Zahl und Ring gespeichert – ohne extra Tipp. Die Statistik zeigt daraus eine Heatmap und die Trefferquote je Zahl.",
-        "Große Anzeige: Das Symbol oben rechts öffnet Rest und letzte Aufnahme in sehr großen Zahlen auf hellem Hintergrund. Ein Tipp irgendwo bringt dich zurück.",
+        "Wurfbild-Aufzeichnung (optional): In X01 und allen Trainingsmodi wird jeder eingegebene Dart mit Zahl und Ring gespeichert – ohne extra Tipp. Die Statistik zeigt daraus das Wurfbild und die Trefferquote je Zahl.",
+        "Große Anzeige: Das Symbol oben rechts öffnet Rest und letzte Aufnahme in sehr großen Zahlen auf dunklem Hintergrund. Ein Tipp irgendwo bringt dich zurück.",
         "Ergebnisse landen in Verlauf und Statistik – mit Elo, wenn es an ist. Jedes Leg wird mit Würfen, Average, Checkout-Quote und Dauer gespeichert."
       ]
     },
@@ -3827,7 +3836,7 @@
           }).join("") +
         '</select></label></div>';
     }).join("");
-    return '<div class="hc-box"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Startrest senken oder zusätzliche Darts pro Aufnahme geben – z. B. 501 gegen 401. Handicap-Spiele sind immer Unrated.</span></div>' +
+    return '<div class="hc-box"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Startrest senken oder zusätzliche Darts pro Aufnahme geben – z. B. 501 gegen 401. Handicap-Spiele sind immer ohne Elo.</span></div>' +
       '<div class="hc-auto" data-hc-auto="' + (autoAn ? "an" : "aus") + '">' +
         '<div class="hc-auto-kopf"><div><strong>Automatisch aus Elo</strong><small>Vorgabe aus dem Elo-Unterschied der Spieler</small></div>' +
           '<button type="button" class="schalter ' + (autoAn ? "an" : "") + '" data-aktion="hc-auto" aria-pressed="' + autoAn + '" aria-label="Automatisches Handicap aus Elo"><span class="punkt"></span>' + (autoAn ? "An" : "Aus") + '</button></div>' +
@@ -3839,11 +3848,11 @@
   function setupWurfbildHtml() {
     if (!wurfbildErlaubt(S.modus)) return "";
     const an = !!(S.daten && S.daten.einstellungen && S.daten.einstellungen.wurfbild);
-    return '<div class="optionen-zeile"><span class="label">Wurfbild-Tracking <small class="legende-klein">(Heatmap in der Statistik)</small></span>' +
+    return '<div class="optionen-zeile"><span class="label">Wurfbild-Aufzeichnung <small class="legende-klein">(Verteilung in der Statistik)</small></span>' +
       '<button type="button" class="schalter ' + (an ? "an" : "") + '" data-aktion="wurfbild-toggle" aria-pressed="' + an + '"><span class="punkt"></span>' + (an ? "An" : "Aus") + '</button></div>' +
       '<p class="hinweis wb-hinweis">' + (an
-        ? "An: Jeder eingegebene Dart wird mit Zahl und Ring gespeichert – ohne extra Tipp. In der Statistik siehst du Heatmap und Trefferquote je Zahl. Wer sie nicht nutzt, hat keine Nachteile."
-        : "Optional: Jeder eingegebene Dart wird mit Zahl und Ring für die Heatmap gespeichert – ohne extra Tipp. Standard ist Aus.") + '</p>';
+        ? "An: Jeder eingegebene Dart wird mit Zahl und Ring gespeichert – ohne extra Tipp. In der Statistik siehst du das Wurfbild und die Trefferquote je Zahl. Wer sie nicht nutzt, hat keine Nachteile."
+        : "Optional: Jeder eingegebene Dart wird mit Zahl und Ring für das Wurfbild gespeichert – ohne extra Tipp. Standard ist Aus.") + '</p>';
   }
 
   function regelnKurz(spiel) {
@@ -3855,7 +3864,7 @@
       teile.push(e.doubleIn ? "Double-In" : "Single-In");
       teile.push(e.doubleOut ? "Double-Out" : "Ohne Double-Out");
       if (spiel.modus === "x01-teams") teile.push("Teams");
-      if (e.handicap) teile.push("Handicap · Unrated");
+      if (e.handicap) teile.push("Handicap · ohne Elo");
     } else if (spiel.modus === "elimination") {
       teile.push(e.start || 501);
       teile.push(e.doubleOut ? "Double-Out" : "Ohne Double-Out");
@@ -3867,7 +3876,7 @@
     else if (spiel.modus === "catch40") teile.push("61 bis 100 · 6 Darts");
     else if (spiel.modus === "training121") teile.push("9 Darts · 10 Versuche");
     teile.push(e.legs > 1 ? "Best of " + (e.legs * 2 - 1) : "Ein Leg");
-    return teile.join(" · ").replace(/Double-Out/g, "Double‑Out").replace(/Double-In/g, "Double‑In");
+    return teile.join(" · ");
   }
 
   function namenChips(ziel, aktion) {
@@ -3910,7 +3919,7 @@
     function chip(b) {
       const an = gewaehlt(b.name);
       const wert = b.pro
-        ? "Ø " + b.avg.toFixed(1) + (b.naeherung ? " ≈" : "") + " · CO " + b.checkoutQuote.toFixed(1) + " %" + (b.naeherung ? " ≈" : "")
+        ? "Ø " + fmtZahl(b.avg, 1) + (b.naeherung ? " ≈" : "") + " · Checkout " + fmtZahl(b.checkoutQuote, 1) + " %" + (b.naeherung ? " ≈" : "")
         : "Elo " + b.elo + " · ±" + b.sigma + " mm";
       return '<button type="button" class="chip bot-kat-chip ' + (an ? "an" : "") + '" data-aktion="bot-waehlen" data-ziel="' + ziel + '" data-wert="' + esc(b.name) + '" aria-pressed="' + an + '" title="' + esc(b.profil + (b.naeherungHinweis ? " · " + b.naeherungHinweis : "")) + '">' +
         '<span class="haken">' + (an ? "✓" : "+") + '</span><span class="bot-kat-text"><strong>' + esc(b.name) + '</strong><small>' + esc(wert) + '</small></span></button>';
@@ -4004,7 +4013,7 @@
       return !!(e && e.geloest);
     }).length;
     return '<button type="button" class="fb-daily-karte" data-aktion="daily-oeffnen">' +
-      '<span class="fb-daily-karte-kopf"><span class="fb-label">Daily Checkout · ' + esc(heute.split("-").reverse().join(".")) + '</span>' +
+      '<span class="fb-daily-karte-kopf"><span class="fb-label">Tages-Checkout · ' + esc(heute.split("-").reverse().join(".")) + '</span>' +
       '<span class="fb-daily-serie-chip">' + (serie.aktuell > 0 ? "Serie " + serie.aktuell + " Tage" : "Serie starten") + '</span></span>' +
       '<strong>' + (geloest === L.DAILY_STUFEN.length ? "Alle drei Aufgaben gelöst" : "Drei Checkouts warten auf dich") + '</strong>' +
       '<small class="fb-daily-karte-sub">' + (geloest ? geloest + " von " + L.DAILY_STUFEN.length + " gelöst" : "Leicht, mittel und schwer – jeden Tag neu") + '</small>' +
@@ -4019,16 +4028,16 @@
     const wl = L.wochenligaTabelle(S.daten, { woche: L.isoWoche(heute) });
     const freeze = L.streakFreezeMoeglich(S.daten, name, heute);
     return '<div class="fb-fortschritt">' +
-      '<div class="fb-fortschritt-spalte"><span class="fb-label">Streak</span><b>' + streak.aktuell + '</b><small>Tage in Folge' + (streak.best > streak.aktuell ? " · Best " + streak.best : "") + '</small></div>' +
+      '<div class="fb-fortschritt-spalte"><span class="fb-label">Serie</span><b>' + streak.aktuell + '</b><small>Tage in Folge' + (streak.best > streak.aktuell ? " · Bestwert " + streak.best : "") + '</small></div>' +
       '<div class="fb-fortschritt-spalte"><span class="fb-label">Tagesziel</span><b>' + ziel.wert + ' / ' + ziel.ziel + '</b><small>' + esc(ziel.artName) + ' · ' + esc(name) + '</small><div class="fb-balken"><i style="width:' + ziel.prozent + '%"></i></div></div>' +
       '<button type="button" class="fb-fortschritt-spalte fb-liga-mini" data-aktion="wochenliga-oeffnen"><span class="fb-label">Wochenliga</span><b>' + esc(wl.stufeName) + '</b><small>Platz ' + wl.eigene.platz + ' · ' + wl.eigene.punkte + ' Punkte</small></button>' +
     '</div>' +
-    (freeze.moeglich ? '<div class="fb-freeze-zeile"><button type="button" class="knopf leise" data-aktion="freeze-anwenden">Freeze (' + freeze.kosten + ' Coins)</button></div>' : '');
+    (freeze.moeglich ? '<div class="fb-freeze-zeile"><button type="button" class="knopf leise" data-aktion="freeze-anwenden">Serien-Schutz (' + freeze.kosten + ' Coins)</button></div>' : '');
   }
 
   function dailyKopfHtml(unter) {
     return '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="daily-zurueck" aria-label="Zurück">' + ICONS.zurueck + '</button>' +
-      '<div class="setup-titel"><p class="ueber">Daily Checkout</p><div class="titel-zeile"><h1>Daily Checkout</h1></div><p class="unter">' + esc(unter) + '</p></div></div>';
+      '<div class="setup-titel"><p class="ueber">Tages-Checkout</p><div class="titel-zeile"><h1>Tages-Checkout</h1></div><p class="unter">' + esc(unter) + '</p></div></div>';
   }
 
   function dailyHtml() {
@@ -4054,7 +4063,7 @@
         '<span class="fb-daily-pfeil">Spielen →</span></button>';
     }).join("");
     return '<section class="fb-daily">' + dailyKopfHtml("Täglich drei Checkouts · für alle gleich · " + heute.split("-").reverse().join(".")) +
-      '<div class="karte fb-daily-serie"><div><span class="fb-label">DAILY-SERIE</span><b>' + serie.aktuell + '</b><small>Tage in Folge · Best ' + serie.best + '</small></div>' +
+      '<div class="karte fb-daily-serie"><div><span class="fb-label">TAGES-SERIE</span><b>' + serie.aktuell + '</b><small>Tage in Folge · Bestwert ' + serie.best + '</small></div>' +
       '<p class="hinweis">Jeden Tag warten drei neue Checkouts auf dich – leicht, mittel und schwer. Eine Aufgabe pro Stufe, aus dem Datum erzeugt. Eine verpasste Aufgabe ist nicht schlimm: Die Serie startet dann neu.</p></div>' +
       '<div class="fb-daily-liste">' + karten + '</div>' +
       '<p class="legende-klein">Gelöst zählt, sobald der letzte Dart ein Doppel ist und der Rest genau null ergibt.</p></section>';
@@ -4179,9 +4188,9 @@
     const artOpts = L.TAGESZIEL_ARTEN.map(function (a) {
       return '<option value="' + a.key + '"' + (a.key === tz.art ? " selected" : "") + '>' + esc(a.name) + '</option>';
     }).join("");
-    return '<div class="karte fb-motivation"><span class="fb-label">Streak, Tagesziel &amp; Wochenliga</span><h2>Dein täglicher Antrieb</h2>' +
-      '<p class="hinweis">Streak: ' + streak.aktuell + ' Tage in Folge (Best ' + streak.best + '). Ein Freeze schützt einmal pro Woche einen verpassten Tag und kostet ' + L.STREAK_FREEZE_KOSTEN + ' Coins.</p>' +
-      (freeze.moeglich ? '<div class="knopfreihe"><button type="button" class="knopf gold klein" data-aktion="freeze-anwenden">Freeze für ' + esc(freeze.tag) + ' einsetzen (' + freeze.kosten + ' Coins)</button></div>' : '') +
+    return '<div class="karte fb-motivation"><span class="fb-label">Serie, Tagesziel &amp; Wochenliga</span><h2>Dein Tagesfortschritt</h2>' +
+      '<p class="hinweis">Serie: ' + streak.aktuell + ' Tage in Folge (Bestwert ' + streak.best + '). Ein Serien-Schutz bewahrt die Serie einmal pro Woche an einem verpassten Tag und kostet ' + L.STREAK_FREEZE_KOSTEN + ' Coins.</p>' +
+      (freeze.moeglich ? '<div class="knopfreihe"><button type="button" class="knopf gold klein" data-aktion="freeze-anwenden">Serien-Schutz für ' + esc(freeze.tag) + ' einsetzen (' + freeze.kosten + ' Coins)</button></div>' : '') +
       '<div class="fb-tagesziel-form">' +
         '<label class="feld"><span class="fb-label">Spieler</span><select id="tageszielSpieler" class="eingabe">' + spielerOpts + '</select></label>' +
         '<label class="feld"><span class="fb-label">Ziel-Art</span><select id="tageszielArt" class="eingabe">' + artOpts + '</select></label>' +
@@ -4261,7 +4270,7 @@
         '<b class="' + wertKlasse + '">' + esc(f.wert) + '</b>' +
         (f.einheit ? '<span class="wr-einheit">' + esc(f.einheit) + '</span>' : '') +
         '<p class="wr-text">' + esc(f.text) + '</p>' +
-        (f.motto ? '<p class="wr-motto-sub">' + esc(r.spiele + " Spiele · " + r.darts + " Darts · " + r.genau180 + " 180er") + '</p>' : '') +
+        (f.motto ? '<p class="wr-motto-sub">' + esc(fmtZahl(r.spiele, 0) + " Spiele · " + fmtZahl(r.darts, 0) + " Darts · " + fmtZahl(r.genau180, 0) + " 180er") + '</p>' : '') +
       '</div>' +
       '<div class="wr-leiste">' +
         '<button type="button" class="wr-knopf" data-aktion="wrapped-zurueck"' + (i === 0 ? " disabled" : "") + '>ZURÜCK</button>' +
@@ -4300,7 +4309,7 @@
     x.fillStyle = "#f4f5f7"; x.font = '800 150px ' + cond;
     x.fillText(String(r.jahr), 60, 96);
     x.fillStyle = "#a8aab0"; x.font = '600 30px ' + body;
-    x.fillText(r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er", 64, 262);
+    x.fillText(fmtZahl(r.spiele, 0) + " Spiele · " + fmtZahl(r.darts, 0) + " Darts · " + fmtZahl(r.legs, 0) + " Legs · " + fmtZahl(r.genau180, 0) + " 180er", 64, 262);
     x.fillStyle = "#26272b"; x.fillRect(64, 316, 952, 2);
     const folien = w.folien.slice(0, 8);
     const startY = 344;
@@ -4350,7 +4359,7 @@
     const url = URL.createObjectURL(blob);
     modal('<p class="ueber">Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '</p><h2>Als Bild teilen</h2>' +
       '<img class="wr-bild-vorschau" src="' + url + '" alt="FlightBull Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '">' +
-      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann in WhatsApp, Instagram und Co. teilen.</p>' +
+      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann mit anderen teilen.</p>' +
       '<div class="knopfreihe"><a class="knopf gold" href="' + url + '" download="' + esc(name) + '">Bild speichern</a><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
   }
 
@@ -4428,7 +4437,7 @@
     const e = (spiel && spiel.einstellungen) || {};
     if (!spiel || spiel.modus !== "x01" || !e.handicap) return "";
     const auto = spiel.handicapAuto && spiel.handicapAuto.quelle === "elo" ? spiel.handicapAuto : null;
-    const teile = ["HANDICAP", "UNRATED"];
+    const teile = ["HANDICAP", "OHNE ELO"];
     if (auto) {
       let t = "Elo-Unterschied " + auto.eloDiff + " → Vorgabe " + auto.vorgabe;
       if (auto.schwaecher && auto.startRest && auto.startRest[auto.schwaecher] != null) {
@@ -4446,7 +4455,7 @@
 
   function handicapVerlaufText(g) {
     const txt = ergebnisHandicapText(g);
-    return txt ? "Handicap · Unrated: " + txt.replace(/^HANDICAP · UNRATED · /, "") + ". Kommt in Verlauf und Statistik, zählt nicht für die Rangliste." : "";
+    return txt ? "Handicap · ohne Elo: " + txt.replace(/^HANDICAP · OHNE ELO · /, "") + ". Kommt in Verlauf und Statistik, zählt nicht für die Rangliste." : "";
   }
 
   function ergebnisBesteDarts(spiel, name) {
@@ -4573,7 +4582,7 @@
     x.fillText("SPIELER", colName, yStatsKopf);
     x.fillText("AVG", colAvg, yStatsKopf);
     x.fillText("CHECKOUT", colCheck, yStatsKopf);
-    x.fillText("HÖCHSTER TURN", colTurn, yStatsKopf);
+    x.fillText("BESTE AUFNAHME", colTurn, yStatsKopf);
     x.textAlign = "right"; x.fillText("BESTE DARTS", 1016, yStatsKopf); x.textAlign = "left";
     x.fillStyle = "#26272b"; x.fillRect(64, yStatsKopf + 30, 952, 2);
     let yy = yStatsRows;
@@ -4645,7 +4654,7 @@
     modal(
       '<p class="ueber">Ergebnis-Karte</p><h2>Teilen</h2>' +
       '<img class="wr-bild-vorschau ergebnis-bild-vorschau" src="' + k.url + '" alt="FlightBull Ergebnis-Karte: ' + esc(ergebnisKarteTitel(k)) + '">' +
-      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann in WhatsApp, Instagram und Co. teilen.</p>' +
+      '<p class="hinweis">Bild gedrückt halten und speichern oder herunterladen – dann mit anderen teilen.</p>' +
       '<div class="knopfreihe ergebnis-karte-knoepfe"><a class="knopf gold" href="' + k.url + '" download="' + esc(k.name) + '">Bild speichern</a>' +
       '<button type="button" class="knopf leise" data-aktion="ergebnis-kopieren">Bild kopieren</button>' +
       '<button type="button" class="knopf leise" data-aktion="ergebnis-zurueck">Zurück</button></div>',
@@ -4715,7 +4724,7 @@
       const h = max === min ? 60 : Math.max(12, Math.round(((v - min) / (max - min)) * 76) + 18);
       return '<i class="' + (i === werte.length - 1 ? "neu" : "") + '" style="height:' + h + '%" title="' + esc((w.text || "") + (w.datum ? " · " + datum(w.datum) : "")) + '"></i>';
     }).join("");
-    return '<div class="fb-rekord-verlauf" aria-label="Letzte ' + werte.length + ' Werte"><div class="fb-rekord-balken">' + balken + '</div><small>Letzte ' + werte.length + (werte.length === 1 ? " Wert" : " Werte") + '</small></div>';
+    return '<div class="fb-rekord-verlauf" aria-label="' + (werte.length === 1 ? "Letzter Wert" : "Letzte " + werte.length + " Werte") + '"><div class="fb-rekord-balken">' + balken + '</div><small>' + (werte.length === 1 ? "Letzter Wert" : "Letzte " + werte.length + " Werte") + '</small></div>';
   }
 
   function rekordeKarteHtml() {
@@ -4756,7 +4765,7 @@
     }
     return '<div class="karte fb-rekorde-karte" id="rekorde"><div class="fb-rekorde-kopf"><div><span class="fb-label">REKORDE</span><h2>Persönliche Bestleistungen</h2></div>' +
       '<button type="button" class="knopf leise klein" data-aktion="rekorde-teilen"' + (s ? "" : " disabled") + '>Teilen</button></div>' +
-      '<p class="hinweis">Wie bei Strava: Jeder neue Bestwert wird gefeiert und mit Datum und altem Wert gespeichert. Es zählen nur eigene Spiele in X01 und Elimination.</p>' +
+      '<p class="hinweis">Jeder neue Bestwert wird mit Datum und altem Wert gespeichert. Es zählen nur eigene Spiele in X01 und Elimination.</p>' +
       chips +
       (s ? '<div class="fb-rekorde-liste">' + zeilen + '</div>' : '<p class="hinweis">Noch keine Rekorde – spiele eine 501-Partie, dann stehen hier deine Bestleistungen.</p>') +
       besten +
@@ -4869,9 +4878,9 @@
         (start == null || Number(g.start) === start);
     });
     const optionen = '<option value="">Ohne Geist</option>' + passend.map(function (g) {
-      return '<option value="' + esc(g.key) + '"' + (S.geistWahl === g.key ? " selected" : "") + '>' + esc(g.spieler + " · " + g.darts + " Darts · Ø " + (g.durchschnitt || 0).toFixed(1)) + '</option>';
+      return '<option value="' + esc(g.key) + '"' + (S.geistWahl === g.key ? " selected" : "") + '>' + esc(g.spieler + " · " + g.darts + " Darts · Ø " + fmtZahl(g.durchschnitt || 0, 1)) + '</option>';
     }).join("");
-    return '<div class="optionen-zeile geist-zeile"><span class="label">Ghost-Leg <small class="legende-klein">(bester Leg als Geist)</small></span>' +
+    return '<div class="optionen-zeile geist-zeile"><span class="label">Geist-Leg <small class="legende-klein">(bester Leg als Geist)</small></span>' +
       '<select id="geistWahl" class="eingabe set-wahl"' + (passend.length ? "" : " disabled") + '>' + optionen + '</select></div>' +
       '<p class="hinweis geist-hinweis">' + (passend.length
         ? 'Der Geist läuft im Spiel parallel mit – nach jedem Dart siehst du seinen Rest und am Ende, ob du ihn geschlagen hast.'
@@ -5071,7 +5080,7 @@
           '<span class="scorer-punkt" data-scorer-punkt data-zustand="' + esc(sc.status) + '"></span>' +
           '<div class="scorer-status-text"><span class="fb-label">STATUS</span>' +
             '<strong data-scorer-status data-zustand="' + esc(sc.status) + '">' + (verb ? "VERBUNDEN" : "GETRENNT") + '</strong>' +
-            '<p data-scorer-text>' + esc(sc.text || "") + '</p></div>' +
+            '<p data-scorer-text role="status" aria-live="polite">' + esc(sc.text || "") + '</p></div>' +
           '<span class="scorer-modus-chip">' + esc(modus) + '</span>' +
         '</div>' +
         '<div class="scorer-url-zeile">' +
@@ -5084,7 +5093,7 @@
           '<button type="button" class="knopf" data-aktion="scorer-test" ' + (sc.busy ? "disabled" : "") + '>Verbindung testen</button>' +
           '<button type="button" class="knopf leise" data-aktion="scorer-trennen">Trennen</button>' +
         '</div>' +
-        '<p class="scorer-meldung" id="scorerMeldung" data-art="' + esc(sc.meldungArt || "") + '">' + esc(sc.meldung || "") + '</p>' +
+        '<p class="scorer-meldung" id="scorerMeldung" role="status" aria-live="polite" data-art="' + esc(sc.meldungArt || "") + '">' + esc(sc.meldung || "") + '</p>' +
         (!verb ? '<p class="scorer-ohne-hinweis">Ohne Scorer bleibt die Handeingabe möglich – du kannst jedes Spiel normal von Hand eintragen.</p>' : '') +
       '</div>' +
       '<div class="scorer-raster">' +
@@ -5149,7 +5158,7 @@
           ? '<button type="button" class="modus-zeile mz-aufwaerm" data-aktion="aufwaerm-start"><span class="mz-ico" aria-hidden="true">' + ICONS.clock + '</span><span class="mz-text"><span class="mz-titel">Aufwärm-Timer</span><span class="mz-sub">20 Darts auf die 20, Doppel-Training, Countdown und Trefferquote</span></span><span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span></button>'
           : "") + '</div>' +
       (key === "training" && (S.daten.aufwaermBerichte || []).length
-        ? '<p class="start-tipp">Letzte Aufwärm-Runde: ' + esc(datum(S.daten.aufwaermBerichte[0].datum, true)) + ' · ' + quoteProzent(S.daten.aufwaermBerichte[0].quote) + '% Treffer (' + S.daten.aufwaermBerichte[0].treffer + '/' + S.daten.aufwaermBerichte[0].darts + ')</p>'
+        ? '<p class="start-tipp">Letzte Aufwärm-Runde: ' + esc(datum(S.daten.aufwaermBerichte[0].datum, true)) + ' · ' + quoteProzent(S.daten.aufwaermBerichte[0].quote) + ' % Treffer (' + S.daten.aufwaermBerichte[0].treffer + '/' + S.daten.aufwaermBerichte[0].darts + ')</p>'
         : "") +
       '<p class="start-tipp">' + tipp + '</p>' +
     '</section>';
@@ -5271,12 +5280,12 @@
     if (istTeam) {
       optionen += '<div class="optionen-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Team-Spiele zählen nicht in Spielerstatistik und Rangliste.</span></div>';
     } else if (hcAktiv) {
-      optionen += '<div class="optionen-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Handicap-Spiel: immer Unrated, zählt nicht für die Rangliste.</span></div>' +
-        '<p class="hinweis elo-aus-hinweis">Handicap aktiv: Das Ergebnis kommt in Verlauf und Statistik (als Unrated gekennzeichnet), aber nicht in die Rangliste.</p>';
+      optionen += '<div class="optionen-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Handicap-Spiel: immer ohne Elo, zählt nicht für die Rangliste.</span></div>' +
+        '<p class="hinweis elo-aus-hinweis">Handicap aktiv: Das Ergebnis kommt in Verlauf und Statistik (als Spiel ohne Elo gekennzeichnet), aber nicht in die Rangliste.</p>';
     } else {
       optionen += '<div class="optionen-zeile"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
         '<button type="button" class="schalter ' + (S.eloAktiv ? "an" : "") + '" data-aktion="elo-toggle" aria-pressed="' + S.eloAktiv + '"><span class="punkt"></span>' + (S.eloAktiv ? "An" : "Aus") + "</button></div>" +
-        (S.eloAktiv ? "" : '<p class="hinweis elo-aus-hinweis">Unrated: Das Spiel landet im Verlauf und in der Statistik, verändert aber nicht die Rangliste.</p>');
+        (S.eloAktiv ? "" : '<p class="hinweis elo-aus-hinweis">Ohne Elo: Das Spiel landet im Verlauf und in der Statistik, verändert aber nicht die Rangliste.</p>');
     }
     return '<section class="start start-setup">' +
       '<div class="setup-kopf">' +
@@ -5338,7 +5347,7 @@
     const turnierBadge = spiel.turnier ? '<span class="badge gold">' + esc(spiel.turnier.name) + "</span>" : "";
     const autoBadge = spiel.autoScoring ? '<span class="badge scorer-badge">Auto-Scoring</span>' : "";
     const seite = (spielOption("board") ? boardKarte(spiel) : "") + (spielOption("kamera") && !imOnline ? kameraKarte() : "");
-    const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · Unrated", "");
+    const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · ohne Elo", "");
     return '<section class="spiel">' +
       '<div class="spiel-kopf"><div class="spiel-kopf-text">' +
         '<div class="spiel-titel-zeile"><h1>' + esc(L.modusName(spiel)) + '</h1>' +
@@ -5346,7 +5355,7 @@
         '<p class="spiel-info">' + esc(kopfInfo) + '</p>' +
         '<div class="badges">' + turnierBadge + onlineBadge + autoBadge +
         (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
-        (ohneElo ? '<span class="badge elo-aus-badge">Unrated</span>' : "") +
+        (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "") +
       '</div></div><div class="spiel-kopf-knoepfe">' +
         '<button type="button" class="icon-knopf' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="12.5" y="9" width="5" height="6" fill="currentColor" stroke="none"/></svg></button>' +
         '<button type="button" class="icon-knopf" data-aktion="gross-auf" aria-label="Große Anzeige öffnen" title="Große Anzeige">' + ICONS.gross + "</button>" +
@@ -6192,7 +6201,7 @@
         '<span class="scorer-punkt" data-scorer-punkt data-zustand="' + esc(S.scorer.status) + '"></span>' +
         '<span class="fb-label">AUTO-SCORING</span>' +
         '<strong data-scorer-status data-zustand="' + esc(S.scorer.status) + '">' + (verb ? "VERBUNDEN" : "GETRENNT") + '</strong>' +
-        '<span class="scorer-panel-text" data-scorer-text>' + esc(S.scorer.text || "") + '</span>' +
+        '<span class="scorer-panel-text" data-scorer-text role="status" aria-live="polite">' + esc(S.scorer.text || "") + '</span>' +
         '<button type="button" class="knopf leise klein" data-aktion="scorer-verbinden">' + (verb ? "Neu verbinden" : "Verbinden") + '</button>' +
       '</div>' +
       (meldung ? '<p class="scorer-panel-meldung" data-art="' + esc(S.scorer.meldungArt || "") + '">' + esc(meldung) + '</p>' : "") +
@@ -6293,7 +6302,7 @@
       };
       S.daten.wetten = wettPlatz.wetten;
       S.wett = { spieler: "", einsatz: "" };
-      toast("Wette platziert: " + wettPlatz.wette.einsatz + " Coins auf " + wettPlatz.wette.spieler + " (Quote " + wettPlatz.wette.quote.toFixed(2) + ").");
+      toast("Wette platziert: " + wettPlatz.wette.einsatz + " Coins auf " + wettPlatz.wette.spieler + " (Quote " + fmtZahl(wettPlatz.wette.quote, 2) + ").");
     }
     const autoScoring = spiel.autoScoring;
     S.scorerModus = false;
@@ -6565,7 +6574,7 @@
     if (z.art === "daily") {
       const d = z.daily;
       const info = d.info;
-      kopf = '<div class="ze-kopf"><div class="ze-kopf-zeile"><span class="fb-label">Daily Checkout · ' + esc(d.stName) + '</span><span class="ze-name">Rest ' + esc(d.rest) + '</span></div>' +
+      kopf = '<div class="ze-kopf"><div class="ze-kopf-zeile"><span class="fb-label">Tages-Checkout · ' + esc(d.stName) + '</span><span class="ze-name">Rest ' + esc(d.rest) + '</span></div>' +
         '<p class="ze-kopf-sub">Checkout in höchstens ' + esc(d.maxDarts) + ' Darts · Double-Out</p></div>';
       mitte = '<div class="ze-mitte ' + (info.geloest ? "ze-schwarz" : "ze-rot") + '">' +
         '<div class="ze-gross ze-gross-daily' + (info.geloest ? "" : " ze-lang") + '">' + esc(info.titel) + '</div>' +
@@ -6931,7 +6940,7 @@
       : "";
     const wbZeile = (!imOnline && wurfbildErlaubt(spiel.modus))
       ? '<div class="einst-zeile"><div class="einst-text"><strong>Wurfbild erfassen</strong><small>' + (wbAn
-          ? "An – jeder eingegebene Dart wird mit Zahl und Ring für die Heatmap gespeichert. Kein extra Tipp nötig."
+          ? "An – jeder eingegebene Dart wird mit Zahl und Ring für das Wurfbild gespeichert. Kein extra Tipp nötig."
           : "Aus – für dieses Spiel werden keine Wurfbild-Daten gespeichert. Jederzeit einschaltbar.") + '</small></div>' +
         '<button type="button" class="schalter ' + (wbAn ? "an" : "") + '" data-aktion="spiel-wurfbild" aria-pressed="' + wbAn + '" aria-label="Wurfbild erfassen"><span class="punkt"></span>' + (wbAn ? "An" : "Aus") + "</button></div>"
       : "";
@@ -6941,12 +6950,12 @@
         '<button type="button" class="schalter ' + (an ? "an" : "") + '" data-aktion="spiel-option" data-wert="' + key + '" aria-pressed="' + an + '" aria-label="' + titel + '"><span class="punkt"></span>' + (an ? "An" : "Aus") + "</button></div>";
     }
     const eloText = hcSpiel
-      ? "Aus – Handicap-Spiel: immer Unrated, zählt nicht für die Rangliste."
+      ? "Aus – Handicap-Spiel: immer ohne Elo, zählt nicht für die Rangliste."
       : istTeam
         ? "Aus – Team-Spiel: zählt nicht in Spielerstatistik und Rangliste."
         : imOnline
-          ? (ohneElo ? "Aus – Unrated, zählt nicht für die Rangliste." : "An – zählt für die Rangliste.") + " Im Online-Raum festgelegt."
-          : (ohneElo ? "Aus – Unrated: kommt in den Verlauf, aber nicht in die Rangliste." : "An – zählt für Rangliste und Ligen.");
+          ? (ohneElo ? "Aus – ohne Elo, zählt nicht für die Rangliste." : "An – zählt für die Rangliste.") + " Im Online-Raum festgelegt."
+          : (ohneElo ? "Aus – ohne Elo: kommt in den Verlauf, aber nicht in die Rangliste." : "An – zählt für Rangliste und Ligen.");
     const eloZeile = '<div class="einst-zeile"><div class="einst-text"><strong>Elo zählen</strong><small>' + eloText + "</small></div>" +
       (imOnline || istTeam || hcSpiel
         ? '<span class="schalter ' + (ohneElo ? "" : "an") + '" aria-disabled="true"><span class="punkt"></span>' + (ohneElo ? "Aus" : "An") + "</span>"
@@ -7004,7 +7013,7 @@
     render();
     const modalEl = $("#modal");
     if (modalEl && !modalEl.hidden) zeigeSpielEinstellungen();
-    toast(an ? "Wurfbild an: Jeder Dart wird für die Heatmap gespeichert." : "Wurfbild aus: Für dieses Spiel wird nichts gespeichert.");
+    toast(an ? "Wurfbild an: Jeder Dart wird gespeichert." : "Wurfbild aus: Für dieses Spiel wird nichts gespeichert.");
   }
 
   function spielEloUmschalten() {
@@ -7015,7 +7024,7 @@
       return;
     }
     if (spiel.modus === "x01" && spiel.einstellungen && spiel.einstellungen.handicap) {
-      toast("Handicap-Spiele sind immer Unrated.");
+      toast("Handicap-Spiele sind immer ohne Elo.");
       return;
     }
     if (istTeamModus(spiel)) {
@@ -7028,7 +7037,7 @@
     render();
     const modalEl = $("#modal");
     if (modalEl && !modalEl.hidden) zeigeSpielEinstellungen();
-    toast(spiel.einstellungen.elo === false ? "Unrated: Elo ist für dieses Spiel aus." : "Elo zählt wieder für dieses Spiel.");
+    toast(spiel.einstellungen.elo === false ? "Ohne Elo: Das Spiel zählt nicht für die Rangliste." : "Elo zählt wieder für dieses Spiel.");
   }
 
   function botTag(name) {
@@ -7039,7 +7048,7 @@
   }
 
   function eloDeltaHtml(delta, aus) {
-    if (aus) return '<span class="elo-delta neutral">Unrated</span>';
+    if (aus) return '<span class="elo-delta neutral">ohne Elo</span>';
     if (!delta) return '<span class="elo-delta neutral">±0</span>';
     return '<span class="elo-delta ' + (delta > 0 ? "plus" : "minus") + '">' + (delta > 0 ? "+" : "") + delta + "</span>";
   }
@@ -7123,7 +7132,7 @@
       kopf = "<tr><th>Spieler</th><th>Legs</th><th>Schnitt</th><th>Bestes</th><th>180</th><th>Finish</th><th>Elo</th></tr>";
       zeilen = spiel.spieler.map(function (p) {
         const st = p.stats;
-        const schnitt = st.darts ? (st.punkte * 3 / st.darts).toFixed(1) : "0.0";
+        const schnitt = st.darts ? fmtZahl(st.punkte * 3 / st.darts, 1) : "0,0";
         return "<tr><td>" + esc(p.name) + botTag(p.name) + "</td><td>" + p.legs + "</td><td>" + schnitt + "</td><td>" + st.beste +
           "</td><td>" + st.genau180 + "</td><td>" + (st.hoechstesFinish || "-") + "</td>" + eloZelle(p, elo) + "</tr>";
       }).join("");
@@ -7187,7 +7196,7 @@
       (istTeam
         ? '<p class="hinweis elo-hinweis elo-aus-hinweis">Team-Spiel: Mit „Ergebnis speichern“ kommt es in deinen Verlauf, zählt aber nicht in Spielerstatistik und Rangliste.</p>'
         : ohneElo
-          ? '<p class="hinweis elo-hinweis elo-aus-hinweis">Unrated: Dieses Spiel zählt nicht für die Rangliste. Mit „Ergebnis speichern“ kommt es trotzdem in Verlauf und Statistik.</p>'
+          ? '<p class="hinweis elo-hinweis elo-aus-hinweis">Ohne Elo: Dieses Spiel zählt nicht für die Rangliste. Mit „Ergebnis speichern“ kommt es trotzdem in Verlauf und Statistik.</p>'
           : '<p class="hinweis elo-hinweis">Elo wie im Schach: Die neue Zahl wird mit „Ergebnis speichern“ übernommen.</p>') +
       (istTeam ? "" : '<div class="elo-vorschau">' + spiel.spieler.map(function (p) {
         const e = elo[p.name] || { neu: L.eloStart(p.name), delta: 0, aus: ohneElo, bot: !!(p.bot || L.istBotName(p.name)) };
@@ -7401,7 +7410,7 @@
       '<div class="turnier-kopf"><div>' +
         '<p class="ueber">' + (t.format === "ko" ? "Offizielles K.-o.-System" : t.format === "doppelko" ? "Doppel-K.O." : "Jeder gegen jeden") + "</p>" +
         "<h1>" + esc(t.name) + "</h1>" +
-        '<p class="hinweis">' + t.spieler.length + " Spieler · " + legsText(Math.ceil(t.bestOf / 2)) + " pro Spiel · " + datum(t.erstellt, false) + (t.elo === false ? " · Unrated" : "") + "</p>" +
+        '<p class="hinweis">' + t.spieler.length + " Spieler · " + legsText(Math.ceil(t.bestOf / 2)) + " pro Spiel · " + datum(t.erstellt, false) + (t.elo === false ? " · ohne Elo" : "") + "</p>" +
       "</div><div class=\"knopfreihe\">" +
         '<button type="button" class="knopf gold" data-aktion="turnier-teilen">Turnier teilen</button>' +
         '<button type="button" class="knopf leise" data-aktion="team-generator">Teams mischen</button>' +
@@ -7527,7 +7536,7 @@
       "</div></div>" +
       '<div class="optionen-zeile" style="margin-top:12px"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
         '<button type="button" class="schalter ' + (S.tuElo ? "an" : "") + '" data-aktion="turnier-elo" aria-pressed="' + S.tuElo + '"><span class="punkt"></span>' + (S.tuElo ? "An" : "Aus") + "</button></div>" +
-      (S.tuElo ? "" : '<p class="hinweis elo-aus-hinweis">Unrated: Die Turnierspiele kommen in Verlauf und Statistik, zählen aber nicht für die Rangliste.</p>') +
+      (S.tuElo ? "" : '<p class="hinweis elo-aus-hinweis">Ohne Elo: Die Turnierspiele kommen in Verlauf und Statistik, zählen aber nicht für die Rangliste.</p>') +
       '<div class="trenner"></div><h2>Spieler</h2>' +
       '<div class="chips">' + namenChips(S.tuAuswahl, "tu-name-toggle") +
         S.tuAuswahl.filter(function (n) { return L.istBotName(n); }).map(function (n) {
@@ -7661,7 +7670,7 @@
       const hatLog = Array.isArray(g.aufnahmenLog) && g.aufnahmenLog.length > 0;
       return '<button type="button" class="verlauf-zeile replay-zeile" data-aktion="replay-oeffnen" data-wert="' + esc(g.id) + '">' +
         '<span class="wer"><strong>' + esc(L.modusName(g)) + " · " + esc(namen) + '</strong>' +
-        '<small class="hinweis">' + datum(g.beendet) + (g.turnier ? " · " + esc(g.turnier.name) : "") + (g.einstellungen && g.einstellungen.handicap ? " · Handicap" : "") + (g.elo === false ? " · Unrated" : "") + " · " + (hatLog ? "Replay verfügbar" : "Kein Wurf-Log") + '</small>' +
+        '<small class="hinweis">' + datum(g.beendet) + (g.turnier ? " · " + esc(g.turnier.name) : "") + (g.einstellungen && g.einstellungen.handicap ? " · Handicap" : "") + (g.elo === false ? " · ohne Elo" : "") + " · " + (hatLog ? "Replay verfügbar" : "Kein Wurf-Log") + '</small>' +
         (avgs ? '<small class="verlauf-avgs">Ø ' + avgs + '</small>' : "") + '</span>' +
         '<span class="sieger"><span class="sieger-text">' + (g.sieger ? ICONS.pokal + " " : "") + siegText + '</span><small class="replay-oeffnen-text">' + (hatLog ? "Replay →" : "Details →") + '</small></span></button>';
     }).join("");
@@ -7832,7 +7841,7 @@
       kopf = "<tr><th>Spieler</th><th>Legs</th><th>Schnitt</th><th>Bestes</th><th>180</th><th>Checkouts</th><th>Finish</th><th>Elo</th></tr>";
       zeilen = g.spieler.map(function (p) {
         const st = p.stats || {};
-        const schnitt = st.darts ? (st.punkte * 3 / st.darts).toFixed(1) : "0.0";
+        const schnitt = st.darts ? fmtZahl(st.punkte * 3 / st.darts, 1) : "0,0";
         return "<tr><td>" + esc(p.name) + botTag(p.name) + "</td><td>" + (p.legs || 0) + "</td><td>" + schnitt + "</td><td>" + (st.beste || 0) +
           "</td><td>" + (st.genau180 || 0) + "</td><td>" + (st.checkouts || 0) + "</td><td>" + (st.hoechstesFinish || "-") + "</td>" + eloHistorie(p) + "</tr>";
       }).join("");
@@ -7880,7 +7889,7 @@
       return '<span class="elo-v-chip"><span class="elo-v-name">' + esc(p.name) + botTag(p.name) + "</span><b>" + neu + "</b>" + (ohneElo ? eloDeltaHtml(0, true) : eloDeltaHtml(h ? h.delta : 0)) + ligaChipHtml(neu) + "</span>";
     }).join("") + "</div>" +
       (ohneElo
-        ? '<p class="hinweis elo-aus-hinweis">Unrated gespielt – die Rangliste bleibt unverändert. Das Spiel zählt aber in Verlauf und Statistik.</p>'
+        ? '<p class="hinweis elo-aus-hinweis">Ohne Elo gespielt – die Rangliste bleibt unverändert. Das Spiel zählt aber in Verlauf und Statistik.</p>'
         : ligaWechselListeHtml(wechsel));
     const teamHinweis = '<p class="hinweis elo-aus-hinweis">Team-Spiel: im Verlauf gespeichert, zählt nicht in Spielerstatistik und Rangliste.</p>';
     const hcHinweis = handicapVerlaufText(g);
@@ -7934,7 +7943,7 @@
         '<span class="elo-symbol" aria-hidden="true">' + ICONS.x01 + '</span></div>' +
       '<div class="elo-liste">' + zeilen + '</div>' +
       '<p class="hinweis elo-hinweis">Die Liga richtet sich nach der Elo-Zahl: Du steigst auf, sobald du die Punktzahl der nächsten Liga erreichst, und steigst ab, wenn du unter deine Liga fällst.</p>' +
-      '<p class="hinweis elo-hinweis">Unrated-Spiele („Elo aus“) zählen nicht für die Rangliste, bleiben aber in Verlauf und Statistik.</p>' +
+      '<p class="hinweis elo-hinweis">Spiele ohne Elo („Elo aus“) zählen nicht für die Rangliste, bleiben aber in Verlauf und Statistik.</p>' +
       '<p class="hinweis liga-uebersicht"><strong>Ligen:</strong> ' + ligaText + '</p>' +
     '</div>';
   }
@@ -8020,7 +8029,7 @@
     const inhalt = daten.anzahl < 2
       ? '<p class="fb-elo-hinweis">' + esc(daten.hinweis || "Erst ein gewertetes Spiel – der Elo-Verlauf erscheint ab dem zweiten Spiel.") + '</p>'
       : '<div class="fb-elo-kurve">' + eloVerlaufSvg(daten) + '</div>' +
-        '<p class="legende-klein fb-elo-fuss">' + (daten.allePunkte > 20 ? "Letzte 20 von " + daten.allePunkte + " gewerteten Spielen" : daten.anzahl + (daten.anzahl === 1 ? " gewertetes Spiel" : " gewertete Spiele")) + ' · Start ' + daten.start + ' · Unrated zählt nicht</p>';
+        '<p class="legende-klein fb-elo-fuss">' + (daten.allePunkte > 20 ? "Letzte 20 von " + daten.allePunkte + " gewerteten Spielen" : daten.anzahl + (daten.anzahl === 1 ? " gewertetes Spiel" : " gewertete Spiele")) + ' · Start ' + daten.start + ' · ohne Elo zählt nicht</p>';
     return '<h2 class="abschnitt-titel">Elo-Verlauf pro Spieler</h2>' +
       '<div class="karte fb-elo-verlauf">' +
         '<div class="fb-elo-kopf"><div><p class="ueber">Spielerprofil</p><h2>Elo-Verlauf</h2>' +
@@ -8066,7 +8075,7 @@
     const namen = L.wurfbildSpieler(S.daten.verlauf);
     if (!namen.length) {
       return '<div class="karte wb-karte"><div class="wb-kopf"><div><h2>Wurfbild</h2>' +
-        '<p class="hinweis">Noch keine Wurfbild-Daten. Schalte vor einem X01- oder Trainingsspiel „Wurfbild-Tracking“ ein (im Setup oder in den Spiel-Einstellungen). Jeder eingegebene Dart wird dann automatisch mit Zahl und Ring gespeichert – ein zusätzlicher Tipp pro Wurf ist nicht nötig.</p></div></div></div>';
+        '<p class="hinweis">Noch keine Wurfbild-Daten. Schalte vor einem X01- oder Trainingsspiel „Wurfbild-Aufzeichnung“ ein (im Setup oder in den Spiel-Einstellungen). Jeder eingegebene Dart wird dann automatisch mit Zahl und Ring gespeichert – ein zusätzlicher Tipp pro Wurf ist nicht nötig.</p></div></div></div>';
     }
     const name = namen.indexOf(S.heatSpieler) >= 0 ? S.heatSpieler : namen[0];
     const bild = L.wurfbildAuswerten(S.daten.verlauf, name);
@@ -8086,7 +8095,7 @@
     function opazitaet(anteil) {
       return anteil > 0 ? 0.55 + 0.45 * Math.min(1, anteil / maxAnteil) : 0.2;
     }
-    let svg = '<svg class="wb-svg wb-board-svg" viewBox="0 0 300 300" role="img" aria-label="Dartboard-Heatmap in offiziellen Boardfarben für ' + esc(name) + '">';
+    let svg = '<svg class="wb-svg wb-board-svg" viewBox="0 0 300 300" role="img" aria-label="Dartboard-Wurfbild in offiziellen Boardfarben für ' + esc(name) + '">';
     svg += '<circle cx="' + c + '" cy="' + c + '" r="' + f(R + 5) + '" fill="#0c0d0f" stroke="#34363b" stroke-width="1.5"/>';
     L.SEGMENTE.forEach(function (n, i) {
       const x = bySeg[n] || { anzahl: 0, anteil: 0 };
@@ -8128,7 +8137,7 @@
         '<span class="wb-zeile-wert">' + x.anzahl + '×</span><span class="wb-zeile-quote">' + (x.anteil > 0 ? fmtProzent(x.anteil) : "0 %") + '</span></div>';
     }).join("");
     return '<div class="karte wb-karte">' +
-      '<div class="wb-kopf"><div><h2>Wurfbild</h2><p class="hinweis">Heatmap der getroffenen Segmente und Trefferquote je Zahl aus ' + bild.spiele + ' ' + (bild.spiele === 1 ? "Spiel" : "Spielen") + '. Schwache Zahlen zeigen, wo du wegbruchst.</p></div>' +
+      '<div class="wb-kopf"><div><h2>Wurfbild</h2><p class="hinweis">Verteilung der getroffenen Segmente und Trefferquote je Zahl aus ' + bild.spiele + ' ' + (bild.spiele === 1 ? "Spiel" : "Spielen") + '. Schwache Zahlen zeigen, wo du am seltensten triffst.</p></div>' +
         '<span class="wb-gesamt"><b>' + fmtProzent(bild.quote) + '</b><small>Trefferquote · ' + bild.gesamt + ' Darts</small></span></div>' +
       '<div class="chips wb-spieler">' + namen.map(function (n) {
         const an = n === name;
@@ -8324,7 +8333,7 @@
       kpi("180er", String(st.genau180), st.ueber140 + "× 140 oder mehr") +
       kpi("140+", String(st.ueber140), "Aufnahmen mit 140 bis 180") +
       kpi("Bester Leg", st.besterLeg ? "Ø " + fmtZahl(st.besterLeg.average, 1) : "–", st.besterLeg ? st.besterLeg.darts + " Darts · Leg " + st.besterLeg.leg : (st.detailliert ? "–" : "braucht Wurf-Log")) +
-      kpi("Beste 3 Darts", String(st.beste3Darts || 0), "höchste Aufnahme") +
+      kpi("Beste Aufnahme", String(st.beste3Darts || 0), "höchste 3-Dart-Aufnahme") +
       kpi("Darts pro Leg", wertText(st.dartsProLeg, 1), st.detailliert ? "Durchschnitt je Leg" : "aus Leg-Verlauf") +
       kpi("Bust-Rate", st.bustRate == null ? "–" : fmtZahl(st.bustRate, 1) + " %", st.busts == null ? "braucht Wurf-Log" : st.busts + " Busts / " + st.aufnahmen + " Aufnahmen") +
       kpi("Spiele / Siege", st.spiele + " / " + st.siege, st.legs + " Legs gewonnen") +
@@ -8363,7 +8372,7 @@
     const setHtml = st.proDartSet && st.proDartSet.length
       ? '<div class="karte stat-sets"><h2>Pro Dart-Set</h2><div class="stat-set-liste">' + st.proDartSet.map(function (s) {
           return '<div class="stat-set-karte"><strong>' + esc(s.name) + '</strong><span class="legende-klein">' + s.spiele + " Spiele · " + (s.art === "leih" ? "Geliehen" : s.art === "eigen" ? "Eigene Darts" : "Dart-Set") + '</span>' +
-            '<div class="stat-set-zahlen"><span><small>Ø</small><b>' + wertText(s.average, 1) + '</b></span><span><small>First 9</small><b>' + wertText(s.first9, 1) + '</b></span><span><small>Checkout</small><b>' + (s.checkoutQuote == null ? "–" : fmtZahl(s.checkoutQuote, 1) + " %") + '</b></span><span><small>180</small><b>' + s.genau180 + '</b></span><span><small>140+</small><b>' + s.ueber140 + '</b></span></div></div>';
+            '<div class="stat-set-zahlen"><span><small>Ø</small><b>' + wertText(s.average, 1) + '</b></span><span><small>First-9-Average</small><b>' + wertText(s.first9, 1) + '</b></span><span><small>Checkout</small><b>' + (s.checkoutQuote == null ? "–" : fmtZahl(s.checkoutQuote, 1) + " %") + '</b></span><span><small>180</small><b>' + s.genau180 + '</b></span><span><small>140+</small><b>' + s.ueber140 + '</b></span></div></div>';
         }).join("") + '</div></div>'
       : "";
     const spieleListe = (st.spieleListe || []).slice(0, 6);
@@ -8373,7 +8382,7 @@
         }).join("") + '</div>' + (st.spieleListe.length > 6 ? '<p class="legende-klein">' + (st.spieleListe.length - 6) + ' weitere Spiele im Filter.</p>' : "") + '</div>'
       : "";
     return '<h2 class="abschnitt-titel">Erweitert</h2>' + filterHtml + uebersichtHtml +
-      (st.detailliert ? "" : '<p class="hinweis stat-log-hinweis">Einige Werte (First 9, Bust-Rate, Doppel- und Zahlentreffer) brauchen gespeicherte Würfe. Spiele ab Version 2.0 speichern jeden Wurf automatisch – ältere Spiele liefern die Basiswerte.</p>') +
+      (st.detailliert ? "" : '<p class="hinweis stat-log-hinweis">Einige Werte (First-9-Average, Bust-Rate, Doppel- und Zahlentreffer) brauchen gespeicherte Würfe. Spiele ab Version 2.0 speichern jeden Wurf automatisch – ältere Spiele liefern die Basiswerte.</p>') +
       kpis + vergleichHtml + doppelHtml + zahlenHtml + setHtml + spieleHtml;
   }
 
@@ -8414,7 +8423,7 @@
       kachel("3-Dart-Average", zahl(st.average, 1), esc(spieler) + " · " + st.darts + " Darts", gegen(stG && stG.average, 1)) +
       kachel("First-9-Average", zahl(st.first9, 1), "erste 9 Darts je Leg", gegen(stG && stG.first9, 1)) +
       kachel("Doppel-Quote", st.checkoutQuote == null ? "–" : zahl(st.checkoutQuote, 1) + '<span class="fb-stat-einheit">%</span>', st.checkouts + " / " + st.checkoutVersuche + " Checkouts", gegen(stG && stG.checkoutQuote, 1, " %")) +
-      kachel("Höchster Turn", String(st.beste3Darts || 0), "beste 3 Darts", gOk ? "vs. " + esc(gegner) + " " + (stG.beste3Darts || 0) : "") +
+      kachel("Beste Aufnahme", String(st.beste3Darts || 0), "höchste 3-Dart-Aufnahme", gOk ? "vs. " + esc(gegner) + " " + (stG.beste3Darts || 0) : "") +
     '</div>';
   }
 
@@ -8423,12 +8432,12 @@
     if (!liste.length) {
       return '<section><div class="hero"><p class="ueber">Statistik</p><h1>Noch keine Zahlen</h1>' +
         '<p class="unter">Nach dem ersten Spiel stehen hier Elo, Siege, Schnitt und Finishes.</p></div>' +
-        '<div class="leer-karte">Die Statistik wächst mit jedem Spiel. Wurfbild-Heatmap und Leg-Verlauf erscheinen hier automatisch, sobald du die passenden Spiele gespielt hast.</div></section>';
+        '<div class="leer-karte">Die Statistik wächst mit jedem Spiel. Wurfbild und Leg-Verlauf erscheinen hier automatisch, sobald du die passenden Spiele gespielt hast.</div></section>';
     }
     const verlauf = S.daten.verlauf || [];
     const zeilen = liste.map(function (s, i) {
       return "<tr><td class=\"platz\">" + (i + 1) + "</td><td>" + esc(s.name) + botTag(s.name) + "</td><td>" + s.spiele + "</td><td>" + s.siege +
-        "</td><td>" + s.schnitt.toFixed(1) + "</td><td>" + s.x01.beste + "</td><td>" + s.x01.genau180 +
+        "</td><td>" + fmtZahl(s.schnitt, 1) + "</td><td>" + s.x01.beste + "</td><td>" + s.x01.genau180 +
         "</td><td>" + s.x01.checkouts + "</td><td>" + (s.x01.hoechstesFinish || "-") + "</td></tr>";
     }).join("");
     return '<section class="fb-stat"><div class="hero fb-stat-hero"><p class="ueber">Statistik</p><h1>Wer steht oben?</h1>' +
@@ -8718,7 +8727,7 @@
         '<div><span class="fb-label">Bestes Leg ' + esc(spieler) + '</span><p>' + legText(h.besteLegs.spieler) + '</p></div>' +
         '<div><span class="fb-label">Bestes Leg ' + esc(gegner) + '</span><p>' + legText(h.besteLegs.gegner) + '</p></div>' +
       '</div>' +
-      (letzte ? '<div class="fb-h2h-letzte"><span class="fb-label">Letzte ' + h.letzte.length + ' direkte Spiele</span><div class="fb-h2h-spiele">' + letzte + '</div></div>' : "") +
+      (letzte ? '<div class="fb-h2h-letzte"><span class="fb-label">' + (h.letzte.length === 1 ? "Letztes direktes Spiel" : "Letzte " + h.letzte.length + " direkte Spiele") + '</span><div class="fb-h2h-spiele">' + letzte + '</div></div>' : "") +
       '<p class="legende-klein">' + h.spiele + (h.spiele === 1 ? " direktes Spiel" : " direkte Spiele") + " · nur 1-gegen-1" + (h.legs + h.legsGegner > 0 ? " · Legs " + h.legs + ":" + h.legsGegner : "") + " · aus deinem Verlauf.</p>" +
     '</div>';
   }
@@ -8761,8 +8770,8 @@
       '<div class="karte"><h2>Über FlightBull</h2><p class="hinweis">FlightBull ' + VERSION + ' · läuft offline · für Freunde und Familie. Die Kamerageschwindigkeit hängt vom Licht und vom Handy ab.</p></div>';
     }
     return '<div class="karte"><h2>Daten</h2><p class="hinweis">' + (HANDY
-        ? "Alles wird auf dem PC gespeichert, auf dem die App läuft. Es gibt keine Anmeldung."
-        : "Alles wird automatisch auf diesem PC gespeichert. Es gibt keine Anmeldung.") + "</p>" +
+        ? "Alles wird auf diesem Gerät gespeichert. Es gibt keine Anmeldung."
+        : "Alles wird automatisch auf diesem Gerät gespeichert. Es gibt keine Anmeldung.") + "</p>" +
       '<div class="status-box"><span>Ordner:</span><span class="pfad">' + esc(S.info ? S.info.pfad : "daten") + "</span></div>" +
       '<p class="hinweis" style="margin-top:8px">Tägliche Sicherungen: ' + (S.info ? S.info.sicherungen : "…") + " · Version " + (S.info ? S.info.version : VERSION) + "</p>" +
     "</div>" +
@@ -8876,10 +8885,10 @@
     const optionen = gefunden.length
       ? gefunden.map(function (c) {
           return '<option value="' + c.index + '" ' + (Number(c.index) === aktuelleNr ? "selected" : "") + ">Kamera " + (c.index + 1) +
-            (c.breite && c.hoehe ? " · " + c.breite + "×" + c.hoehe : "") + "</option>";
+            (c.hoehe ? " · " + c.hoehe + "p" : "") + "</option>";
         }).join("")
       : '<option value="' + aktuelleNr + '">' +
-        (kam && kam.verfuegbar === false ? "Kamera nicht verfügbar" : "Noch keine Kamera gefunden") + "</option>";
+        (kam && kam.verfuegbar === false ? "Kamera fehlt" : "Keine Kamera") + "</option>";
     const indexFeld = '<div class="feld"><label for="kameraIndex">Gefundene Kamera</label>' +
       '<div class="zeile"><select id="kameraIndex" class="eingabe" ' + (gefunden.length ? "" : "disabled") + ">" + optionen + "</select>" +
       '<button type="button" class="knopf" data-aktion="kamera-suchen" ' + (S.kameraSuche ? "disabled" : "") + ">Kameras suchen</button></div>" +
@@ -9150,7 +9159,7 @@
       '<div class="setup-titel"><p class="ueber">FlightBull Pro</p><div class="titel-zeile"><h1>Alle Lektionen freischalten</h1></div>' +
       '<p class="unter">Pro öffnet alle ' + L.COACH_LEKTIONEN.length + ' Coach-Lektionen mit ihren Übungen.</p></div></div>' +
       '<div class="karte coach-paywall-karte"><span class="fb-label">Was Pro freischaltet</span>' +
-        '<h2>' + proLektionen.length + ' zusätzliche Lektionen in vier Stufen</h2>' +
+        '<h2>' + proLektionen.length + ' zusätzliche Lektionen in fünf Stufen</h2>' +
         '<ul class="coach-pro-liste"><li><strong>Alle ' + L.COACH_LEKTIONEN.length + ' Lektionen:</strong> die 5 freien Grundlagen-Lektionen plus alle Pro-Lektionen.</li>' + listenHtml +
         '<li><strong>Direkt startbare Übungen:</strong> jede Lektion hat eine Übung, die du sofort ausführst und deren Ergebnis gespeichert wird.</li>' +
         '<li><strong>Fortschritt auf diesem Gerät:</strong> erledigte Lektionen und Ergebnisse bleiben offline gespeichert.</li></ul>' +
@@ -9308,12 +9317,12 @@
     const einsatz = Number(w.einsatz);
     const gueltig = L.wettEinsatzGueltig(einsatz, coins);
     const pot = wahlQ && gueltig ? Math.round(einsatz * wahlQ.quote) : null;
-    return '<div class="start-schritt wett-setup"><div class="schritt-kopf"><span class="schritt-nr" aria-hidden="true">W</span><h2>Wett-Tool <small class="legende-klein">(nur Coins)</small></h2></div>' +
+    return '<div class="start-schritt wett-setup"><div class="schritt-kopf"><span class="schritt-nr" aria-hidden="true">W</span><h2>Wette <small class="legende-klein">(nur Coins)</small></h2></div>' +
       '<p class="hinweis">Setze vor dem Spiel Coins auf einen Spieler. Die Quote entsteht aus der Elo-Stärke der Spieler. Kein Echtgeld, keine Store-Käufe.</p>' +
       '<div class="wett-coins-zeile"><span class="wett-coins-chip">Coins: <b>' + coins + '</b></span><span class="legende-klein">Start 100 · bei 0 einmal täglich +25</span></div>' +
       '<div class="chips wett-spieler-chips">' + quotes.map(function (q) {
         const an = w.spieler === q.name;
-        return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-spieler" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + q.quote.toFixed(2) + '</small></button>';
+        return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-spieler" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + fmtZahl(q.quote, 2) + '</small></button>';
       }).join("") + '</div>' +
       '<div class="wett-einsatz-zeile"><label class="filter-feld"><span>Einsatz in Coins</span>' +
         '<input id="wettEinsatz" class="eingabe" type="number" min="1" max="' + coins + '" step="1" inputmode="numeric" placeholder="z. B. 10" value="' + esc(w.einsatz) + '"' + (coins <= 0 ? " disabled" : "") + '></label>' +
@@ -9321,7 +9330,7 @@
           return '<button type="button" class="knopf leise klein" data-aktion="wett-einsatz-quick" data-wert="' + n + '"' + (coins < n ? " disabled" : "") + '>' + n + '</button>';
         }).join("") + '<button type="button" class="knopf leise klein" data-aktion="wett-einsatz-quick" data-wert="alle"' + (coins <= 0 ? " disabled" : "") + '>Alles</button></div></div>' +
       '<div class="wett-potenzial" data-wett-potenzial>' + (wahlQ
-        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + wahlQ.quote.toFixed(2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
+        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wahlQ.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
         : 'Wähle einen Spieler für die Wette – oder starte ohne Wette.') + '</div>' +
       (coins <= 0 ? '<p class="hinweis">Dein Coin-Stand ist 0. Unter „Wetten“ bekommst du einmal täglich +25 Coins.</p>' : '') +
     '</div>';
@@ -9347,7 +9356,7 @@
     spiel.wette.bonus = bonus;
     speichern();
     return '<div class="wett-ergebnis ' + (gewonnen ? "gewonnen" : "verloren") + '"><span class="fb-label">WETTE ' + (gewonnen ? "GEWONNEN" : "VERLOREN") + '</span>' +
-      '<p><strong>' + esc(spiel.wette.spieler) + '</strong> · Einsatz ' + spiel.wette.einsatz + ' Coins · Quote ' + Number(spiel.wette.quote).toFixed(2) + '</p>' +
+      '<p><strong>' + esc(spiel.wette.spieler) + '</strong> · Einsatz ' + spiel.wette.einsatz + ' Coins · Quote ' + fmtZahl(spiel.wette.quote, 2) + '</p>' +
       '<p>' + (gewonnen ? 'Auszahlung: <b>+' + r.auszahlung + ' Coins</b> (Netto +' + r.wette.netto + ')' : 'Auszahlung: 0 Coins (Einsatz verloren)') +
       ' · Neuer Stand: <b>' + S.daten.wetten.coins + ' Coins</b>' + (bonus ? ' · Tagesbonus +' + bonus + ' Coins' : '') + '</p></div>';
   }
@@ -9363,7 +9372,7 @@
     const ok = L.wettEinsatzGueltig(einsatz, coins);
     $$("[data-wett-potenzial]").forEach(function (el) {
       el.innerHTML = wq
-        ? (ok ? 'Mögliche Auszahlung: <b>' + Math.round(einsatz * wq.quote) + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + wq.quote.toFixed(2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
+        ? (ok ? 'Mögliche Auszahlung: <b>' + Math.round(einsatz * wq.quote) + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wq.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
         : 'Wähle einen Spieler für die Wette – oder starte ohne Wette.';
     });
     const ws = S.wetten || {};
@@ -9372,7 +9381,7 @@
     const bOk = L.wettEinsatzGueltig(bE, coins);
     $$("[data-wett-bot-potenzial]").forEach(function (el) {
       el.innerHTML = bq
-        ? (bOk ? 'Mögliche Auszahlung: <b>' + Math.round(bE * bq.quote) + ' Coins</b> (Einsatz ' + bE + ' × Quote ' + bq.quote.toFixed(2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
+        ? (bOk ? 'Mögliche Auszahlung: <b>' + Math.round(bE * bq.quote) + ' Coins</b> (Einsatz ' + bE + ' × Quote ' + fmtZahl(bq.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + coins + ' Coins.')
         : 'Wähle einen Profi-Bot für die Wette.';
     });
   }
@@ -9412,24 +9421,24 @@
     };
     const botChips = quotes.map(function (q) {
       const an = ws.botWahl === q.name;
-      return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-bot-wahl" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + q.quote.toFixed(2) + '</small></button>';
+      return '<button type="button" class="chip ' + (an ? "an" : "") + '" data-aktion="wett-bot-wahl" data-wert="' + esc(q.name) + '" aria-pressed="' + an + '"><span class="haken">' + (an ? "✓" : "") + '</span>' + esc(q.name) + ' <small>Quote ' + fmtZahl(q.quote, 2) + '</small></button>';
     }).join("");
     const heute = L.tagDatum(new Date());
     const bonusMoeglich = w.coins <= 0 && w.letzterBonus !== heute;
     const duelHtml = '<div class="karte wett-duell-karte"><span class="fb-label">Profi-Bot-Duell</span><h2>Wette auf ein Duell zweier Profis</h2>' +
       '<p class="hinweis">Wähle zwei Profi-Bots. Das Duell wird auf 501 mit Double-Out automatisch gespielt. Du setzt vorher Coins auf einen der beiden. Die Werte der Profi-Bots beruhen auf öffentlichen Statistiken und sind Näherungen.</p>' +
       '<div class="wett-bot-wahl"><label class="filter-feld"><span>Profi-Bot A</span><select id="wettBotA" class="eingabe">' + botOpts(ws.botA) + '</select></label>' +
-        '<span class="wett-vs">VS</span>' +
+        '<span class="wett-vs">gegen</span>' +
         '<label class="filter-feld"><span>Profi-Bot B</span><select id="wettBotB" class="eingabe">' + botOpts(ws.botB) + '</select></label></div>' +
       '<div class="wett-bot-werte">' + pro.filter(function (b) { return b.name === ws.botA || b.name === ws.botB; }).sort(function (a, b) { return a.name === ws.botA ? -1 : 1; }).map(function (b) {
-        return '<span class="wett-bot-info"><strong>' + esc(b.name) + '</strong> Ø ' + b.avg.toFixed(1) + ' · CO ' + b.checkoutQuote.toFixed(1) + ' % · 180/Leg ' + b.rate180.toFixed(3) + (b.naeherung ? ' ≈' : '') + '</span>';
+        return '<span class="wett-bot-info"><strong>' + esc(b.name) + '</strong> Ø ' + fmtZahl(b.avg, 1) + ' · Checkout ' + fmtZahl(b.checkoutQuote, 1) + ' % · 180er/Leg ' + fmtZahl(b.rate180, 3) + (b.naeherung ? ' ≈' : '') + '</span>';
       }).join("") + '</div>' +
       '<div class="chips wett-spieler-chips">' + botChips + '</div>' +
       '<div class="wett-einsatz-zeile"><label class="filter-feld"><span>Einsatz in Coins</span><input id="wettBotEinsatz" aria-label="Einsatz in Coins gegen Bot" class="eingabe" type="number" min="1" max="' + w.coins + '" step="1" inputmode="numeric" placeholder="z. B. 10" value="' + esc(ws.botEinsatz) + '"' + (w.coins <= 0 ? " disabled" : "") + '></label>' +
         '<div class="wett-quick">' + [5, 10, 25, 50].map(function (n) { return '<button type="button" class="knopf leise klein" data-aktion="wett-bot-einsatz-quick" data-wert="' + n + '"' + (w.coins < n ? " disabled" : "") + '>' + n + '</button>'; }).join("") +
         '<button type="button" class="knopf leise klein" data-aktion="wett-bot-einsatz-quick" data-wert="alle"' + (w.coins <= 0 ? " disabled" : "") + '>Alles</button></div></div>' +
       '<div class="wett-potenzial" data-wett-bot-potenzial>' + (wahlQ
-        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + wahlQ.quote.toFixed(2) + ')' : 'Wähle einen Einsatz von 1 bis ' + w.coins + ' Coins.')
+        ? (gueltig ? 'Mögliche Auszahlung: <b>' + pot + ' Coins</b> (Einsatz ' + einsatz + ' × Quote ' + fmtZahl(wahlQ.quote, 2) + ')' : 'Wähle einen Einsatz von 1 bis ' + w.coins + ' Coins.')
         : 'Wähle einen Profi-Bot für die Wette.') + '</div>' +
       (laeuft ? '<p class="hinweis">Es läuft noch ein Spiel. Beende es zuerst, bevor du ein Profi-Bot-Duell startest.</p>' : "") +
       '<div class="knopfreihe"><button type="button" class="knopf gold gross" data-aktion="wett-bot-duell"' + (!gueltig || laeuft ? " disabled" : "") + '>Duell starten &amp; setzen</button></div>' +
@@ -9445,7 +9454,7 @@
           : (status === "gewonnen" ? 'Auszahlung <span class="wv-betrag">+' + x.auszahlung + ' Coins</span> · Netto <span class="wv-betrag">+' + x.netto + '</span>' : 'Auszahlung <span class="wv-betrag">0 Coins</span> · Netto <span class="wv-betrag">' + x.netto + '</span>');
         return '<div class="wett-verlauf-zeile"><span class="wett-status ' + status + '">' + statusText + '</span>' +
           '<span class="wett-v-text"><strong>' + esc(x.spieler) + '</strong>' + (x.gegner ? " gegen " + esc(x.gegner) : "") + (x.modus ? " · " + esc(x.modus) : "") +
-            '<small>' + esc(datum(x.datum, true)) + ' · Einsatz ' + x.einsatz + ' Coins · Quote ' + Number(x.quote).toFixed(2) + '</small></span>' +
+            '<small>' + esc(datum(x.datum, true)) + ' · Einsatz ' + x.einsatz + ' Coins · Quote ' + fmtZahl(x.quote, 2) + '</small></span>' +
           '<span class="wett-v-ergebnis">' + detail + '</span></div>';
       }).join("") + '</div>' : '<p class="hinweis">Noch keine Wetten. Setze im Spiel-Setup oder oben bei einem Profi-Bot-Duell Coins.</p>') +
     '</div>';
@@ -9456,7 +9465,7 @@
         '<p class="legende-klein">Start: 100 Coins · Bei 0 Coins füllt ein täglicher Bonus von +' + L.WETT_BONUS + ' Coins einmal pro Tag wieder auf.' + (bonusMoeglich ? ' <button type="button" class="knopf gold klein" data-aktion="wett-bonus">Tagesbonus abholen</button>' : (w.coins <= 0 ? ' Heute wurde der Bonus schon abgeholt.' : '')) + '</p></div></div>' +
       duelHtml +
       '<div class="karte wett-eigene-karte"><span class="fb-label">Eigene Spiele</span><h2>Wette auf dein eigenes Spiel</h2>' +
-        '<p class="hinweis">Zwischen Freunden oder gegen Bots: Wähle im Spiel-Setup unter „Wett-Tool“ einen Spieler und einen Einsatz. Die Wette wird beim Spielstart abgezogen und nach dem Spiel automatisch abgerechnet.</p>' +
+        '<p class="hinweis">Zwischen Freunden oder gegen Bots: Wähle im Spiel-Setup unter „Wette“ einen Spieler und einen Einsatz. Die Wette wird beim Spielstart abgezogen und nach dem Spiel automatisch abgerechnet.</p>' +
         '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="wett-zum-spiel">Zum Spiel-Setup</button></div></div>' +
       verlaufHtml +
       '<div class="karte wett-regeln-karte"><span class="fb-label">Regeln</span><h2>Nur Coins – kein Echtgeld</h2><ul class="wett-regeln">' +
@@ -9464,7 +9473,7 @@
         '<li>Quoten werden aus der Stärke (Elo) der Spieler berechnet: Stärkere haben eine niedrigere Quote, Außenseiter eine höhere.</li>' +
         '<li>Du kannst nicht mehr setzen, als dein Coin-Stand erlaubt. Einsätze sind ganze Coins ab 1.</li>' +
         '<li>Gewinn: Einsatz × Quote wird gutgeschrieben. Verlust: Der Einsatz ist weg. Bei 0 Coins gibt es einmal täglich +' + L.WETT_BONUS + ' Coins.</li>' +
-        '<li>Das ist kein Glücksspiel-Feature und keine Werbung für Glücksspiel. Alles läuft offline und lokal.</li>' +
+        '<li>Das ist kein Glücksspiel und keine Werbung dafür. Alles läuft offline und lokal.</li>' +
       '</ul></div></section>';
   }
 
@@ -9503,7 +9512,7 @@
     speichern();
     render();
     try { window.scrollTo(0, 0); } catch (e) {}
-    toast("Profi-Bot-Duell läuft · Wette auf " + res.wette.spieler + " (Quote " + res.wette.quote.toFixed(2) + ").");
+    toast("Profi-Bot-Duell läuft · Wette auf " + res.wette.spieler + " (Quote " + fmtZahl(res.wette.quote, 2) + ").");
   }
 
   /* ---------- Aktionen ---------- */
@@ -10313,11 +10322,11 @@
     }
     if (a === "freeze-anwenden") {
       const r = L.streakFreezeAnwenden(S.daten, aktiverSpielerName(), heuteDatum());
-      if (!r.ok) { toast(r.grund || "Freeze nicht möglich."); return; }
+      if (!r.ok) { toast(r.grund || "Serien-Schutz nicht möglich."); return; }
       S.daten = r.daten;
       speichern();
       render();
-      toast("Streak-Freeze aktiv: " + r.tag + " geschützt (−" + r.kosten + " Coins).");
+      toast("Serien-Schutz aktiv: " + r.tag + " geschützt (−" + r.kosten + " Coins).");
       return;
     }
     if (a === "wochenliga-oeffnen") { modal(wochenligaHtml(), true, true); return; }
@@ -10794,7 +10803,7 @@
       if (extra > 0) t.push((3 + extra) + " Darts");
       if (t.length) teile.push(p.name + ": " + t.join(", "));
     });
-    return "Handicap · Unrated" + (teile.length ? " · " + teile.join(" · ") : "");
+    return "Handicap · ohne Elo" + (teile.length ? " · " + teile.join(" · ") : "");
   }
 
   function weiterLetzteWuere(spiel) {
