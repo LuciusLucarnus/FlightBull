@@ -1,6 +1,6 @@
 # Datenschutzerklärung / Privacy Policy – FlightBull
 
-Stand: 16. Dezember 2026 · Last updated: 16 December 2026
+Stand: 17. Dezember 2026 · Last updated: 17 December 2026
 
 ## Deutsch
 
@@ -16,7 +16,7 @@ Es gibt keine Registrierung, keine Anmeldung, keine Werbe- oder Analyse-SDKs, ke
 Diese Funktionen laufen über einen FlightBull-Server, den du selbst startest (Standard: PC im eigenen WLAN, Port 3012). Die App verbindet sich nur mit der Server-Adresse, die du einträgst. Räume und Liga-Tabellen liegen im Speicher dieses Servers; lokal gespeicherte Tabellen bleiben auf deinem Gerät. Es gibt keinen zentralen FlightBull-Server und keine Cloud.
 
 **Kamera und Auto-Scoring**
-Die Kamera wird nur fürs Auto-Scoring und die Board-Einrichtung verwendet. Fotos und Kamerabilder werden lokal auf deinem Gerät bzw. auf deinem eigenen PC (Kamera-Scorer) verarbeitet und nicht hochgeladen. In der Android-App öffnet FlightBull die Kamera-App des Systems und speichert das Foto nur vorübergehend im App-Cache. Trägst du eine IP-Kamera oder einen Kamera-Scorer ein, lädt die App Bilder direkt von dieser Adresse.
+Die Kamera wird nur fürs Auto-Scoring und die Board-Einrichtung verwendet. Der Live-Scanner nutzt die Rückkamera als laufendes Bild; die Auswertung passiert auf deinem Gerät, das Bild wird nicht aufgenommen, nicht gespeichert und nicht hochgeladen. In der Android-App fragt FlightBull dafür nach der Kamera-Berechtigung. Foto-Scannen bleibt als Rückfallebene: Dafür öffnet die Android-App die Kamera-App des Systems und hält das Foto nur vorübergehend im App-Cache. Trägst du eine IP-Kamera oder einen Kamera-Scorer ein, lädt die App Bilder direkt von dieser Adresse.
 
 **Mikrofon und Spracheingabe (optional)**
 Die Sprach-Eingabe ist optional. In der Android-App fragt FlightBull vor dem Start der Spracheingabe nach der Mikrofon-Berechtigung; lehnst du ab, kannst du normal tippen. Die Erkennung nutzt die Web-Speech-Funktion des Browsers bzw. Systems. Wo sie nicht verfügbar ist (oft in der Android-WebView), bleibt der Knopf ausgegraut. Die App speichert keine Audioaufnahmen. Je nach Browser kann die Spracherkennung beim Browser-Anbieter verarbeitet werden.
@@ -28,7 +28,7 @@ FlightBull hat das automatische Cloud-Backup für die Android-App deaktiviert (`
 Wenn du die App deinstallierst oder ihre Daten löschst, werden die lokalen Daten entfernt. Exportierte Backup-Dateien in deinen Downloads und der Datenordner auf dem PC müssen separat gelöscht werden. Räume auf dem Server verschwinden mit dessen Neustart.
 
 **Keine Daten an Dritte**
-Die App übermittelt keine Daten an uns oder an Dritte. Ausnahmen sind nur das, was du selbst auslöst: die Verbindung zu deinem eingetragenen Server oder Kamera-Scorer, die Kamera-App des Systems, die Backup-Datei an dem Ort, den du wählst, oder die optionale Sprach-Eingabe über deinen Browser.
+Die App übermittelt keine Daten an uns oder an Dritte. Ausnahmen sind nur das, was du selbst auslöst: die Verbindung zu deinem eingetragenen Server oder Kamera-Scorer, die Kamera-Freigabe des Systems für Live-Scanner oder Foto, die Backup-Datei an dem Ort, den du wählst, oder die optionale Sprach-Eingabe über deinen Browser.
 
 **Kontakt**
 Fragen zur App kannst du über die Entwickler-E-Mail im Google-Play-Eintrag stellen.
@@ -47,7 +47,7 @@ There is no registration, no sign-in, no advertising or analytics SDKs, no crash
 These features run on a FlightBull server that you start yourself (default: a PC on your own Wi-Fi, port 3012). The app connects only to the server address that you enter. Rooms and league tables are kept in the memory of this server; locally stored tables stay on your device. There is no central FlightBull server and no cloud.
 
 **Camera and auto-scoring**
-The camera is used only for auto-scoring and board setup. Photos and camera images are processed locally on your device or on your own PC (camera scorer) and are not uploaded. In the Android app, FlightBull opens the system camera app and keeps the photo only temporarily in the app cache. If you enter an IP camera or camera scorer address, the app loads images directly from that address.
+The camera is used only for auto-scoring and board setup. The live scanner uses the rear camera as a continuous image; evaluation happens on your device, and the image is not recorded, saved or uploaded. In the Android app, FlightBull asks for camera permission for this. Photo scanning remains as a fallback: for this, the Android app opens the system camera app and keeps the photo only temporarily in the app cache. If you enter an IP camera or camera scorer address, the app loads images directly from that address.
 
 **Microphone and voice input (optional)**
 Voice input is optional. In the Android app, FlightBull asks for microphone permission before voice input starts; if you decline, you can still type normally. Recognition uses the Web Speech feature of the browser or system. Where it is not available (often in the Android WebView), the button stays greyed out. The app does not store any audio recordings. Depending on the browser, speech recognition may be processed by the browser provider.
@@ -59,7 +59,7 @@ FlightBull has disabled automatic cloud backup for the Android app (`allowBackup
 If you uninstall the app or clear its data, the local data is removed. Exported backup files in your downloads and the data folder on the PC must be deleted separately. Rooms on the server disappear when it restarts.
 
 **No data to third parties**
-The app does not transmit data to us or to third parties. The only exceptions are actions you trigger yourself: the connection to the server or camera scorer you entered, the system camera app, the backup file at the location you choose, or optional voice input through your browser.
+The app does not transmit data to us or to third parties. The only exceptions are actions you trigger yourself: the connection to the server or camera scorer you entered, the system camera permission for live scanning or photos, the backup file at the location you choose, or optional voice input through your browser.
 
 **Contact**
 For questions about the app, use the developer email shown in the Google Play listing.

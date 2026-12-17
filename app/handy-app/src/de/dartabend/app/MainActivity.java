@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private static final int ANFORDERUNG_FOTO = 4711;
     private static final int ANFORDERUNG_DATEI = 4712;
     private static final int ANFORDERUNG_MIKRO = 4713;
+    private static final int ANFORDERUNG_KAMERA = 4714;
     private static final String STARTSEITE = "file:///android_asset/web/index.html?apk=1";
     private static final String APP_HINTERGRUND = "#17181C";
 
@@ -70,6 +71,8 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private volatile boolean ttsBereit;
     private boolean mikroAnfrageLaeuft;
+    private PermissionRequest kameraAnfrage;
+    private boolean kameraAnfrageLaeuft;
     private boolean backLaeuft;
     private Object backCallback;
     /** Letzte echte WindowInsets in physikalischen Pixeln: links, oben, rechts, unten. */
@@ -97,7 +100,8 @@ public class MainActivity extends Activity {
         s.setTextZoom(textZoomWert());
         // Online-Modus: Die Seite kommt aus file:// und darf den eingetragenen HTTP-Server erreichen.
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        // Live-Kamera und stummes Video sollen im WebView ohne zusätzlichen Tipp starten.
+        s.setMediaPlaybackRequiresUserGesture(false);
 
         // Android 15/16 (targetSdk 35+) zeichnet die App hinter Status- und Navigationsleiste.
         // Ab Android 11 (API 30) lesen wir die echten WindowInsets (Systemleisten, Aussparung,
@@ -173,7 +177,16 @@ public class MainActivity extends Activity {
                                     && herkunft.getPath() != null
                                     && herkunft.getPath().startsWith("/android_asset/web/");
                             String[] ressourcen = request.getResources();
+                            boolean nurKamera = ressourcen != null && ressourcen.length > 0;
                             boolean nurMikrofon = ressourcen != null && ressourcen.length > 0;
+                            if (nurKamera) {
+                                for (String r : ressourcen) {
+                                    if (!PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r)) {
+                                        nurKamera = false;
+                                        break;
+                                    }
+                                }
+                            }
                             if (nurMikrofon) {
                                 for (String r : ressourcen) {
                                     if (!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) {
@@ -182,19 +195,50 @@ public class MainActivity extends Activity {
                                     }
                                 }
                             }
-                            boolean erlaubt = eigeneSeite && nurMikrofon
-                                    && checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-                                    == PackageManager.PERMISSION_GRANTED;
-                            if (erlaubt) {
-                                request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
-                            } else {
+                            if (!eigeneSeite || (!nurKamera && !nurMikrofon)) {
                                 request.deny();
+                                return;
+                            }
+                            if (nurMikrofon) {
+                                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                                        == PackageManager.PERMISSION_GRANTED) {
+                                    request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
+                                } else {
+                                    request.deny();
+                                }
+                                return;
+                            }
+                            // Live-Kamera: nur die eigene Seite und nur die Kamera.
+                            if (checkSelfPermission(Manifest.permission.CAMERA)
+                                    == PackageManager.PERMISSION_GRANTED) {
+                                request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                                return;
+                            }
+                            if (kameraAnfrage != null && kameraAnfrage != request) {
+                                try { kameraAnfrage.deny(); } catch (Exception ignoriert) {}
+                            }
+                            kameraAnfrage = request;
+                            if (kameraAnfrageLaeuft) return;
+                            kameraAnfrageLaeuft = true;
+                            try {
+                                requestPermissions(new String[]{Manifest.permission.CAMERA}, ANFORDERUNG_KAMERA);
+                            } catch (Exception e) {
+                                kameraAnfrageLaeuft = false;
+                                kameraAnfrage = null;
+                                try { request.deny(); } catch (Exception ignoriert) {}
                             }
                         } catch (Exception e) {
                             try { request.deny(); } catch (Exception ignoriert) {}
                         }
                     }
                 });
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest request) {
+                if (request != null && request == kameraAnfrage) {
+                    kameraAnfrage = null;
+                }
             }
 
             @Override
@@ -665,6 +709,24 @@ public class MainActivity extends Activity {
             mikrofonErgebnis(erlaubt);
             return;
         }
+        if (requestCode == ANFORDERUNG_KAMERA) {
+            boolean erlaubt = grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            kameraAnfrageLaeuft = false;
+            PermissionRequest anfrage = kameraAnfrage;
+            kameraAnfrage = null;
+            if (anfrage != null) {
+                try {
+                    if (erlaubt) {
+                        anfrage.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    } else {
+                        anfrage.deny();
+                    }
+                } catch (Exception ignoriert) {
+                }
+            }
+            return;
+        }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
@@ -1024,6 +1086,11 @@ public class MainActivity extends Activity {
             backCallback = null;
         }
         mikroAnfrageLaeuft = false;
+        kameraAnfrageLaeuft = false;
+        if (kameraAnfrage != null) {
+            try { kameraAnfrage.deny(); } catch (Exception ignoriert) {}
+            kameraAnfrage = null;
+        }
         if (dateiCallback != null) {
             try { dateiCallback.onReceiveValue(null); } catch (Exception ignoriert) {}
             dateiCallback = null;
