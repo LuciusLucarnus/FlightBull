@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090a">
+<title>FlightBull · Zuschauer</title>
+<style>
+  @font-face { font-family: "Barlow Condensed"; src: url("/fonts/barlow-condensed-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("/fonts/barlow-condensed-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+  @font-face { font-family: "Barlow Condensed"; src: url("/fonts/barlow-condensed-800.woff2") format("woff2"); font-weight: 800; font-style: normal; font-display: swap; }
+  :root {
+    --bg: #08090a;
+    --karte: #0f1012;
+    --feld: #0c0d0f;
+    --linie: #24252a;
+    --linie2: #303237;
+    --text: #f2f0eb;
+    --leise: #a3a19b;
+    --leiser: #7b7973;
+    --rot: #e1251b;
+    --cond: "Barlow Condensed", "Arial Narrow", "Liberation Sans Narrow", "DejaVu Sans Condensed", sans-serif-condensed, Impact, sans-serif;
+    --body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    min-height: 100vh;
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .028) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .028) 1px, transparent 1px);
+    background-size: 46px 46px;
+    color: var(--text);
+    font-family: var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  .zs-rahmen { min-height: 100vh; display: flex; flex-direction: column; }
+  .zs-kopf {
+    display: flex; align-items: center; justify-content: space-between; gap: 18px;
+    padding: clamp(12px, 1.6vw, 22px) clamp(16px, 2.4vw, 36px);
+    border-bottom: 1px solid var(--linie);
+  }
+  .zs-marke { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .zs-logo { height: clamp(28px, 2.6vw, 42px); width: auto; display: block; opacity: .95; }
+  .zs-wort { font-family: var(--cond); font-weight: 800; font-size: clamp(20px, 2.1vw, 34px); letter-spacing: .1em; line-height: 1; text-transform: uppercase; }
+  .zs-sub { font-family: var(--cond); font-weight: 600; font-size: clamp(9px, .8vw, 13px); letter-spacing: .24em; text-transform: uppercase; color: var(--leiser); margin-top: 3px; }
+  .zs-status {
+    display: inline-flex; align-items: center; gap: 9px; flex: 0 0 auto;
+    font-family: var(--cond); font-weight: 700; font-size: clamp(11px, .9vw, 15px); letter-spacing: .18em; text-transform: uppercase;
+    padding: 7px 12px; border: 1px solid var(--linie2); background: var(--feld); color: var(--leise);
+  }
+  .zs-punkt { width: 9px; height: 9px; border-radius: 50%; background: var(--leiser); flex: 0 0 auto; }
+  .zs-status.live { border-color: var(--rot); color: var(--text); }
+  .zs-status.live .zs-punkt { background: var(--rot); animation: zsPuls 1.6s ease-in-out infinite; }
+  .zs-status.weg .zs-punkt { background: #6b2a24; }
+  @keyframes zsPuls { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+
+  .zs-inhalt { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: clamp(14px, 1.8vw, 26px); width: 100%; max-width: 1900px; margin: 0 auto; padding: clamp(16px, 2.4vw, 40px) clamp(16px, 2.4vw, 36px); }
+
+  .zs-leer { text-align: center; padding: clamp(30px, 6vw, 90px) 12px; border: 1px solid var(--linie); background: var(--karte); }
+  .zs-leer .zs-label { color: var(--rot); }
+  .zs-leer h1 { font-family: var(--cond); font-weight: 800; font-size: clamp(44px, 8vw, 128px); letter-spacing: .03em; line-height: .95; margin: 10px 0 14px; text-transform: uppercase; }
+  .zs-leer p { margin: 0 auto; max-width: 620px; color: var(--leise); font-size: clamp(13px, 1.15vw, 18px); line-height: 1.5; }
+  .zs-label { font-family: var(--cond); font-weight: 700; font-size: clamp(10px, .85vw, 14px); letter-spacing: .22em; text-transform: uppercase; color: var(--leiser); }
+
+  .zs-spiel-kopf { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .zs-spiel-titel { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .zs-modus { font-family: var(--cond); font-weight: 800; font-size: clamp(26px, 3.4vw, 58px); letter-spacing: .04em; line-height: .95; text-transform: uppercase; }
+  .zs-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+  .zs-chip { font-family: var(--cond); font-weight: 700; font-size: clamp(10px, .85vw, 14px); letter-spacing: .14em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--linie2); background: var(--feld); color: var(--leise); }
+  .zs-chip.rot { border-color: var(--rot); color: var(--text); }
+
+  .zs-sieger { display: flex; align-items: center; gap: 16px; border: 1px solid var(--rot); background: var(--karte); padding: clamp(12px, 1.4vw, 22px) clamp(14px, 1.6vw, 26px); }
+  .zs-sieger .zs-label { color: var(--text); }
+  .zs-sieger b { font-family: var(--cond); font-weight: 800; font-size: clamp(28px, 3.2vw, 54px); letter-spacing: .03em; line-height: 1; text-transform: uppercase; }
+  .zs-sieger small { color: var(--leise); font-size: clamp(11px, .95vw, 15px); }
+
+  .zs-spieler { display: grid; gap: clamp(10px, 1.2vw, 20px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  .zs-spieler.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zs-karte { position: relative; border: 1px solid var(--linie); background: var(--karte); padding: clamp(14px, 1.6vw, 26px); display: flex; flex-direction: column; gap: clamp(6px, .8vw, 12px); min-width: 0; overflow: hidden; }
+  .zs-karte.aktiv { border-color: var(--linie2); background: #121316; box-shadow: inset 0 4px 0 var(--rot); }
+  .zs-karte.gewinner { border-color: var(--rot); box-shadow: inset 0 4px 0 var(--rot); }
+  .zs-karte-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .zs-name { font-family: var(--cond); font-weight: 700; font-size: clamp(16px, 1.6vw, 30px); letter-spacing: .06em; text-transform: uppercase; line-height: 1.05; overflow-wrap: anywhere; }
+  .zs-tag { font-family: var(--cond); font-weight: 700; font-size: clamp(9px, .75vw, 12px); letter-spacing: .18em; text-transform: uppercase; padding: 3px 7px; border: 1px solid var(--linie2); color: var(--leiser); white-space: nowrap; }
+  .zs-karte.aktiv .zs-tag { border-color: var(--rot); background: var(--rot); color: #fff; }
+  .zs-karte.gewinner .zs-tag { border-color: var(--text); background: var(--text); color: var(--bg); }
+  .zs-score-zeile { display: flex; align-items: flex-end; gap: 10px; }
+  .zs-score { font-family: var(--cond); font-weight: 800; font-size: clamp(76px, 14vw, 230px); line-height: .82; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: var(--text); }
+  .zs-karte:not(.aktiv):not(.gewinner) .zs-score { color: #d9d7d1; }
+  .zs-einheit { font-family: var(--cond); font-weight: 700; font-size: clamp(11px, 1vw, 18px); letter-spacing: .2em; text-transform: uppercase; color: var(--leiser); padding-bottom: clamp(6px, .7vw, 14px); }
+  .zs-karte-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--linie); padding-top: clamp(6px, .7vw, 10px); }
+  .zs-legs { font-family: var(--cond); font-weight: 700; font-size: clamp(11px, .95vw, 16px); letter-spacing: .12em; text-transform: uppercase; color: var(--leise); }
+  .zs-ext { font-size: clamp(10px, .9vw, 14px); color: var(--leiser); font-family: var(--cond); letter-spacing: .1em; text-transform: uppercase; text-align: right; }
+
+  .zs-letzte { border: 1px solid var(--linie); background: var(--karte); padding: clamp(10px, 1.2vw, 18px) clamp(12px, 1.4vw, 22px); display: flex; align-items: center; gap: clamp(10px, 1.2vw, 18px); flex-wrap: wrap; }
+  .zs-letzte b { font-family: var(--cond); font-weight: 700; font-size: clamp(14px, 1.35vw, 24px); letter-spacing: .05em; text-transform: uppercase; }
+  .zs-darts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .zs-dart { font-family: var(--cond); font-weight: 800; font-size: clamp(15px, 1.5vw, 28px); letter-spacing: .03em; padding: 3px 10px; border: 1px solid var(--linie2); background: var(--feld); line-height: 1.1; }
+  .zs-dart.daneben { color: var(--leiser); }
+  .zs-summe { font-family: var(--cond); font-weight: 800; font-size: clamp(15px, 1.5vw, 28px); color: var(--rot); letter-spacing: .04em; }
+  .zs-summe.rot { padding: 2px 9px; border: 1px solid var(--rot); }
+
+  .zs-fuss { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px clamp(16px, 2.4vw, 36px); border-top: 1px solid var(--linie); font-family: var(--cond); font-size: clamp(9px, .75vw, 12px); letter-spacing: .16em; text-transform: uppercase; color: var(--leiser); }
+
+  @media (max-width: 760px) {
+    .zs-spieler.zwei { grid-template-columns: 1fr; }
+    .zs-score { font-size: clamp(84px, 30vw, 180px); }
+    .zs-status { padding: 5px 8px; letter-spacing: .1em; }
+  }
+</style>
+</head>
+<body>
+<div class="zs-rahmen">
+  <header class="zs-kopf">
+    <div class="zs-marke">
+      <img class="zs-logo" src="/flightbull-mark-white.svg" alt="">
+      <div>
+        <div class="zs-wort">FlightBull</div>
+        <div class="zs-sub">Zuschauer-Anzeige</div>
+      </div>
+    </div>
+    <div class="zs-status" id="zsStatus"><span class="zs-punkt"></span><span id="zsStatusText">Verbinde …</span></div>
+  </header>
+  <main class="zs-inhalt" id="zsInhalt" aria-live="polite"></main>
+  <footer class="zs-fuss">
+    <span>Nur Anzeige · keine Eingabe</span>
+    <span id="zsFuss">Lokaler Server · Port 3012</span>
+  </footer>
+</div>
+<script>
+(function () {
+  "use strict";
+  var UHR_ZIELE = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 25];
+  var MODUS = {
+    x01: "501 / 301", cricket: "Cricket", clock: "Around the Clock", killer: "Killer",
+    elimination: "Elimination", shanghai: "Shanghai", bobs27: "Bob's 27", catch40: "Catch 40",
+    training121: "121", "x01-teams": "X01 Teams"
+  };
+  var inhalt = document.getElementById("zsInhalt");
+  var statusEl = document.getElementById("zsStatus");
+  var statusText = document.getElementById("zsStatusText");
+  var letzteAnsicht = "";
+  var verbunden = true;
+  var letzterDaten = null;
+
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function dartLabel(d) {
+    if (!d || d.daneben) return "–";
+    if (d.segment === 25) return d.mult === 2 ? "D-Bull" : "Bull";
+    return (d.mult === 3 ? "T" : d.mult === 2 ? "D" : "S") + d.segment;
+  }
+  function dartWert(d) {
+    if (!d || d.daneben) return 0;
+    return (Number(d.segment) || 0) * (Number(d.mult) || 1);
+  }
+
+  function zeigeLeer() {
+    inhalt.innerHTML =
+      '<div class="zs-leer"><span class="zs-label">FlightBull · Zuschauer</span>' +
+      '<h1>Kein Spiel läuft</h1>' +
+      '<p>Starte ein Spiel in FlightBull auf diesem Rechner. Sobald der erste Dart fällt, erscheint hier der Spielstand – automatisch und live, ohne Eingabe.</p></div>';
+  }
+
+  function kartenHtml(spiel) {
+    var p = spiel.spieler || [];
+    var modus = spiel.modus || "x01";
+    var html = "";
+    p.forEach(function (s, i) {
+      var wert = s.punkte;
+      var label = "Rest";
+      var ext = "";
+      if (modus === "cricket") { label = spiel.variante === "cutthroat" ? "Strafpunkte" : "Punkte"; wert = s.punkte; }
+      else if (modus === "clock") {
+        var z = s.ziel != null ? UHR_ZIELE[s.ziel] : null;
+        wert = z == null ? "✓" : z; label = "Ziel";
+      } else if (modus === "killer") { wert = s.leben != null ? Math.max(0, s.leben) : "✕"; label = "Leben"; }
+      else if (modus === "shanghai" || modus === "bobs27") { label = "Punkte"; }
+      else if (modus === "catch40") { label = "Rest"; ext = "Ziel " + (s.ziel != null ? s.ziel : "–") + (s.gesamt != null ? " · " + s.gesamt + " Punkte" : ""); }
+      else if (modus === "training121") { label = "Rest"; ext = "Ziel " + (s.ziel != null ? s.ziel : "–") + (s.hoechstes ? " · Bestes " + s.hoechstes : ""); }
+      else if (modus === "x01-teams") { label = "Team"; }
+      if (s.fertig) ext = (ext ? ext + " · " : "") + "Fertig";
+      var istAktiv = spiel.sieger == null && spiel.aktiv === i;
+      var istSieger = spiel.sieger === i;
+      var cls = "zs-karte" + (istAktiv ? " aktiv" : "") + (istSieger ? " gewinner" : "");
+      var tag = istSieger ? "Gewinner" : istAktiv ? "Am Zug" : (s.bot ? "Bot" : "");
+      var legsZiel = Math.max(1, Number(spiel.legsZiel) || 1);
+      var legsText = "";
+      if (spiel.legsZiel > 1) {
+        var voll = Math.min(s.legs || 0, legsZiel);
+        legsText = "Legs " + (s.legs || 0) + " · " + "●".repeat(voll) + "○".repeat(Math.max(0, legsZiel - voll));
+      } else if (modus !== "x01" && modus !== "elimination" && modus !== "x01-teams") {
+        legsText = "Legs " + (s.legs || 0);
+      }
+      html += '<div class="' + cls + '">' +
+        '<div class="zs-karte-kopf"><span class="zs-name">' + esc(s.name) + '</span>' +
+        (tag ? '<span class="zs-tag">' + esc(tag) + '</span>' : "") + "</div>" +
+        '<div class="zs-score-zeile"><span class="zs-score">' + esc(wert) + '</span><span class="zs-einheit">' + esc(label) + "</span></div>" +
+        '<div class="zs-karte-fuss"><span class="zs-legs">' + esc(legsText) + '</span><span class="zs-ext">' + esc(ext) + "</span></div>" +
+      "</div>";
+    });
+    return '<div class="zs-spieler' + (p.length === 2 ? " zwei" : "") + '">' + html + "</div>";
+  }
+
+  function zeigeSpiel(spiel) {
+    var modus = spiel.modus || "x01";
+    var modusName = MODUS[modus] || modus;
+    if (modus === "clock" && spiel.nurDoppel) modusName += " · Nur Doppel";
+    var meta = "";
+    if ((spiel.legsZiel || 1) > 1) meta += '<span class="zs-chip">Leg ' + (spiel.leg || 1) + " von " + spiel.legsZiel + "</span>";
+    if (modus === "x01" || modus === "x01-teams") meta += '<span class="zs-chip">' + (spiel.start || 501) + " · " + (spiel.doubleOut ? "Double-Out" : "Straight-Out") + "</span>";
+    if (modus === "cricket") meta += '<span class="zs-chip">' + (spiel.variante === "cutthroat" ? "Cut Throat" : "Standard") + "</span>";
+    var sieger = null;
+    if (spiel.sieger != null && spiel.spieler && spiel.spieler[spiel.sieger]) sieger = spiel.spieler[spiel.sieger].name;
+    var html = '<div class="zs-spiel-kopf"><div class="zs-spiel-titel">' +
+      '<span class="zs-label">' + (sieger ? "Spiel beendet" : "Läuft gerade") + "</span>" +
+      '<span class="zs-modus">' + esc(modusName) + "</span></div>" +
+      '<div class="zs-meta">' + meta + "</div></div>";
+    if (sieger) {
+      html += '<div class="zs-sieger"><div><span class="zs-label">Sieger</span><br><b>' + esc(sieger) + "</b></div>" +
+        "<small>" + (spiel.legsZiel > 1 ? "Leg " + spiel.spieler[spiel.sieger].legs + " · " : "") + "Spiel beendet – die Anzeige wartet auf das nächste Spiel.</small></div>";
+    }
+    html += kartenHtml(spiel);
+    var lz = spiel.letzteAufnahme;
+    if (lz && lz.darts && lz.darts.length && spiel.spieler && spiel.spieler[lz.spieler]) {
+      var name = spiel.spieler[lz.spieler].name;
+      var darts = lz.darts.map(function (d) {
+        return '<span class="zs-dart' + (d.daneben ? " daneben" : "") + '">' + esc(dartLabel(d)) + "</span>";
+      }).join("");
+      var summe = lz.darts.reduce(function (a, d) { return a + dartWert(d); }, 0);
+      var ist180 = summe === 180 && modus !== "cricket" && modus !== "clock" && modus !== "killer" && modus !== "shanghai" && modus !== "bobs27";
+      html += '<div class="zs-letzte"><span class="zs-label">Zuletzt</span><b>' + esc(name) + "</b>" +
+        '<div class="zs-darts">' + darts + "</div>" +
+        (ist180 ? '<span class="zs-summe rot">180!</span>' : (summe > 0 ? '<span class="zs-summe">= ' + summe + "</span>" : "")) +
+      "</div>";
+    }
+    inhalt.innerHTML = html;
+  }
+
+  function zeige(daten) {
+    letzterDaten = daten;
+    var ansicht = daten && daten.aktiv && daten.spiel ? JSON.stringify(daten.spiel) : "leer";
+    if (ansicht !== letzteAnsicht) {
+      letzteAnsicht = ansicht;
+      if (daten && daten.aktiv && daten.spiel) zeigeSpiel(daten.spiel);
+      else zeigeLeer();
+    }
+    var spiel = daten && daten.spiel;
+    var live = !!(daten && daten.aktiv && spiel && spiel.sieger == null);
+    statusEl.className = "zs-status" + (live ? " live" : "");
+    statusText.textContent = live ? "Live" : (daten && daten.aktiv ? "Spiel beendet" : "Bereit");
+  }
+
+  function statusWeg() {
+    statusEl.className = "zs-status weg";
+    statusText.textContent = "Verbindung …";
+  }
+
+  function laden() {
+    fetch("/api/zuschauer/status", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("status"); return r.json(); })
+      .then(function (d) {
+        verbunden = true;
+        zeige(d);
+      })
+      .catch(function () {
+        verbunden = false;
+        statusWeg();
+        if (!letzterDaten) {
+          inhalt.innerHTML = '<div class="zs-leer"><span class="zs-label">FlightBull · Zuschauer</span><h1>Warte auf Verbindung</h1>' +
+            "<p>Die Zuschauer-Anzeige erreicht den FlightBull-Server gerade nicht. Sie versucht es automatisch weiter.</p></div>";
+          letzteAnsicht = "";
+        }
+      });
+  }
+
+  zeigeLeer();
+  laden();
+  setInterval(laden, 1000);
+})();
+</script>
+</body>
+</html>

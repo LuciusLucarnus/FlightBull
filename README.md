@@ -21,6 +21,39 @@ python3 -m http.server 8080
 
 Then open `http://localhost:8080` (or open `index.html` directly). To host the page, upload the repository root as a static site.
 
+## App
+
+The FlightBull app source lives in `app/`. It is the same web app for desktop and Android, with the local server, camera scorer, Android shell, docs, store material, tests and the built packages for Version 3.0 (`versionCode 22`).
+
+- `app/web/`: HTML, CSS, JavaScript, local fonts and logo SVGs
+- `app/app.py`, `app/vision.py`, `app/scorer/`: local server and camera scorer
+- `app/handy-app/`: Android manifest, Java sources, resources, icon builder and `bauen.sh`
+- `app/designs/`, `app/store/`: screenshot gallery, brand files, store texts and screenshots
+- `app/ANLEITUNG.md`, `app/HANDOFF.md`, `app/store/store-checkliste.md`: usage, development notes and release checklist
+- `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 3.0 packages
+- `app/test_logik.cjs`, `app/test_lokal.cjs`, `app/test_live.py`, `app/test_vision.py`, `app/scorer/test_*.py`: tests
+
+Run the tests from `app/` with Node.js and Python 3 (see `app/requirements.txt`, `app/ANLEITUNG.md`):
+
+```bash
+cd app
+node test_logik.cjs
+node test_lokal.cjs
+python3 test_live.py
+python3 test_vision.py
+python3 scorer/test_scorer.py
+python3 scorer/test_client.py
+```
+
+Build the Android APK and AAB from `app/` on Linux with JDK 17, Android build-tools 36.0.0, Android Platform 36, bundletool and Terser (details in `app/ANLEITUNG.md`):
+
+```bash
+cd app
+ANDROID_TOOLS=/path/to/android-tools bash handy-app/bauen.sh
+```
+
+The signing keystore and its password are not in this repository. The build reads `KEYSTORE` (path to the `.jks` file), `KEYSTORE_PASS`, and optionally `KEY_ALIAS` and `KEY_PASS` from environment variables, or from a gitignored `app/handy-app/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Without signing data, `bauen.sh` stops with a clear error message.
+
 ## Status (Version 3.0, December 2026)
 
 FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 3.0 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players.

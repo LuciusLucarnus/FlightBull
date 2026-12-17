@@ -1,0 +1,42 @@
+# FlightBull – Store Listing (English)
+
+## App name
+FlightBull
+
+## Short description (max. 80 characters)
+Dart scoring, training and bot matches with camera scoring.
+
+## Full description (max. 4000 characters)
+FlightBull is a dart scorer for phone and PC. It counts your throws, keeps stats and Elo, trains with you and plays against bots. No account needed.
+
+**Scoring and modes**
+- X01 (301 and 501) with double-out and double-in
+- Cricket as Standard or Cut Throat
+- Training games: 121, Around the Clock, Bob's 27, Catch 40 and Shanghai
+- Group games: Elimination, Killer, Shanghai and X01 Teams
+- Solo, with friends or mixed with bots – for 2 to 8 players
+- Tournaments as knockout, double knockout or round robin
+
+**Bots and cards**
+Easy, Medium and Hard, plus 12 named house bots and 12 pro bots (approximate values based on public statistics). Every bot has a player card that you unlock by beating the bot in a leg.
+
+**Camera auto-scoring**
+On your phone, take a photo of the board with the phone camera and the app evaluates the image on the device. On a PC, connect the camera scorer with webcams, a phone via USB or a phone on the same Wi-Fi. Detected hits are entered automatically; manual entry is always available. Setup with calibration needs good light and is done once.
+
+**Coach and training**
+15 coach lessons in five levels with text, tip and exercise. A training plan built from your own stats suggests suitable exercises. There is also Daily Checkout, a warm-up timer, ghost legs, throw tracking with heatmap and checkout suggestions based on your double stats.
+
+**Online league and spectator display**
+Online rooms, live lobby and online league run on a self-hosted FlightBull server on your own Wi-Fi (no account, no cloud). The spectator display shows the current match on a TV or laptop via link and QR code – read-only. Without a server, the app works fully offline.
+
+**History, replay and stats**
+Every saved match can be replayed throw by throw. Stats, Elo history, head-to-head, records, leg history and dart sets show where you stand. The yearly review (Wrapped) sums up your dart year in slides.
+
+**Backup**
+All data can be exported as a JSON file and imported on another device.
+
+**Local, no ads, no real money**
+Matches, players, stats, coins and backups stay on your device by default. There are no accounts, no ads and no tracking. Coins in the betting feature are play money only: no real money, no cash-out, no real-money gambling.
+
+**FlightBull Pro**
+FlightBull Pro is a one-time unlock and opens the remaining coach lessons. This version does not include real payment yet; Pro can be unlocked locally and free of charge as a test flag. There are no ads and no subscriptions.
