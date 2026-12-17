@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlightBull · Vorher/Nachher 4.0 → 4.1</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #08090a; color: #f4f5f7; font-family: "Liberation Sans", "Segoe UI", Arial, sans-serif; line-height: 1.5; }
+  a { color: #ff8f85; }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 28px 18px 56px; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding-bottom: 18px; border-bottom: 1px solid #26272b; margin-bottom: 22px; }
+  .kopf img { width: 42px; height: 42px; border: 1px solid #26272b; background: #101113; padding: 5px; }
+  .kopf h1 { font-size: 26px; line-height: 1.1; margin: 0; letter-spacing: .01em; }
+  .kopf p { margin: 2px 0 0; color: #a8aab0; font-size: 15px; }
+  .kopf .zurueck { margin-left: auto; font-size: 14px; text-decoration: none; border: 1px solid #34363b; padding: 10px 14px; color: #f4f5f7; }
+  .hinweis { color: #a8aab0; font-size: 15px; margin: 0 0 24px; max-width: 72ch; }
+  .paar { margin: 0 0 34px; }
+  .paar h2 { font-size: 22px; margin: 0 0 10px; }
+  .paar .meta { color: #8d8f96; font-size: 13.5px; font-weight: 400; margin-left: 8px; }
+  .bilder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+  .bild { border: 1px solid #26272b; background: #101113; }
+  .bild figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px; font-size: 14px; font-weight: 600; border-bottom: 1px solid #26272b; }
+  .bild figcaption small { font-weight: 400; color: #8d8f96; font-size: 13px; }
+  .bild.vorher figcaption { color: #a8aab0; }
+  .bild.nachher figcaption { color: #f4f5f7; }
+  .bild.nachher { border-color: #4a4c52; }
+  .bild img { display: block; width: 100%; height: auto; }
+  .fuss { margin-top: 28px; padding-top: 16px; border-top: 1px solid #26272b; color: #8d8f96; font-size: 14px; }
+  @media (max-width: 640px) {
+    .bilder { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .kopf .zurueck { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="kopf">
+    <img src="../brand/flightbull-mark-white.svg" alt="FlightBull Logo">
+    <div>
+      <h1>Vorher / Nachher · Runde 4.1</h1>
+      <p>FlightBull 4.0 → 4.1 · Startseite und laufendes Spiel bei 390 und 360 px</p>
+    </div>
+    <a class="zurueck" href="../index.html">← Zur Galerie</a>
+  </header>
+
+  <p class="hinweis">Gleiche Testdaten, gleiche Breite, gleicher Maßstab (volle Seite, 2-fache Pixeldichte). Links der Stand aus Runde 4.0, rechts die Politur aus 4.1: ruhigere Hierarchie, weniger verschachtelte Rahmen, klarere Typografie, keine unglücklichen Umbrüche bei 360 px, Hauptzahl im Spiel rechts, einfache Zahlen im Pad ohne Doppelung.</p>
+
+  <section class="paar" id="start-390">
+    <h2>Startseite<span class="meta">390 px</span></h2>
+    <div class="bilder">
+      <figure class="bild vorher">
+        <figcaption>Vorher <small>Version 4.0</small></figcaption>
+        <a href="start-390-vorher.png"><img src="start-390-vorher.png" alt="Startseite 4.0 bei 390 px" loading="lazy"></a>
+      </figure>
+      <figure class="bild nachher">
+        <figcaption>Nachher <small>Version 4.1</small></figcaption>
+        <a href="start-390-nachher.png"><img src="start-390-nachher.png" alt="Startseite 4.1 bei 390 px" loading="lazy"></a>
+      </figure>
+    </div>
+  </section>
+
+  <section class="paar" id="start-360">
+    <h2>Startseite<span class="meta">360 px</span></h2>
+    <div class="bilder">
+      <figure class="bild vorher">
+        <figcaption>Vorher <small>Version 4.0</small></figcaption>
+        <a href="start-360-vorher.png"><img src="start-360-vorher.png" alt="Startseite 4.0 bei 360 px" loading="lazy"></a>
+      </figure>
+      <figure class="bild nachher">
+        <figcaption>Nachher <small>Version 4.1</small></figcaption>
+        <a href="start-360-nachher.png"><img src="start-360-nachher.png" alt="Startseite 4.1 bei 360 px" loading="lazy"></a>
+      </figure>
+    </div>
+  </section>
+
+  <section class="paar" id="spiel-390">
+    <h2>Laufendes Spiel<span class="meta">390 px</span></h2>
+    <div class="bilder">
+      <figure class="bild vorher">
+        <figcaption>Vorher <small>Version 4.0</small></figcaption>
+        <a href="spiel-390-vorher.png"><img src="spiel-390-vorher.png" alt="Laufendes Spiel 4.0 bei 390 px" loading="lazy"></a>
+      </figure>
+      <figure class="bild nachher">
+        <figcaption>Nachher <small>Version 4.1</small></figcaption>
+        <a href="spiel-390-nachher.png"><img src="spiel-390-nachher.png" alt="Laufendes Spiel 4.1 bei 390 px" loading="lazy"></a>
+      </figure>
+    </div>
+  </section>
+
+  <section class="paar" id="spiel-360">
+    <h2>Laufendes Spiel<span class="meta">360 px</span></h2>
+    <div class="bilder">
+      <figure class="bild vorher">
+        <figcaption>Vorher <small>Version 4.0</small></figcaption>
+        <a href="spiel-360-vorher.png"><img src="spiel-360-vorher.png" alt="Laufendes Spiel 4.0 bei 360 px" loading="lazy"></a>
+      </figure>
+      <figure class="bild nachher">
+        <figcaption>Nachher <small>Version 4.1</small></figcaption>
+        <a href="spiel-360-nachher.png"><img src="spiel-360-nachher.png" alt="Laufendes Spiel 4.1 bei 360 px" loading="lazy"></a>
+      </figure>
+    </div>
+  </section>
+
+  <p class="fuss">Alle Bilder liegen als PNG im Ordner <code>app/designs/vergleich-4-1/</code>. Tippe ein Bild an, um es in Originalgröße zu öffnen. Die vollständige 4.1-Galerie aller Seiten liegt unter <a href="../index.html">app/designs/index.html</a>.</p>
+</main>
+</body>
+</html>

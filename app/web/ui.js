@@ -6,7 +6,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.0";
+  const VERSION = "4.1";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -474,6 +474,49 @@
     });
   }
 
+  /* ---------- 4.1: kurze Haptik, Ansichtswechsel, Zahlen-Tick, Tabellen ---------- */
+  let fbAnsichtTimer = null;
+  const fbWertSnap = { schluessel: "" };
+
+  function haptik(ms) {
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(ms);
+    } catch (e) {}
+  }
+
+  function fbAnsichtRein() {
+    const el = $("#inhalt");
+    if (!el) return;
+    el.classList.remove("fb-view-in");
+    void el.offsetWidth;
+    el.classList.add("fb-view-in");
+    clearTimeout(fbAnsichtTimer);
+    fbAnsichtTimer = setTimeout(function () { el.classList.remove("fb-view-in"); }, 300);
+  }
+
+  function fbTabellenAnpassen(wurzel) {
+    const basis = wurzel || document;
+    const tabellen = basis.querySelectorAll(".stat-rahmen table");
+    for (let i = 0; i < tabellen.length; i++) {
+      const tab = tabellen[i];
+      if (tab.classList.contains("fb-breit")) continue;
+      const kopf = Array.prototype.map.call(tab.querySelectorAll("thead th"), function (th) {
+        return String(th.textContent || "").trim();
+      });
+      if (kopf.length < 6) continue;
+      tab.classList.add("fb-breit");
+      const rahmen = tab.closest ? tab.closest(".stat-rahmen") : null;
+      if (rahmen) rahmen.classList.add("fb-breit-rahmen");
+      const zeilen = tab.querySelectorAll("tbody tr");
+      for (let r = 0; r < zeilen.length; r++) {
+        const zellen = zeilen[r].children;
+        for (let c = 0; c < zellen.length; c++) {
+          if (kopf[c]) zellen[c].setAttribute("data-label", kopf[c]);
+        }
+      }
+    }
+  }
+
   function toast(text, aktionText, aktion) {
     const el = $("#toast");
     if (!el) return;
@@ -493,11 +536,18 @@
     el.innerHTML = '<div class="modal-bg" data-aktion="modal-zu"></div><div class="modal-karte ' +
       (breit ? "breit" : "") + '" role="dialog" aria-modal="true">' + html + "</div>";
     el.hidden = false;
+    Array.prototype.forEach.call(el.querySelectorAll('.modal-karte button[data-aktion="modal-zu"].gold'), function (b) {
+      b.classList.remove("gold");
+      b.classList.add("leise");
+    });
+    fbTabellenAnpassen(el);
     S.modalSchliessbar = schliessbar !== false;
     wakeLockAktualisieren();
     setTimeout(function () {
+      const karte = el.querySelector(".modal-karte");
       const f = el.querySelector("button:not(:disabled), input, select");
-      if (f) f.focus();
+      if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+      if (karte) karte.scrollTop = 0;
     }, 40);
   }
 
@@ -3303,7 +3353,24 @@
     if (!grossAktiv && !S.aufwaermAktiv && S.miniAktiv && laufend) html += miniHtml(laufend);
     const warnung = S.info && S.info.warnung ? '<div class="warnung">' + esc(S.info.warnung) + "</div>" : "";
     const weiterOben = S.fortsetzen && !(S.tab === "spiel" && !imOnline && S.startAnsicht === "home") ? weiterKarteHtml() : "";
-    $("#inhalt").innerHTML = warnung + weiterOben + html;
+    const alterInhalt = $("#inhalt");
+    const altRest = alterInhalt.querySelector(".rest-zahl");
+    const altChips = Array.prototype.slice.call(alterInhalt.querySelectorAll(".spieler-chip .wert, .team-punkte"));
+    const altGross = alterInhalt.querySelector(".gross-zahl");
+    const snapSchluessel = laufend ? (S.tab + "|" + (imOnline ? "online" : "lokal") + "|" + (laufend.id || laufend.gestartet || laufend.modus || "")) : "";
+    alterInhalt.innerHTML = warnung + weiterOben + html;
+    fbTabellenAnpassen(alterInhalt);
+    const neueRest = alterInhalt.querySelector(".rest-zahl");
+    const neueChips = Array.prototype.slice.call(alterInhalt.querySelectorAll(".spieler-chip .wert, .team-punkte"));
+    const neuesGross = alterInhalt.querySelector(".gross-zahl");
+    if (laufend && snapSchluessel && snapSchluessel === fbWertSnap.schluessel) {
+      if (neueRest && altRest && neueRest.textContent !== altRest.textContent) neueRest.classList.add("fb-tick");
+      if (neueChips.length && neueChips.length === altChips.length) {
+        neueChips.forEach(function (chip, i) { if (chip.textContent !== altChips[i].textContent) chip.classList.add("fb-tick"); });
+      }
+      if (neuesGross && altGross && neuesGross.textContent !== altGross.textContent) neuesGross.classList.add("fb-tick");
+    }
+    fbWertSnap.schluessel = laufend ? snapSchluessel : "";
     setStatus(S.status, S.statusZustand);
     $("#fussStatus").textContent = S.info && S.info.pfad ? "Daten: " + S.info.pfad : (S.api ? "" : "Browser-Speicher");
     planeBot();
@@ -3325,6 +3392,7 @@
       S.scorerModus = false;
     }
     render();
+    fbAnsichtRein();
     try { window.scrollTo(0, 0); } catch (e) {}
     if (tab === "einstellungen") {
       infoLaden(true);
@@ -3354,7 +3422,7 @@
   };
 
   const MODUS_INFO = {
-    x01: { titel: "X01", sub: "301 · 501 · Double-Out", text: "301 oder 501 – auf null runterzählen. Double-Out und Double-In stellst du gleich ein.", kat: null },
+    x01: { titel: "X01", sub: "301 · 501 · Double‑Out", text: "301 oder 501 – auf null runterzählen. Double-Out und Double-In stellst du gleich ein.", kat: null },
     cricket: { titel: "Cricket", sub: "Standard oder Cut Throat", text: "20 bis 15 und Bull schließen und dabei Punkte sammeln – oder als Cut Throat Strafpunkte verteilen.", kat: null },
     training121: { titel: "121", sub: "Checkout-Training mit 9 Darts", text: "Checke 121 mit 9 Darts auf ein Doppel und arbeite dich hoch – 10 Versuche pro Spieler.", kat: "training" },
     clock: { titel: "Around the Clock", sub: "1 bis 20, dann Bull – oder nur Doppel", text: "Der Reihe nach 1 bis 20 treffen, am Ende Bull. Auf Wunsch zählen nur Doppel.", kat: "training" },
@@ -3730,7 +3798,7 @@
     else if (spiel.modus === "catch40") teile.push("61 bis 100 · 6 Darts");
     else if (spiel.modus === "training121") teile.push("9 Darts · 10 Versuche");
     teile.push(e.legs > 1 ? "Best of " + (e.legs * 2 - 1) : "Ein Leg");
-    return teile.join(" · ");
+    return teile.join(" · ").replace(/Double-Out/g, "Double‑Out").replace(/Double-In/g, "Double‑In");
   }
 
   function namenChips(ziel, aktion) {
@@ -5202,7 +5270,7 @@
         (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
         (ohneElo ? '<span class="badge elo-aus-badge">Unrated</span>' : "") +
       '</div></div><div class="spiel-kopf-knoepfe">' +
-        '<button type="button" class="icon-knopf' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht">▣</button>' +
+        '<button type="button" class="icon-knopf' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="12.5" y="9" width="5" height="6" fill="currentColor" stroke="none"/></svg></button>' +
         '<button type="button" class="icon-knopf" data-aktion="gross-auf" aria-label="Große Anzeige öffnen" title="Große Anzeige">' + ICONS.gross + "</button>" +
         '<button type="button" class="icon-knopf" data-aktion="spiel-einstellungen" aria-label="Einstellungen im Spiel" title="Einstellungen">' + ICONS.zahnrad + "</button>" +
       "</div></div>" +
@@ -5228,7 +5296,7 @@
       else if (spiel.modus === "training121") wert = p.fertig ? "✓" : p.ziel;
       else if (spiel.modus === "catch40") wert = p.gesamt || 0;
       else wert = p.punkte;
-      const legs = "●".repeat(p.legs) + "○".repeat(Math.max(0, spiel.einstellungen.legs - p.legs));
+      const legs = spiel.einstellungen.legs > 1 ? "●".repeat(p.legs) + "○".repeat(Math.max(0, spiel.einstellungen.legs - p.legs)) : "";
       const raus = (spiel.modus === "killer" && p.leben <= 0) || !!p.fertig;
       const letzteDarts = spiel.letzteAufnahme && spiel.letzteAufnahme.spieler === i && Array.isArray(spiel.letzteAufnahme.darts) && spiel.letzteAufnahme.darts.length
         ? spiel.letzteAufnahme.darts.map(function (d) { return L.dartLabel(d); }).join(" · ") : "";
@@ -5483,7 +5551,7 @@
           klasse += " ziel";
           klein = S.mult === 2 ? "Ziel" : "Doppel";
         }
-      } else {
+      } else if (S.mult !== 1) {
         klein = String(n * S.mult);
       }
       const zeile = Math.floor((n - 1) / 4) + 1;
@@ -6348,6 +6416,7 @@
     clearTimeout(S.botTimer);
     S.botTimer = null;
     S.zugende = Object.assign({ dauer: L.ZUG_ENDE_SEKUNDEN, start: Date.now() }, daten);
+    haptik(12);
     zeichneZugende();
     zugendeTick();
     if (S.zugende) S.zugTimer = setInterval(zugendeTick, 80);
@@ -7463,7 +7532,7 @@
         '<span class="wer"><strong>' + esc(L.modusName(g)) + " · " + esc(namen) + '</strong>' +
         '<small class="hinweis">' + datum(g.beendet) + (g.turnier ? " · " + esc(g.turnier.name) : "") + (g.einstellungen && g.einstellungen.handicap ? " · Handicap" : "") + (g.elo === false ? " · Unrated" : "") + " · " + (hatLog ? "Replay verfügbar" : "Kein Wurf-Log") + '</small>' +
         (avgs ? '<small class="verlauf-avgs">Ø ' + avgs + '</small>' : "") + '</span>' +
-        '<span class="sieger">' + (g.sieger ? ICONS.pokal + " " : "") + siegText + '<small class="replay-oeffnen-text">' + (hatLog ? "Replay öffnen →" : "Details ansehen →") + '</small></span></button>';
+        '<span class="sieger"><span class="sieger-text">' + (g.sieger ? ICONS.pokal + " " : "") + siegText + '</span><small class="replay-oeffnen-text">' + (hatLog ? "Replay öffnen →" : "Details ansehen →") + '</small></span></button>';
     }).join("");
     return '<section class="verlauf"><div class="hero"><p class="ueber">Gespielte Spiele</p><h1>Replay &amp; Verlauf</h1>' +
       '<p class="unter">' + verlauf.length + (verlauf.length === 1 ? " Spiel" : " Spiele") + ' gespeichert. Öffne ein Spiel und gehe die Würfe vor, zurück oder im Autoplay durch.</p></div>' +
@@ -7490,6 +7559,7 @@
     S.replay = { id: id, index: 0, tempo: 1, laeuft: false };
     S.tab = "verlauf";
     render();
+    fbAnsichtRein();
     try { window.scrollTo(0, 0); } catch (e) {}
   }
 
@@ -8537,7 +8607,7 @@
         '<p class="fb-plan-uebung">' + esc(it.uebung) + '</p>' +
         '<div class="fb-plan-aktionen">' +
           '<button type="button" class="knopf klein" data-aktion="plan-spiel" data-wert="' + esc(it.modus) + '">' + esc(knopfText) + ' starten</button>' +
-          '<button type="button" class="knopf leise klein' + (er ? " an" : "") + '" data-aktion="plan-erledigt" data-wert="' + esc(it.id) + '" aria-pressed="' + !!er + '">' + (er ? "✓ Erledigt" : "Als erledigt markieren") + '</button>' +
+          '<button type="button" class="knopf leise klein' + (er ? " an" : "") + '" data-aktion="plan-erledigt" data-wert="' + esc(it.id) + '" aria-pressed="' + !!er + '">' + (er ? "✓ Erledigt" : "Erledigt markieren") + '</button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -9432,6 +9502,7 @@
       S.mult = 1;
       S.startAnsicht = S.modus === "cricket" ? "variante" : "setup";
       render();
+      fbAnsichtRein();
       try { window.scrollTo(0, 0); } catch (e) {}
       return;
     }
@@ -9440,6 +9511,7 @@
       S.cricketVariante = el.dataset.wert === "cutthroat" ? "cutthroat" : "standard";
       S.startAnsicht = "setup";
       render();
+      fbAnsichtRein();
       try { window.scrollTo(0, 0); } catch (e) {}
       return;
     }
@@ -9465,6 +9537,7 @@
       S.kategorie = el.dataset.wert;
       S.startAnsicht = "kat";
       render();
+      fbAnsichtRein();
       try { window.scrollTo(0, 0); } catch (e) {}
       return;
     }
@@ -9502,6 +9575,7 @@
         S.scorerModus = false;
       }
       render();
+      fbAnsichtRein();
       try { window.scrollTo(0, 0); } catch (e) {}
       return;
     }
@@ -9692,11 +9766,12 @@
     }
 
     if (a === "wurf") {
+      haptik(8);
       wurfEingeben({ segment: Number(el.dataset.seg), mult: Number(el.dataset.mult) });
       return;
     }
-    if (a === "daneben") { wurfEingeben({ daneben: true }); return; }
-    if (a === "undo") { undo(); return; }
+    if (a === "daneben") { haptik(8); wurfEingeben({ daneben: true }); return; }
+    if (a === "undo") { haptik(6); undo(); return; }
     if (a === "sprach-start") { sprachStarten(); return; }
     if (a === "sprach-lang") {
       S.sprache.lang = el.dataset.wert === "en-US" ? "en-US" : "de-DE";
@@ -9906,7 +9981,7 @@
     if (a === "verlauf-oeffnen" || a === "replay-oeffnen") { replayStarten(el.dataset.wert); return; }
     if (a === "verlauf-details") { verlaufDetail(el.dataset.wert); return; }
     if (a === "verlauf-loeschen") { verlaufLoeschen(el.dataset.wert); return; }
-    if (a === "replay-schliessen") { replayStopp(); S.replay = null; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
+    if (a === "replay-schliessen") { replayStopp(); S.replay = null; render(); fbAnsichtRein(); try { window.scrollTo(0, 0); } catch (e) {} return; }
     if (a === "replay-anfang") { replayStopp(); replaySetIndex(0); return; }
     if (a === "replay-zurueck") { replayStopp(); const g = replayFinden(); const rep = g ? L.spielReplay(g) : null; if (rep && rep.ok) replaySetIndex((S.replay ? S.replay.index : 0) - 1); return; }
     if (a === "replay-vor") { replayStopp(); const g = replayFinden(); const rep = g ? L.spielReplay(g) : null; if (rep && rep.ok) replaySetIndex((S.replay ? S.replay.index : 0) + 1); return; }
