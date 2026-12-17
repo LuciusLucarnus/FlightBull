@@ -1,6 +1,10 @@
 # FlightBull – Anleitung
 
-FlightBull (Oberfläche Version 4.9, PC-App als Windows-EXE in Runde 4.10) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und erkennt Darts über den Live-Scanner automatisch. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus braucht später einen Server; die Kamera läuft direkt auf deinem Gerät.
+FlightBull (Oberfläche Version 4.11, PC-App als Windows-EXE in Runde 4.10) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und erkennt Darts über den Live-Scanner automatisch. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus braucht später einen Server; die Kamera läuft direkt auf deinem Gerät.
+
+## Neu in Version 4.11
+
+Der Spielbildschirm ist auf dem Handy kompakter und ohne Scrollen bedienbar. Oben steht eine weiße Leiste mit Leg/Runde, großem Modus (z. B. 501) und Single In / Double Out sowie Cast und Zahnrad. Darunter zeigt der dunkle Spielerstreifen den aktiven Spieler in Teal mit Initiale, Name, großem Rest, aktueller Aufnahme, Average und drei Dart-Symbolen; weitere Spieler stehen daneben und der Streifen scrollt bei vielen Spielern seitlich. Die helle Werkzeugzeile enthält Mini-Ansicht, Korrektur und **Mehr** (Zug-Verlauf, Spracheingabe, Kamera, Großanzeige, Einstellungen, Spiel beenden). Das Eingabefeld 1–20 in 4 × 5, der Zurück-Pfeil, 0/25/50 und DOUBLE/TRIPLE passen bei 390 × 844 und 360 × 640 komplett auf den Bildschirm. Das Verhalten in allen Modi bleibt gleich. Version 4.11 (`versionCode 33`).
 
 ## Neu in Version 4.10 (Windows-EXE)
 
