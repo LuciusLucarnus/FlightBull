@@ -3,10 +3,12 @@
   "use strict";
 
   const L = window.Logik;
+  const VISION = window.DartLokal && window.DartLokal.Vision ? window.DartLokal.Vision : null;
+  const LiveTracker = window.DartLokal && window.DartLokal.LiveTracker ? window.DartLokal.LiveTracker : null;
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.6";
+  const VERSION = "4.7";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -92,6 +94,9 @@
     kamera: null,
     kalib: null,
     scan: null,
+    liveKamera: null,
+    liveToken: 0,
+    liveStartLaeuft: false,
     kameraSuche: false,
     kameraOffen: false,
     modalSchliessbar: true,
@@ -571,6 +576,7 @@
   }
 
   function modal(html, schliessbar, breit) {
+    if (S.liveKamera) liveKameraStoppen(true);
     const el = $("#modal");
     const warOffen = !el.hidden;
     const kopf = schliessbar !== false
@@ -611,6 +617,7 @@
   }
 
   function schliesseModal(vonHistory) {
+    if (S.liveKamera) liveKameraStoppen(true);
     const el = $("#modal");
     const hatteHistory = !!(S.modalHistoryAktiv && !vonHistory);
     const fokus = S.modalFokusVorher;
@@ -2231,7 +2238,7 @@
     probe.onload = function () {
       modal(
         "<h2>Handy-Kamera funktioniert</h2>" +
-        '<p class="hinweis">Das Foto ist ' + probe.naturalWidth + "×" + probe.naturalHeight + " Pixel. Beim Scannen öffnet sich die Kamera wieder.</p>" +
+        '<p class="hinweis">Das Foto ist ' + probe.naturalWidth + "×" + probe.naturalHeight + " Pixel. Beim Live-Scannen oder Foto-Scannen öffnet sich die Kamera wieder.</p>" +
         '<img class="scan-bild" src="' + esc(bild) + '" alt="Testfoto der Handy-Kamera">' +
         '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="modal-zu">Schließen</button></div>',
         true,
@@ -2427,7 +2434,7 @@
     } else {
       modal(
         "<h2>Kamera ist bereit</h2>" +
-        '<p class="hinweis">Das Board ist eingerichtet. Beim Spielen die drei Darts stecken lassen und „Würfe scannen“ drücken.</p>' +
+        '<p class="hinweis">' + (HANDY ? "Das Board ist eingerichtet. Jetzt kannst du den Live-Scanner starten oder „Foto scannen“ nutzen." : "Das Board ist eingerichtet. Beim Spielen die drei Darts stecken lassen und „Würfe scannen“ drücken.") + '</p>' +
         '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="kalib-fertig">Fertig</button></div>',
         true
       );
@@ -5641,7 +5648,10 @@
         ? '<p class="hinweis">Double-In: Erst ein Doppel treffen. Bis dahin zählt der Wurf nicht.</p>' : "") +
       (!imOnline ? sprachPanelHtml(spiel) : "") +
       wurfPad(spiel) +
-      (spielOption("kamera") && !imOnline ? '<div class="aktionen"><button type="button" class="knopf gold" data-aktion="scannen" ' + (p.bot ? "disabled" : "") + '>Würfe scannen</button></div>' : "");
+      (spielOption("kamera") && !imOnline ? '<div class="aktionen">' + (HANDY
+        ? '<button type="button" class="knopf gold" data-aktion="live-scannen" ' + (p.bot ? "disabled" : "") + '>Live scannen</button>' +
+          '<button type="button" class="knopf leise" data-aktion="scannen" ' + (p.bot ? "disabled" : "") + '>Foto scannen</button>'
+        : '<button type="button" class="knopf gold" data-aktion="scannen" ' + (p.bot ? "disabled" : "") + '>Würfe scannen</button>') + '</div>' : "");
   }
 
   let doppelStatsCache = { schluessel: "", liste: [] };
@@ -5897,7 +5907,7 @@
     let led = "";
     let fuss = "Kamera startet beim Scannen";
     if (HANDY) {
-      fuss = "Kamera des Handys";
+      fuss = "Rückkamera · nichts wird gespeichert";
       if (!S.api) {
         text = LOKAL ? "Der Speicher des Handys ist gerade nicht erreichbar. Von Hand spielen geht immer." : "Keine Verbindung zum PC. Von Hand spielen geht immer.";
         led = "fehler";
@@ -5905,7 +5915,7 @@
         if (!S.kamera.verfuegbar) { text = LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar. Von Hand spielen geht immer." : "Auf dem PC fehlt die Kamera-Auswertung. Von Hand spielen geht immer."; led = "fehler"; }
         else if (!S.kamera.kalibriert) text = "Board noch nicht eingerichtet.";
         else if (!S.kamera.referenz) text = "Referenz vom leeren Board fehlt.";
-        else { text = "Kamera bereit. Darts stecken lassen und scannen."; led = "an"; }
+        else { text = "Kamera bereit. Live-Bild starten und Darts werfen."; led = "an"; }
       }
     } else if (!S.api) {
       text = "Kamera nur in der Desktop-App. Von Hand spielen geht immer.";
@@ -5918,8 +5928,12 @@
       else if (S.kamera.laeuft) fuss = "Livebild aktiv";
     }
     return '<div class="karte kamera-karte"><h3>Kamera</h3><p>' + text + "</p>" +
-      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="scannen">Würfe scannen</button>' +
-      '<button type="button" class="knopf leise" data-aktion="zu-einstellungen">Einrichten</button></div>' +
+      '<div class="knopfreihe">' +
+        (HANDY
+          ? '<button type="button" class="knopf gold" data-aktion="live-scannen">Live scannen</button>' +
+            '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>'
+          : '<button type="button" class="knopf gold" data-aktion="scannen">Würfe scannen</button>') +
+        '<button type="button" class="knopf leise" data-aktion="zu-einstellungen">Einrichten</button></div>' +
       '<div class="kamera-status"><span class="led ' + led + '"></span>' + esc(fuss) + "</div></div>";
   }
 
@@ -6418,25 +6432,27 @@
     clearTimeout(S.botTimer);
     S.botTimer = null;
     if (S.zugende || S.fortsetzen) return;
-    if (!S.daten || S.tab !== "spiel" || S.online) return;
+    if (!S.daten || S.online) return;
+    if (S.tab !== "spiel" && !liveBotErlaubt()) return;
     const spiel = S.daten.laufendesSpiel;
     if (!spiel || spiel.sieger != null) return;
     const p = spiel.spieler[spiel.aktiv];
     if (!p || !p.bot) return;
     const modalEl = $("#modal");
-    if (modalEl && !modalEl.hidden) return;
+    if (modalEl && !modalEl.hidden && !liveBotErlaubt()) return;
     S.botTimer = setTimeout(botWurfJetzt, S.sprache && S.sprache.vorher ? 2600 : (spiel.botDuell ? 280 : 640));
   }
 
   function botWurfJetzt() {
     S.botTimer = null;
-    if (S.zugende || S.fortsetzen || !S.daten || S.tab !== "spiel") return;
+    if (S.zugende || S.fortsetzen || !S.daten) return;
+    if (S.tab !== "spiel" && !liveBotErlaubt()) return;
     const spiel = S.daten.laufendesSpiel;
     if (!spiel || spiel.sieger != null) return;
     const p = spiel.spieler[spiel.aktiv];
     if (!p || !p.bot) return;
     const modalEl = $("#modal");
-    if (modalEl && !modalEl.hidden) return;
+    if (modalEl && !modalEl.hidden && !liveBotErlaubt()) return;
     S.undo.push(L.klon(spiel));
     if (S.undo.length > 40) S.undo.shift();
     const dart = L.botWurf(spiel, Math.random);
@@ -6621,7 +6637,7 @@
     zugendeStopp();
     S.zugende = null;
     const el = $("#zugende");
-    if (el) { el.hidden = true; el.innerHTML = ""; }
+    if (el) { el.hidden = true; el.innerHTML = ""; el.classList.remove("ueber-modal"); }
   }
 
   function zeigeZugende(daten) {
@@ -6630,6 +6646,8 @@
     clearTimeout(S.botTimer);
     S.botTimer = null;
     S.zugende = Object.assign({ dauer: L.ZUG_ENDE_SEKUNDEN, start: Date.now() }, daten);
+    const zEl = $("#zugende");
+    if (zEl) zEl.classList.toggle("ueber-modal", !!(S.liveKamera && S.liveKamera.aktiv));
     haptik(12);
     zeichneZugende();
     zugendeTick();
@@ -7365,6 +7383,774 @@
       render();
       zeigeAbbruchErgebnis(snapshot);
     });
+  }
+
+  /* ---------- Live-Kamera-Scanner ---------- */
+
+  function liveBotErlaubt() {
+    const lk = S.liveKamera;
+    return !!(lk && lk.aktiv && lk.ansicht === "live" && !lk.pausiert && !lk.pruefen);
+  }
+
+  function liveKameraHtml() {
+    return '<div class="fb-live">' +
+      '<div class="fb-live-kopf"><p class="ueber">Kamera</p><h2>Live-Scanner</h2></div>' +
+      '<p class="fb-live-unter">Rückkamera · nichts wird gespeichert.</p>' +
+      '<div class="fb-live-buehne" id="liveBuehne">' +
+        '<video id="liveVideo" class="fb-live-video" autoplay muted playsinline aria-label="Live-Bild der Rückkamera"></video>' +
+        '<canvas id="liveOverlay" class="fb-live-overlay" aria-hidden="true"></canvas>' +
+        '<img id="liveKalibBild" class="fb-live-kalibbild" alt="Eingefrorenes Kamerabild zum Ausrichten" hidden>' +
+        '<div id="liveKalibMarken" class="fb-live-marken" hidden></div>' +
+        '<div class="fb-live-badge" id="liveBadge"><span class="fb-live-punkt" aria-hidden="true"></span><span id="liveBadgeText">Startet</span></div>' +
+        '<div class="fb-live-lade" id="liveLade"><span class="fb-live-ladebalken"><span></span></span><span id="liveLadeText">Kamera startet …</span></div>' +
+      '</div>' +
+      '<div class="fb-live-letzter" id="liveLetzter"><span class="fb-live-letzter-label">Letzter Dart</span><strong id="liveLetzterWert">Noch keiner</strong><span id="liveLetzterInfo" class="fb-live-letzter-info"></span></div>' +
+      '<p class="fb-live-status" id="liveStatus" role="status" aria-live="polite">Kamera startet …</p>' +
+      '<div id="livePruefen" class="fb-live-pruefen" hidden></div>' +
+      '<div id="liveSteuerung" class="fb-live-steuerung">' +
+        '<div class="fb-live-knoepfe" id="liveKnoepfe">' +
+          '<button type="button" class="knopf gold fb-live-pause" data-aktion="live-pause" id="livePauseBtn" disabled>Pause</button>' +
+          '<button type="button" class="knopf leise" data-aktion="live-ausrichten" id="liveAusrichtenBtn" disabled>Neu ausrichten</button>' +
+          '<button type="button" class="knopf leise" data-aktion="live-aus" id="liveAusBtn">Kamera aus</button>' +
+        '</div>' +
+        '<div class="fb-live-kalib-knoepfe" id="liveKalibKnoepfe" hidden>' +
+          '<button type="button" class="knopf leise" data-aktion="live-kalib-undo" id="liveKalibUndo" disabled>Letzten Punkt löschen</button>' +
+          '<button type="button" class="knopf leise" data-aktion="live-kalib-abbrechen" id="liveKalibAbbrechen">Abbrechen</button>' +
+          '<button type="button" class="knopf gold fb-live-breit" data-aktion="live-kalib-save" id="liveKalibSave" disabled>Kalibrierung speichern</button>' +
+        '</div>' +
+        '<div class="fb-live-ref-knoepfe" id="liveRefKnoepfe" hidden>' +
+          '<button type="button" class="knopf gold fb-live-breit" data-aktion="live-ref-save" id="liveRefSave">Leeres Board aufnehmen</button>' +
+          '<button type="button" class="knopf leise fb-live-breit" data-aktion="live-kalib-neu" id="liveRefNeu">Nochmal ausrichten</button>' +
+        '</div>' +
+      '</div>' +
+      '<p class="fb-live-tipp" id="liveTipp">Dart werfen und kurz ruhig halten. Handeingabe über „Kamera aus“.</p>' +
+    '</div>';
+  }
+
+  function liveScrollOben() {
+    const k = $("#modal .modal-karte");
+    if (k) k.scrollTop = 0;
+  }
+
+  function liveStatusSetzen(text, art, haltenMs) {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    lk.statusText = text || "";
+    lk.statusArt = art || "";
+    lk.statusBis = haltenMs ? Date.now() + haltenMs : 0;
+    const el = $("#liveStatus");
+    if (el) {
+      el.textContent = lk.statusText;
+      el.className = "fb-live-status" + (art ? " fb-live-" + art : "");
+    }
+  }
+
+  function liveBadgeSetzen(text, art) {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    lk.badgeText = text;
+    lk.badgeArt = art;
+    const b = $("#liveBadge"), t = $("#liveBadgeText");
+    if (t) t.textContent = text;
+    if (b) b.className = "fb-live-badge" + (art ? " fb-live-badge-" + art : "");
+  }
+
+  function liveLetzterAktualisieren() {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    const w = $("#liveLetzterWert"), i = $("#liveLetzterInfo");
+    if (w) w.textContent = lk.letzter ? lk.letzter.label : "Noch keiner";
+    if (i) i.textContent = lk.letzter ? (lk.letzter.info || "") : "";
+  }
+
+  function liveTippSetzen(text) {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    lk.tipp = text;
+    const el = $("#liveTipp");
+    if (el) el.textContent = text;
+  }
+
+  function liveUiAktualisieren() {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    const modalEl = $("#modal");
+    if (!modalEl || modalEl.hidden) return;
+    const video = $("#liveVideo"), overlay = $("#liveOverlay"), img = $("#liveKalibBild"), marken = $("#liveKalibMarken");
+    const lade = $("#liveLade"), letzter = $("#liveLetzter");
+    const knoepfe = $("#liveKnoepfe"), kalibK = $("#liveKalibKnoepfe"), refK = $("#liveRefKnoepfe"), pruefen = $("#livePruefen");
+    const ansicht = lk.ansicht || "live";
+    const imKalib = ansicht === "kalib-punkte";
+    const imRef = ansicht === "kalib-referenz";
+    const imPruefen = !!lk.pruefen;
+    if (video) video.hidden = imKalib;
+    if (img) img.hidden = !imKalib;
+    if (marken) marken.hidden = !imKalib;
+    if (overlay) overlay.hidden = imKalib || imRef;
+    if (letzter) letzter.hidden = imKalib || imRef || imPruefen;
+    if (lade) lade.hidden = !!lk.aktiv || imKalib || imRef;
+    if (knoepfe) knoepfe.hidden = imKalib || imRef || imPruefen;
+    if (kalibK) kalibK.hidden = !imKalib;
+    if (refK) refK.hidden = !imRef;
+    if (pruefen) pruefen.hidden = !imPruefen;
+    if (imKalib) {
+      liveBadgeSetzen("Ausrichten", "warn");
+      liveTippSetzen("Das Bild ist eingefroren. Tippe die vier Punkte an; die Kamera bleibt an.");
+    } else if (imRef) {
+      liveBadgeSetzen("Leeres Board", "warn");
+      liveTippSetzen("Licht wie beim Spielen. Das Board muss ganz und ruhig im Bild sein.");
+    } else if (imPruefen) {
+      liveBadgeSetzen("Prüfen", "warn");
+      liveTippSetzen("Nichts wird eingetragen, bis du bestätigst. „Verwerfen“ lässt den Dart erkannt und zählt ihn nicht.");
+    } else {
+      liveBadgeSetzen(lk.pausiert ? "Pause" : (lk.aktiv ? "Live" : "Startet"), lk.pausiert ? "pause" : (lk.aktiv ? "an" : "pause"));
+      liveTippSetzen("Dart werfen und kurz ruhig halten. Handeingabe über „Kamera aus“.");
+    }
+    const pauseBtn = $("#livePauseBtn"), ausBtn = $("#liveAusrichtenBtn");
+    if (pauseBtn) { pauseBtn.textContent = lk.pausiert ? "Weiter" : "Pause"; pauseBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen; }
+    if (ausBtn) ausBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen;
+    const undo = $("#liveKalibUndo"), save = $("#liveKalibSave"), abbr = $("#liveKalibAbbrechen");
+    if (undo) undo.disabled = !lk.kalib || !lk.kalib.punkte.length || lk.busy;
+    if (save) save.disabled = !lk.kalib || lk.kalib.punkte.length !== 4 || lk.busy;
+    if (abbr) abbr.disabled = !!lk.busy;
+    const refSave = $("#liveRefSave"), refNeu = $("#liveRefNeu");
+    if (refSave) refSave.disabled = !!lk.busy;
+    if (refNeu) refNeu.disabled = !!lk.busy;
+    liveLetzterAktualisieren();
+  }
+
+  function livePruefenAnzeigen() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.pruefen) return;
+    const p = lk.pruefen;
+    const chips = p.darts.map(function (d, i) {
+      const label = p.labels && p.labels[i] ? p.labels[i] : L.dartLabel(d);
+      const punkte = p.punkte && typeof p.punkte[i] === "number" ? p.punkte[i] : L.dartWert(d);
+      return '<span class="scan-chip">' + esc(label) + ' · ' + esc(punkte) + (punkte === 1 ? ' Punkt' : ' Punkte') + '</span>';
+    }).join("");
+    const box = $("#livePruefen");
+    if (box) {
+      box.innerHTML = '<h3>Bitte prüfen</h3>' +
+        '<p class="fb-live-pruefen-hinweis">' + esc(p.hinweis || "Die Erkennung ist nicht ganz sicher.") + '</p>' +
+        '<div class="scan-chips">' + chips + '</div>' +
+        '<div class="fb-live-pruefen-knoepfe">' +
+          '<button type="button" class="knopf leise" data-aktion="live-pruefen-verwerfen">Verwerfen</button>' +
+          '<button type="button" class="knopf gold" data-aktion="live-pruefen-eintragen">Eintragen' + (p.darts.length > 1 ? " (" + p.darts.length + ")" : "") + '</button>' +
+        '</div>';
+    }
+    liveUiAktualisieren();
+  }
+
+  function livePruefenVerwerfen() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.pruefen) return;
+    lk.pruefen = null;
+    if (lk.letzter) lk.letzter.info = "verworfen";
+    liveUiAktualisieren();
+    liveStatusSetzen("Nicht eingetragen – Dart bleibt erkannt.", "", 1600);
+    planeBot();
+  }
+
+  function livePruefenEintragen() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.pruefen) return;
+    const darts = lk.pruefen.darts.slice();
+    const labels = (lk.pruefen.labels || []).slice();
+    lk.pruefen = null;
+    liveUiAktualisieren();
+    const spiel = S.daten && S.daten.laufendesSpiel;
+    if (!spiel || spiel.sieger != null) { liveStatusSetzen("Kein Spiel läuft – nichts eingetragen.", "", 1600); return; }
+    if (onlineAktiv()) { liveStatusSetzen("Online-Spiel – nichts eingetragen.", "warn", 1600); return; }
+    const p = spiel.spieler && spiel.spieler[spiel.aktiv];
+    if (p && p.bot) { liveStatusSetzen("Bot ist am Zug – nichts eingetragen.", "", 1600); return; }
+    for (let i = 0; i < darts.length; i++) {
+      if (!S.liveKamera || S.liveKamera !== lk || S.zugende) break;
+      wurfEingeben(darts[i], { quelle: "kamera" });
+    }
+    if (!S.liveKamera || S.liveKamera !== lk) return;
+    if (lk.letzter) lk.letzter.info = "eingetragen";
+    liveLetzterAktualisieren();
+    liveStatusSetzen((labels.length ? labels.join(", ") : "Dart") + " eingetragen.", "ok", 1800);
+    planeBot();
+  }
+
+  function liveDartErkannt(t, info) {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    const dart = { segment: t.segment, mult: t.mult };
+    const label = L.dartLabel(dart);
+    const punkte = typeof t.punkte === "number" ? t.punkte : L.dartWert(dart);
+    if (S.zugende) {
+      lk.letzter = { label: label, punkte: punkte, info: "Zug beendet" };
+      liveLetzterAktualisieren();
+      return;
+    }
+    const spiel = S.daten && S.daten.laufendesSpiel;
+    const keinSpiel = !spiel || spiel.sieger != null;
+    const p = spiel && spiel.spieler ? spiel.spieler[spiel.aktiv] : null;
+    const botDran = !!(p && p.bot);
+    const unsicher = !t.sicher || !!info || !!lk.formatWarnung;
+    const hinweis = info || lk.formatWarnung || (!t.sicher ? "Ein Treffer liegt nah an einer Feldgrenze. Bitte prüfen." : "");
+    lk.letzter = { label: label, punkte: punkte, info: unsicher ? "bitte prüfen" : "wird eingetragen …" };
+    liveLetzterAktualisieren();
+    if (keinSpiel) {
+      lk.letzter.info = "kein Spiel läuft";
+      liveLetzterAktualisieren();
+      liveStatusSetzen("Dart erkannt: " + label + " · " + punkte + " Punkte. Kein Spiel läuft – nur Vorschau.", "", 1800);
+      return;
+    }
+    if (onlineAktiv()) {
+      lk.letzter.info = "nicht eingetragen";
+      liveLetzterAktualisieren();
+      liveStatusSetzen("Online-Spiel – Live-Scanner trägt nicht ein.", "warn");
+      return;
+    }
+    if (botDran) {
+      lk.letzter.info = "Bot ist am Zug";
+      liveLetzterAktualisieren();
+      liveStatusSetzen("Bot ist am Zug – " + label + " wird nicht eingetragen.", "", 1800);
+      return;
+    }
+    if (spiel.modus === "clock" || unsicher) {
+      lk.pruefen = { darts: [dart], labels: [label], punkte: [punkte], hinweis: hinweis || "Die Erkennung ist nicht ganz sicher." };
+      lk.letzter.info = "bitte prüfen";
+      liveLetzterAktualisieren();
+      livePruefenAnzeigen();
+      liveStatusSetzen("Bitte prüfen: " + label + ".", "warn");
+      return;
+    }
+    const vorher = { aktiv: spiel.aktiv, aufnahme: spiel.aufnahme ? spiel.aufnahme.length : 0, leg: spiel.leg, sieger: spiel.sieger };
+    wurfEingeben(dart, { quelle: "kamera" });
+    if (!S.liveKamera || S.liveKamera !== lk) return;
+    const nach = S.daten && S.daten.laufendesSpiel;
+    const eingetragen = !!(nach && (nach.aktiv !== vorher.aktiv || nach.leg !== vorher.leg || nach.sieger !== vorher.sieger || (nach.aufnahme ? nach.aufnahme.length : 0) !== vorher.aufnahme));
+    lk.letzter.info = eingetragen ? "eingetragen" : "nicht eingetragen";
+    liveLetzterAktualisieren();
+    if (eingetragen) liveStatusSetzen(label + " eingetragen · " + punkte + " Punkte.", "ok", 1800);
+    else liveStatusSetzen(label + " nicht eingetragen.", "warn", 1800);
+    if (!S.zugende) planeBot();
+  }
+
+  function liveStandardStatus(lk, r) {
+    if (!lk) return;
+    if (lk.statusBis && Date.now() < lk.statusBis) return;
+    if (S.zugende) { liveStatusSetzen("Zug beendet – es geht gleich weiter.", ""); return; }
+    if (lk.formatWarnung) { liveStatusSetzen(lk.formatWarnung, "warn"); return; }
+    const spiel = S.daten && S.daten.laufendesSpiel;
+    if (!spiel || spiel.sieger != null) { liveStatusSetzen("Kein Spiel läuft – nur Vorschau. Starte ein Spiel, um Treffer automatisch einzutragen.", ""); return; }
+    const p = spiel.spieler && spiel.spieler[spiel.aktiv];
+    if (p && p.bot) { liveStatusSetzen("Bot ist am Zug – Kamera bleibt bereit.", ""); return; }
+    if (r && r.kandidat && r.kandidat.fortschritt > 0) { liveStatusSetzen("Dart erkannt – kurz ruhig halten …", ""); return; }
+    liveStatusSetzen("Live – wirf einen Dart und halte ihn kurz ruhig.", "");
+  }
+
+  function liveFehlerText(text) {
+    const t = String(text || "");
+    if (/zu klein/i.test(t)) return "Board zu klein im Bild – näher heran oder „Neu ausrichten“.";
+    if (/Referenz/i.test(t)) return "Referenz fehlt – bitte „Neu ausrichten“.";
+    if (/eingerichtet/i.test(t)) return "Board ist noch nicht eingerichtet – bitte „Neu ausrichten“.";
+    if (/Helligkeit/i.test(t)) return "Licht ist anders als bei der Referenz – bitte Licht prüfen oder „Neu ausrichten“.";
+    if (/verändert/i.test(t)) return "Das Board hat sich zu stark verändert – bitte „Neu ausrichten“.";
+    return t || "Die Auswertung hat nicht geklappt.";
+  }
+
+  function liveOverlayZeichnen(lk, ergebnis, r) {
+    if (!lk || !lk.H || !lk.arbeit) return;
+    const c = $("#liveOverlay");
+    if (!c) return;
+    const w = lk.arbeit.w, h = lk.arbeit.h;
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, w, h);
+    if (lk.ansicht !== "live") return;
+    const skala = Math.max(1, Math.max(w, h) / 640);
+    const poly = VISION.punkteImBild(lk.H, 170, 96);
+    if (poly.length >= 3) {
+      ctx.beginPath();
+      poly.forEach(function (p, i) { if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]); });
+      ctx.closePath();
+      ctx.strokeStyle = "rgba(255,255,255,.55)";
+      ctx.lineWidth = 2 * skala;
+      ctx.stroke();
+    }
+    const bekannt = lk.tracker && lk.tracker.bekannt ? lk.tracker.bekannt : [];
+    bekannt.forEach(function (b) {
+      if (!b.punkt) return;
+      ctx.beginPath();
+      ctx.arc(b.punkt[0], b.punkt[1], 6 * skala, 0, Math.PI * 2);
+      ctx.strokeStyle = lk.pausiert ? "rgba(255,255,255,.45)" : "#78c850";
+      ctx.lineWidth = 2 * skala;
+      ctx.stroke();
+    });
+    if (r && r.kandidat && lk.tracker && lk.tracker.kandidaten && lk.tracker.kandidaten.length) {
+      let best = null;
+      lk.tracker.kandidaten.forEach(function (k) { if (!best || k.seit < best.seit) best = k; });
+      if (best && best.punkt) {
+        const f = Math.max(0, Math.min(1, r.kandidat.fortschritt || 0));
+        ctx.beginPath();
+        ctx.arc(best.punkt[0], best.punkt[1], 11 * skala, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f);
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 3 * skala;
+        ctx.stroke();
+      }
+    }
+  }
+
+  function liveFrameErfassen(lk) {
+    if (!lk || !lk.video || !lk.arbeit) return null;
+    const w = lk.arbeit.w, h = lk.arbeit.h;
+    if (!lk.canvas) {
+      lk.canvas = document.createElement("canvas");
+      lk.canvas.width = w;
+      lk.canvas.height = h;
+      lk.ctx = lk.canvas.getContext("2d", { willReadFrequently: true });
+    }
+    if (!lk.ctx) return null;
+    if (lk.canvas.width !== w || lk.canvas.height !== h) { lk.canvas.width = w; lk.canvas.height = h; }
+    lk.ctx.drawImage(lk.video, 0, 0, w, h);
+    return lk.ctx.getImageData(0, 0, w, h);
+  }
+
+  async function liveDatenVorbereiten(lk, video) {
+    if (!VISION || !LiveTracker) throw new Error("Die Kamera-Auswertung ist nicht verfügbar.");
+    const daten = lk.daten;
+    if (!daten || !daten.H || !daten.referenz || !daten.referenz.bild) throw new Error("Kalibrierung oder Referenz fehlen.");
+    const refImg = await VISION.bildLaden(daten.referenz.bild);
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+    const f = Math.min(1, 640 / Math.max(vw, vh));
+    const ww = Math.max(1, Math.round(vw * f)), wh = Math.max(1, Math.round(vh * f));
+    const refCanvas = document.createElement("canvas");
+    refCanvas.width = ww;
+    refCanvas.height = wh;
+    const rctx = refCanvas.getContext("2d", { willReadFrequently: true });
+    rctx.drawImage(refImg, 0, 0, ww, wh);
+    const refData = rctx.getImageData(0, 0, ww, wh);
+    const kalAufl = daten.aufloesung || (daten.referenz && daten.referenz.aufloesung) || [refImg.naturalWidth, refImg.naturalHeight];
+    const H = VISION.HfuerGroesse(daten.H, kalAufl, ww, wh);
+    const refAspect = (daten.referenz && daten.referenz.aufloesung) ? daten.referenz.aufloesung[0] / daten.referenz.aufloesung[1] : refImg.naturalWidth / refImg.naturalHeight;
+    const videoAspect = vw / vh;
+    lk.refImg = refImg;
+    lk.refData = refData;
+    lk.H = H;
+    lk.arbeit = { w: ww, h: wh };
+    lk.canvas = null;
+    lk.ctx = null;
+    lk.formatWarnung = Math.abs(refAspect - videoAspect) > 0.12 ? "Bildformat weicht von der Referenz ab – bitte Handy drehen oder „Neu ausrichten“." : "";
+    lk.tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200, toleranzAnteil: 0.035, maxDarts: 3 });
+    const buehne = $("#liveBuehne");
+    if (buehne) buehne.style.aspectRatio = vw + " / " + vh;
+  }
+
+  function liveVideoBereit(video, ms) {
+    return new Promise(function (resolve) {
+      const start = Date.now();
+      (function pruefen() {
+        if (video && video.videoWidth > 0 && video.videoHeight > 0) { resolve(true); return; }
+        if (Date.now() - start >= ms) { resolve(false); return; }
+        setTimeout(pruefen, 60);
+      })();
+    });
+  }
+
+  async function liveKameraOeffnen(daten) {
+    const refAspect = daten && daten.referenz && daten.referenz.aufloesung && daten.referenz.aufloesung[1]
+      ? daten.referenz.aufloesung[0] / daten.referenz.aufloesung[1] : 4 / 3;
+    const ar = refAspect >= 0.5 && refAspect <= 2 ? refAspect : 4 / 3;
+    const quer = ar >= 1;
+    const idealW = quer ? 1280 : Math.round(1280 * ar);
+    const idealH = quer ? Math.round(1280 / ar) : 1280;
+    const basis = {
+      audio: false,
+      video: {
+        facingMode: "environment",
+        width: { ideal: idealW },
+        height: { ideal: idealH },
+        aspectRatio: { ideal: ar }
+      }
+    };
+    try {
+      return await navigator.mediaDevices.getUserMedia(basis);
+    } catch (e) {
+      if (e && (e.name === "OverconstrainedError" || e.name === "ConstraintNotSatisfiedError" || e.name === "TypeError")) {
+        return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      }
+      throw e;
+    }
+  }
+
+  function liveKameraFehlerText(e) {
+    const name = e && e.name ? e.name : "";
+    if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+      return "Die Kamera-Berechtigung wurde nicht erteilt. Erlaube FlightBull den Kamerazugriff in den Android-Einstellungen oder nutze „Foto scannen“.";
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return "Keine Kamera gefunden. Du kannst stattdessen „Foto scannen“ nutzen.";
+    }
+    if (name === "NotReadableError" || name === "TrackStartError") {
+      return "Die Kamera wird gerade von einer anderen App benutzt. Schließe die andere App oder nutze „Foto scannen“.";
+    }
+    if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+      return "Die Rückkamera passt nicht zu den Anforderungen. Bitte „Foto scannen“ nutzen.";
+    }
+    if (name === "TypeError") {
+      return "Die Live-Kamera braucht HTTPS oder localhost. Im WLAN über http://… nutze bitte die FlightBull-App oder „Foto scannen“.";
+    }
+    return (e && e.message ? e.message : "Die Kamera ließ sich nicht starten.") + " Du kannst stattdessen „Foto scannen“ nutzen.";
+  }
+
+  function liveFehlerModal(titel, text) {
+    modal(
+      '<p class="ueber">Kamera</p><h2>' + esc(titel || "Live-Kamera nicht verfügbar") + '</h2>' +
+      '<p class="hinweis">' + esc(text || "Die Live-Kamera ließ sich nicht starten.") + '</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="live-foto">Foto scannen</button>' +
+      '<button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>',
+      true
+    );
+  }
+
+  function liveEinrichtenModal() {
+    modal(
+      '<p class="ueber">Kamera</p><h2>Board einrichten</h2>' +
+      '<p class="hinweis">Für den Live-Scanner fehlt noch die Einrichtung: vier Punkte am Board antippen und das leere Board aufnehmen. Das geht mit der Handy-Kamera.</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="kamera-einrichten">Board einrichten</button>' +
+      '<button type="button" class="knopf leise" data-aktion="live-foto">Foto scannen</button>' +
+      '<button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>',
+      true
+    );
+  }
+
+  function liveKameraStoppen(ohneModal) {
+    const lk = S.liveKamera;
+    if (!lk) return;
+    S.liveKamera = null;
+    S.liveToken += 1;
+    if (lk.timer) { clearTimeout(lk.timer); lk.timer = null; }
+    if (lk.stream) {
+      try { lk.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+    }
+    if (lk.video) {
+      try { lk.video.pause(); lk.video.srcObject = null; } catch (e) {}
+    }
+    document.body.classList.remove("fb-live-offen");
+    const z = $("#zugende");
+    if (z) z.classList.remove("ueber-modal");
+    if (!ohneModal) {
+      const el = $("#modal");
+      if (el && !el.hidden) { el.hidden = true; el.innerHTML = ""; }
+    }
+  }
+
+  async function liveDatenLaden() {
+    const r = await fetch("api/kamera/live", { cache: "no-store" });
+    const o = await r.json().catch(function () { return {}; });
+    if (!r.ok) throw new Error(o.fehler || "Kalibrierung oder Referenz konnten nicht geladen werden.");
+    if (!o.H || !o.referenz || !o.referenz.bild) throw new Error("Kalibrierung oder Referenz fehlen.");
+    return o;
+  }
+
+  function liveSchleife(token) {
+    const lk = S.liveKamera;
+    if (!lk || lk.token !== token || !lk.aktiv) return;
+    if (lk.timer) { clearTimeout(lk.timer); lk.timer = null; }
+    const modalEl = $("#modal");
+    if (!modalEl || modalEl.hidden) return;
+    if (lk.ansicht !== "live" || lk.pausiert || lk.pruefen || S.zugende) {
+      lk.timer = setTimeout(function () { liveSchleife(token); }, 220);
+      return;
+    }
+    const video = lk.video;
+    if (!video || video.readyState < 2 || !video.videoWidth || !lk.tracker || !lk.refData || !lk.H) {
+      lk.timer = setTimeout(function () { liveSchleife(token); }, 180);
+      return;
+    }
+    const start = Date.now();
+    let ergebnis;
+    try {
+      const frame = liveFrameErfassen(lk);
+      if (!frame) { lk.timer = setTimeout(function () { liveSchleife(token); }, 180); return; }
+      ergebnis = VISION.erkennenKern(frame, lk.refData, lk.H, { max_treffer: 3 });
+    } catch (e) {
+      liveStatusSetzen("Die Auswertung hat nicht geklappt. Bitte „Kamera aus“ und neu starten.", "warn");
+      lk.timer = setTimeout(function () { liveSchleife(token); }, 600);
+      return;
+    }
+    if (!S.liveKamera || S.liveKamera !== lk) return;
+    let r;
+    try { r = lk.tracker.update(ergebnis, Date.now()); }
+    catch (e) { r = { neu: [], weg: [], kandidat: null, hinweis: "", fehler: "Auswertung fehlgeschlagen." }; }
+    liveOverlayZeichnen(lk, ergebnis, r);
+    if (r.fehler) {
+      liveStatusSetzen(liveFehlerText(r.fehler), "warn");
+    } else {
+      if (r.weg && r.weg.length) liveStatusSetzen("Dart entfernt – bereit für den nächsten.", "", 1200);
+      if (r.neu && r.neu.length) {
+        liveDartErkannt(r.neu[0], r.hinweis || "");
+      } else if (!lk.pruefen) {
+        liveStandardStatus(lk, r);
+      }
+    }
+    if (!S.liveKamera || S.liveKamera !== lk) return;
+    const dauer = Date.now() - start;
+    const intervall = lk.arbeit && Math.max(lk.arbeit.w, lk.arbeit.h) <= 480 ? 300 : 380;
+    lk.timer = setTimeout(function () { liveSchleife(token); }, Math.max(120, intervall - dauer));
+  }
+
+  function livePauseUmschalten() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.aktiv || lk.ansicht !== "live" || lk.pruefen) return;
+    lk.pausiert = !lk.pausiert;
+    if (lk.tracker) lk.tracker.kandidatLoeschen();
+    liveUiAktualisieren();
+    if (lk.pausiert) {
+      liveStatusSetzen("Pausiert – das Bild bleibt an, es werden keine Darts eingetragen.", "", 0);
+    } else {
+      liveStatusSetzen("Live – wirf einen Dart und halte ihn kurz ruhig.", "", 0);
+      planeBot();
+    }
+  }
+
+  function liveKalibMarkenZeichnen() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.kalib) return;
+    const k = lk.kalib;
+    const box = $("#liveKalibMarken");
+    if (box) {
+      box.innerHTML = k.punkte.map(function (p, i) {
+        const x = k.groesse[0] ? (p.x / k.groesse[0]) * 100 : 50;
+        const y = k.groesse[1] ? (p.y / k.groesse[1]) * 100 : 50;
+        return '<span class="kalib-marke fb-live-marke" style="left:' + x + '%;top:' + y + '%">' + (i + 1) + '</span>';
+      }).join("");
+    }
+    const reihen = ["20 (oben)", "6 (rechts)", "3 (unten)", "11 (links)"];
+    if (k.punkte.length >= 4) liveStatusSetzen("Alle vier Punkte gesetzt. Jetzt „Kalibrierung speichern“.", "");
+    else liveStatusSetzen("Punkt " + (k.punkte.length + 1) + " von 4: " + reihen[k.punkte.length] + " antippen.", "");
+    liveUiAktualisieren();
+  }
+
+  function liveAusrichtenStarten() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.aktiv || lk.busy || lk.pruefen || !lk.video || !lk.video.videoWidth) return;
+    let bild;
+    try { bild = bildVerkleinern(lk.video, 1280, 0.88); }
+    catch (e) { liveStatusSetzen("Das Kamerabild konnte nicht eingefroren werden.", "warn"); return; }
+    const b = lk.video.videoWidth, h = lk.video.videoHeight;
+    const f = Math.min(1, 1280 / Math.max(b, h));
+    const gw = Math.max(1, Math.round(b * f)), gh = Math.max(1, Math.round(h * f));
+    lk.kalib = { bild: bild, groesse: [gw, gh], punkte: [], schritt: "punkte" };
+    lk.ansicht = "kalib-punkte";
+    lk.pausiert = false;
+    lk.pruefen = null;
+    lk.busy = false;
+    liveScrollOben();
+    if (lk.tracker) lk.tracker.kandidatLoeschen();
+    try { lk.video.pause(); } catch (e) {}
+    const img = $("#liveKalibBild");
+    if (img) { img.src = bild; img.hidden = false; }
+    const buehne = $("#liveBuehne");
+    if (buehne) buehne.style.aspectRatio = gw + " / " + gh;
+    liveUiAktualisieren();
+    liveKalibMarkenZeichnen();
+  }
+
+  function liveKalibKlick(e) {
+    const lk = S.liveKamera;
+    if (!lk || lk.busy || lk.ansicht !== "kalib-punkte" || !lk.kalib || lk.kalib.punkte.length >= 4) return;
+    const img = $("#liveKalibBild");
+    if (!img || !img.naturalWidth) return;
+    const r = img.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = (e.clientX - r.left) * (img.naturalWidth / r.width);
+    const y = (e.clientY - r.top) * (img.naturalHeight / r.height);
+    lk.kalib.groesse = [img.naturalWidth, img.naturalHeight];
+    lk.kalib.punkte.push({ x: x, y: y });
+    liveKalibMarkenZeichnen();
+  }
+
+  function liveKalibUndo() {
+    const lk = S.liveKamera;
+    if (!lk || lk.busy || !lk.kalib || !lk.kalib.punkte.length) return;
+    lk.kalib.punkte.pop();
+    liveKalibMarkenZeichnen();
+  }
+
+  function liveAusrichtenAbbrechen() {
+    const lk = S.liveKamera;
+    if (!lk || lk.busy || lk.ansicht !== "kalib-punkte") return;
+    lk.kalib = null;
+    lk.ansicht = "live";
+    lk.busy = false;
+    liveScrollOben();
+    if (lk.tracker) lk.tracker.kandidatLoeschen();
+    const buehne = $("#liveBuehne");
+    if (buehne && lk.video && lk.video.videoWidth) buehne.style.aspectRatio = lk.video.videoWidth + " / " + lk.video.videoHeight;
+    if (lk.video) { try { lk.video.play().catch(function () {}); } catch (e) {} }
+    liveUiAktualisieren();
+    liveStatusSetzen("Ausrichten abgebrochen – Live läuft weiter.", "", 1500);
+    planeBot();
+  }
+
+  async function liveKalibSpeichern() {
+    const lk = S.liveKamera;
+    if (!lk || !lk.kalib || lk.kalib.punkte.length !== 4 || lk.busy) return;
+    lk.busy = true;
+    liveUiAktualisieren();
+    liveStatusSetzen("Kalibrierung wird gespeichert …", "");
+    try {
+      const r = await fetch("api/kamera/einrichten", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ punkte: lk.kalib.punkte.map(function (p) { return [p.x, p.y]; }), bild: lk.kalib.bild })
+      });
+      const o = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(o.fehler || "Die Kalibrierung hat nicht geklappt.");
+      if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-punkte" || !lk.kalib) return;
+      await kameraStatus(false);
+      if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-punkte" || !lk.kalib) return;
+      lk.busy = false;
+      lk.kalib.schritt = "referenz";
+      lk.ansicht = "kalib-referenz";
+      liveScrollOben();
+      const buehne = $("#liveBuehne");
+      if (buehne && lk.video && lk.video.videoWidth) buehne.style.aspectRatio = lk.video.videoWidth + " / " + lk.video.videoHeight;
+      if (lk.video) { try { lk.video.play().catch(function () {}); } catch (e) {} }
+      liveUiAktualisieren();
+      liveStatusSetzen("Alle Darts herausnehmen. Leeres Board ruhig im Bild lassen, dann „Leeres Board aufnehmen“.", "");
+    } catch (e) {
+      if (!S.liveKamera || S.liveKamera !== lk) return;
+      lk.busy = false;
+      liveUiAktualisieren();
+      liveStatusSetzen(e && e.message ? e.message : "Die Kalibrierung hat nicht geklappt.", "warn");
+    }
+  }
+
+  async function liveReferenzSpeichern() {
+    const lk = S.liveKamera;
+    if (!lk || lk.ansicht !== "kalib-referenz" || lk.busy || !lk.video || !lk.video.videoWidth) return;
+    let bild;
+    try { bild = bildVerkleinern(lk.video, 1280, 0.88); }
+    catch (e) { liveStatusSetzen("Das Kamerabild konnte nicht aufgenommen werden.", "warn"); return; }
+    lk.busy = true;
+    liveUiAktualisieren();
+    liveStatusSetzen("Leeres Board wird aufgenommen …", "");
+    try {
+      const r = await fetch("api/kamera/referenz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bild: bild })
+      });
+      const o = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(o.fehler || "Die Referenz konnte nicht gespeichert werden.");
+      if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
+      await kameraStatus(false);
+      if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
+      const daten = await liveDatenLaden();
+      if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
+      lk.daten = daten;
+      await liveDatenVorbereiten(lk, lk.video);
+      if (!S.liveKamera || S.liveKamera !== lk) return;
+      lk.kalib = null;
+      lk.ansicht = "live";
+      lk.pausiert = false;
+      lk.pruefen = null;
+      lk.letzter = null;
+      lk.busy = false;
+      lk.statusBis = 0;
+      liveScrollOben();
+      if (lk.video) { try { lk.video.play().catch(function () {}); } catch (e) {} }
+      liveUiAktualisieren();
+      liveStatusSetzen(lk.formatWarnung || "Board neu ausgerichtet · Live.", lk.formatWarnung ? "warn" : "ok", 2200);
+      planeBot();
+      liveSchleife(lk.token);
+    } catch (e) {
+      if (!S.liveKamera || S.liveKamera !== lk) return;
+      liveKameraStoppen(true);
+      liveFehlerModal("Live-Scanner nicht bereit", e && e.message ? e.message : "Die Referenz wurde gespeichert, aber die Live-Daten konnten nicht geladen werden. Bitte Live-Scanner neu starten.");
+    }
+  }
+
+  async function liveStarten() {
+    if (onlineAktiv()) { toast("Der Live-Scanner geht nur in lokalen Spielen."); return; }
+    if (S.liveStartLaeuft || (S.liveKamera && S.liveKamera.aktiv)) return;
+    if (!VISION || !LiveTracker) { liveFehlerModal("Live-Scanner nicht verfügbar", "Die Kamera-Auswertung ist auf diesem Gerät nicht verfügbar. Bitte „Foto scannen“ nutzen."); return; }
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      liveFehlerModal("Live-Kamera nicht verfügbar", "Dieser Browser gibt die Kamera nur über HTTPS oder localhost frei. Auf dem Handy im WLAN nutze bitte die FlightBull-App oder „Foto scannen“.");
+      return;
+    }
+    S.liveStartLaeuft = true;
+    try { await liveStartenInnen(); }
+    finally { S.liveStartLaeuft = false; }
+  }
+
+  async function liveStartenInnen() {
+    await kameraStatus(false);
+    if (!S.api || !S.kamera) {
+      liveFehlerModal("Live-Scanner nicht bereit", LOKAL ? "Der Speicher des Handys ist gerade nicht erreichbar. Bitte „Foto scannen“ nutzen." : "Keine Verbindung zum PC. Handy und PC müssen im gleichen WLAN sein.");
+      return;
+    }
+    if (!S.kamera.verfuegbar) {
+      liveFehlerModal("Live-Scanner nicht verfügbar", LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar. Bitte „Foto scannen“ nutzen." : "Auf dem PC fehlt die Kamera-Auswertung. Bitte „Foto scannen“ nutzen.");
+      return;
+    }
+    if (!S.kamera.kalibriert || !S.kamera.referenz) { liveEinrichtenModal(); return; }
+    let daten;
+    try { daten = await liveDatenLaden(); }
+    catch (e) { liveFehlerModal("Live-Scanner nicht bereit", e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden."); return; }
+    modal(liveKameraHtml(), true);
+    const karte = $("#modal .modal-karte");
+    if (karte) karte.classList.add("fb-live-karte");
+    const token = ++S.liveToken;
+    S.liveKamera = {
+      token: token, aktiv: false, startend: true, ansicht: "live", pausiert: false, pruefen: null,
+      stream: null, video: null, daten: daten, H: null, arbeit: null, canvas: null, ctx: null,
+      refImg: null, refData: null, tracker: null, kalib: null, letzter: null, formatWarnung: "",
+      statusText: "Kamera startet …", statusArt: "", statusBis: 0, badgeText: "Startet", badgeArt: "pause",
+      tipp: "", busy: false, timer: null
+    };
+    document.body.classList.add("fb-live-offen");
+    liveUiAktualisieren();
+    let stream;
+    try { stream = await liveKameraOeffnen(daten); }
+    catch (e) {
+      if (!S.liveKamera || S.liveKamera.token !== token) return;
+      liveKameraStoppen(true);
+      liveFehlerModal("Kamera startet nicht", liveKameraFehlerText(e));
+      return;
+    }
+    if (!S.liveKamera || S.liveKamera.token !== token || $("#modal").hidden) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      return;
+    }
+    const lk = S.liveKamera;
+    lk.stream = stream;
+    const video = $("#liveVideo");
+    if (!video) { liveKameraStoppen(true); liveFehlerModal("Kamera startet nicht", "Das Live-Bild konnte nicht angezeigt werden."); return; }
+    lk.video = video;
+    video.srcObject = stream;
+    try { await video.play(); } catch (e) {}
+    const bereit = await liveVideoBereit(video, 3000);
+    if (!S.liveKamera || S.liveKamera.token !== token) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      return;
+    }
+    if (!bereit) {
+      liveKameraStoppen(true);
+      liveFehlerModal("Kamera liefert kein Bild", "Die Kamera ließ sich öffnen, aber es kommt kein Bild an. Bitte „Foto scannen“ nutzen.");
+      return;
+    }
+    try { await liveDatenVorbereiten(lk, video); }
+    catch (e) {
+      if (!S.liveKamera || S.liveKamera.token !== token) return;
+      liveKameraStoppen(true);
+      liveFehlerModal("Live-Scanner nicht bereit", e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden.");
+      return;
+    }
+    if (!S.liveKamera || S.liveKamera.token !== token) return;
+    lk.aktiv = true;
+    lk.startend = false;
+    liveUiAktualisieren();
+    liveStatusSetzen(lk.formatWarnung || "Live – wirf einen Dart und halte ihn kurz ruhig.", lk.formatWarnung ? "warn" : "");
+    liveSchleife(token);
   }
 
   /* ---------- Kamera-Scan ---------- */
@@ -8906,18 +9692,22 @@
       designKarteHtml() +
       tonKarteHtml() +
       '<div class="karte"><h2>Kamera</h2>' +
-        '<p class="hinweis">Beim Scannen, Einrichten und für die Referenz öffnet sich die Kamera des Handys. Mach ein Foto vom Board.</p>' +
+        '<p class="hinweis">Live-Scanner: Die Rückkamera läuft direkt in der App und trägt ruhige Darts automatisch ein. Das Bild bleibt auf dem Gerät und wird nicht gespeichert. Foto scannen bleibt als Rückfallebene.</p>' +
         '<div class="knopfreihe" style="margin-top:12px">' +
-          '<button type="button" class="knopf gold" data-aktion="kamera-testen">Kamera testen</button>' +
-          '<button type="button" class="knopf" data-aktion="kamera-einrichten">Board einrichten</button>' +
+          '<button type="button" class="knopf gold" data-aktion="live-scannen">Live-Scanner starten</button>' +
+          '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>' +
         "</div>" +
         '<div class="status-box"><span class="led ' + led + '"></span><span>' + esc(statusText) + "</span></div>" +
         '<p class="hinweis" style="margin-top:8px">' + esc(setUp) + "</p>" +
         '<div class="knopfreihe" style="margin-top:10px">' +
+          '<button type="button" class="knopf" data-aktion="kamera-einrichten">Board einrichten</button>' +
+          '<button type="button" class="knopf leise" data-aktion="kamera-testen">Kamera testen</button>' +
+        "</div>" +
+        '<div class="knopfreihe" style="margin-top:10px">' +
           '<button type="button" class="knopf leise" data-aktion="kamera-referenz" ' + (kam && kam.kalibriert ? "" : "disabled") + ">Referenz neu aufnehmen</button>" +
           '<button type="button" class="knopf leise" data-aktion="kamera-reset" ' + (kam && (kam.kalibriert || kam.referenz) ? "" : "disabled") + ">Kamera zurücksetzen</button>" +
         "</div>" +
-        '<p class="hinweis" style="margin-top:10px">Einmal einrichten: Handy fest vor dem Board ausrichten, Board fotografieren, vier Punkte antippen, leeres Board fotografieren. Danach Darts werfen und „Würfe scannen“ drücken.</p>' +
+        '<p class="hinweis" style="margin-top:10px">Einmal einrichten: Handy fest vor dem Board ausrichten, Board fotografieren, vier Punkte antippen, leeres Board fotografieren. Danach Live-Scanner starten oder bei Bedarf „Foto scannen“ nutzen.</p>' +
       "</div>" +
       zuschauerKarteHtml() +
       motivationKarteHtml() + dartSetsKarteHtml() + abzeichenProfilHtml() + backupKarteHtml() + datenKarten() + "</section>";
@@ -9960,6 +10750,18 @@
     if (a === "elo-spieler") { S.eloSpieler = el.dataset.wert; render(); return; }
     if (a === "leg-match") { S.legMatch = el.dataset.wert; render(); return; }
     if (a === "scannen") { await scannen(); return; }
+    if (a === "live-scannen") { await liveStarten(); return; }
+    if (a === "live-foto") { schliesseModal(); await scannen(); return; }
+    if (a === "live-pause") { livePauseUmschalten(); return; }
+    if (a === "live-ausrichten") { liveAusrichtenStarten(); return; }
+    if (a === "live-aus") { schliesseModal(); return; }
+    if (a === "live-kalib-undo") { liveKalibUndo(); return; }
+    if (a === "live-kalib-abbrechen") { liveAusrichtenAbbrechen(); return; }
+    if (a === "live-kalib-save") { await liveKalibSpeichern(); return; }
+    if (a === "live-kalib-neu") { liveAusrichtenStarten(); return; }
+    if (a === "live-ref-save") { await liveReferenzSpeichern(); return; }
+    if (a === "live-pruefen-verwerfen") { livePruefenVerwerfen(); return; }
+    if (a === "live-pruefen-eintragen") { livePruefenEintragen(); return; }
 
     if (a === "ergebnis-teilen") { await ergebnisTeilen(); return; }
     if (a === "bild-speichern") { await bildSpeichernAktion(); return; }
@@ -10281,6 +11083,10 @@
   /* ---------- Ereignisse ---------- */
 
   document.addEventListener("click", function (e) {
+    if (e.target && e.target.id === "liveKalibBild") {
+      liveKalibKlick(e);
+      return;
+    }
     if (e.target && e.target.id === "kalibBild") {
       kalibKlick(e);
       return;
@@ -10953,6 +11759,7 @@
   });
 
   window.__flightbullBack = function () {
+    if (S.zugende) { zugendeWeiter(); return true; }
     const el = $("#modal");
     if (el && !el.hidden) {
       if (S.ergebnisKarte && !S.modalSchliessbar) {
@@ -10964,7 +11771,6 @@
     }
     if (S.wrapped) { wrappedSchliessen(); return true; }
     if (S.grossAnzeige) { S.grossAnzeige = false; render(); return true; }
-    if (S.zugende) { zugendeWeiter(); return true; }
     if (S.aufwaermAktiv) {
       aufwaermTimerStopp();
       S.aufwaermAktiv = false;

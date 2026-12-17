@@ -21,7 +21,7 @@ FlightBull is a dart scorer for phone and PC. It counts your throws, keeps stats
 Easy, Medium and Hard, plus 12 named house bots and 12 pro bots (approximate values based on public statistics). Every bot has a player card that you unlock by beating the bot in a leg.
 
 **Camera auto-scoring**
-On your phone, take a photo of the board with the phone camera and the app evaluates the image on the device. On a PC, connect the camera scorer with webcams, a phone via USB or a phone on the same Wi-Fi. Detected hits are entered automatically; manual entry is always available. Setup with calibration needs good light and is done once.
+On your phone, the live scanner runs directly in the app: the rear camera shows the board, calm new darts are detected and entered once with number and ring into the running game. The image stays on the device and is not saved. Unsure hits are shown for review first; manual entry is always available. Photo scanning remains as a fallback. On a PC, connect the camera scorer with webcams, a phone via USB or a phone on the same Wi-Fi. Detected hits are entered automatically. Setup with calibration needs good light and is done once.
 
 **Coach and training**
 15 coach lessons in five levels with text, tip and exercise. A training plan built from your own stats suggests suitable exercises. There is also Daily Checkout, a warm-up timer, ghost legs, throw tracking with heatmap and checkout suggestions based on your double stats.

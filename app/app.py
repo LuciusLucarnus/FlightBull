@@ -54,7 +54,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.6"
+VERSION = "4.7"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -1712,6 +1712,39 @@ class Handler(BaseHTTPRequestHandler):
                     pass
             else:
                 self._json({"ok": False, "fehler": fehler or "Kalibrierblatt nicht verfügbar."}, 200)
+            return
+        if pfad == "/api/kamera/live":
+            if not KAMERA_MODUL:
+                self._fehler("Die Kamera-Auswertung ist nicht verfügbar.", 503)
+                return
+            H, info = kalibrierung_laden()
+            if H is None:
+                self._fehler("Das Board ist noch nicht eingerichtet.")
+                return
+            referenz = referenz_laden()
+            if referenz is None:
+                self._fehler("Es gibt noch keine Referenz vom leeren Board.")
+                return
+            try:
+                ok, roh = cv2.imencode(".jpg", referenz, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+                if not ok:
+                    raise RuntimeError("Referenz konnte nicht gelesen werden.")
+                daten_url = "data:image/jpeg;base64," + base64.b64encode(roh.tobytes()).decode("ascii")
+            except Exception:
+                self._fehler("Die Referenz konnte nicht gelesen werden.", 500)
+                return
+            hoehe, breite = referenz.shape[:2]
+            self._json({
+                "ok": True,
+                "H": H.tolist(),
+                "aufloesung": (info or {}).get("aufloesung"),
+                "kalibrierung": (info or {}).get("zeit", ""),
+                "referenz": {
+                    "bild": daten_url,
+                    "zeit": referenz_datum(),
+                    "aufloesung": [breite, hoehe],
+                },
+            })
             return
         if pfad == "/api/kamera/status":
             self._json(kamera_status())

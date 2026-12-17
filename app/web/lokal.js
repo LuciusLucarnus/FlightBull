@@ -19,7 +19,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
   "use strict";
 
-  const VERSION = "4.6";
+  const VERSION = "4.7";
 
   /* ---------- Board-Maße und Feldzuordnung ---------- */
 
@@ -545,10 +545,208 @@
       treffer: oeffentlich,
       sicher: !!sicherGesamt,
       hinweis: hinweis,
+      warnung: warnung,
       aenderung: Math.round(aenderung * 10000) / 10000,
       bildgroesse: [breite, hoehe]
     };
   }
+
+  /* ---------- Live-Erkennung: ruhige neue Darts einmal melden ---------- */
+
+  function LiveTracker(optionen) {
+    const opt = optionen || {};
+    this.stabilMs = Math.max(0, Number(opt.stabilMs) || 900);
+    this.wegMs = Math.max(0, Number(opt.wegMs) || 1200);
+    this.toleranzAnteil = Number(opt.toleranzAnteil) || 0.035;
+    this.maxDarts = Math.max(1, Number(opt.maxDarts) || 3);
+    this.kandidatAusMs = Math.max(0, Number(opt.kandidatAusMs) || 360);
+    this.initialisiert = false;
+    this.bekannt = [];
+    this.kandidaten = [];
+  }
+
+  LiveTracker.prototype.reset = function () {
+    this.initialisiert = false;
+    this.bekannt = [];
+    this.kandidaten = [];
+  };
+
+  LiveTracker.prototype.kandidatLoeschen = function () {
+    this.kandidaten = [];
+  };
+
+  LiveTracker.prototype._toleranz = function (groesse) {
+    const w = groesse && groesse[0] ? groesse[0] : 640;
+    const h = groesse && groesse[1] ? groesse[1] : 480;
+    return Math.max(8, Math.min(w, h) * this.toleranzAnteil);
+  };
+
+  LiveTracker.prototype._punkt = function (t) {
+    if (!t || !Array.isArray(t.bildpunkt) || t.bildpunkt.length < 2) return null;
+    const x = Number(t.bildpunkt[0]), y = Number(t.bildpunkt[1]);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    return [x, y];
+  };
+
+  LiveTracker.prototype._eintrag = function (t, punkt, quelle, now) {
+    return {
+      segment: t.segment, mult: t.mult, punkte: t.punkte, label: t.label,
+      punkt: punkt.slice(), sicher: !!t.sicher, quelle: quelle,
+      seit: now, letzteSicht: now, seitWeg: null, labelWechsel: false
+    };
+  };
+
+  LiveTracker.prototype.update = function (ergebnis, jetzt) {
+    const now = typeof jetzt === "number" ? jetzt : Date.now();
+    const aus = { neu: [], weg: [], kandidat: null, hinweis: "", fehler: "", bekannt: this.bekannt.length };
+    if (!ergebnis) { aus.fehler = "Keine Auswertung."; return aus; }
+    if (ergebnis.fehler) {
+      this.kandidaten = [];
+      aus.fehler = ergebnis.fehler;
+      aus.bekannt = this.bekannt.length;
+      return aus;
+    }
+    const treffer = Array.isArray(ergebnis.treffer) ? ergebnis.treffer : [];
+    const groesse = Array.isArray(ergebnis.bildgroesse) ? ergebnis.bildgroesse : [640, 480];
+    const tol = this._toleranz(groesse);
+    const warnung = ergebnis.warnung || (ergebnis.aenderung > 0.24 ? "Das Board hat sich zu stark verändert. Licht prüfen und Referenz neu aufnehmen." : "");
+    const sichtbar = treffer.map(function (t) {
+      const p = this._punkt(t);
+      return p ? { t: t, p: p } : null;
+    }, this).filter(Boolean);
+
+    if (!this.initialisiert) {
+      // Was beim Start schon im Board steckt, gilt als Bestand und wird nicht eingetragen.
+      this.bekannt = sichtbar.slice(0, this.maxDarts).map(function (s) {
+        return this._eintrag(s.t, s.p, "start", now);
+      }, this);
+      this.initialisiert = true;
+      aus.bekannt = this.bekannt.length;
+      return aus;
+    }
+
+    const bekanntFrei = this.bekannt.map(function () { return true; });
+    const uebrig = [];
+    sichtbar.forEach(function (s) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < this.bekannt.length; i++) {
+        if (!bekanntFrei[i]) continue;
+        const b = this.bekannt[i];
+        const d = Math.hypot(b.punkt[0] - s.p[0], b.punkt[1] - s.p[1]);
+        if (d <= tol && d < bestD) { best = i; bestD = d; }
+      }
+      if (best >= 0) {
+        bekanntFrei[best] = false;
+        this.bekannt[best].seitWeg = null;
+        this.bekannt[best].letzteSicht = now;
+      } else {
+        uebrig.push(s);
+      }
+    }, this);
+
+    // Entfernte Darts: erst nach der Toleranzzeit still zurücksetzen.
+    const bleiben = [];
+    this.bekannt.forEach(function (b, i) {
+      if (bekanntFrei[i]) {
+        if (b.seitWeg == null) b.seitWeg = now;
+        if (now - b.seitWeg >= this.wegMs) {
+          aus.weg.push({ segment: b.segment, mult: b.mult, label: b.label, punkt: b.punkt.slice() });
+          return;
+        }
+      }
+      bleiben.push(b);
+    }, this);
+    this.bekannt = bleiben;
+
+    // Kandidaten für neue Darts: Position und Label müssen ruhig bleiben.
+    const kandidatenAlt = this.kandidaten;
+    const kandidatenNeu = [];
+    kandidatenAlt.forEach(function (k) { k.gesehen = false; });
+    uebrig.forEach(function (s) {
+      let best = -1, bestD = Infinity;
+      for (let i = 0; i < kandidatenAlt.length; i++) {
+        const k = kandidatenAlt[i];
+        if (k.verbraucht) continue;
+        const d = Math.hypot(k.punkt[0] - s.p[0], k.punkt[1] - s.p[1]);
+        if (d <= tol && d < bestD) { best = i; bestD = d; }
+      }
+      if (best >= 0) {
+        const k = kandidatenAlt[best];
+        k.gesehen = true;
+        const labelGleich = k.label === s.t.label && k.segment === s.t.segment && k.mult === s.t.mult;
+        if (!labelGleich) {
+          k.seit = now;
+          k.labelWechsel = true;
+        }
+        k.segment = s.t.segment;
+        k.mult = s.t.mult;
+        k.label = s.t.label;
+        k.punkte = s.t.punkte;
+        k.punkt = s.p.slice();
+        k.letzteSicht = now;
+        k.sicher = !!s.t.sicher && !warnung && !k.labelWechsel;
+        k.treffer = s.t;
+        kandidatenNeu.push(k);
+      } else {
+        kandidatenNeu.push({
+          segment: s.t.segment, mult: s.t.mult, label: s.t.label, punkte: s.t.punkte,
+          punkt: s.p.slice(), seit: now, letzteSicht: now,
+          sicher: !!s.t.sicher && !warnung, labelWechsel: false, treffer: s.t, verbraucht: false, gesehen: true
+        });
+      }
+    }, this);
+    // Alte Kandidaten, die kurz nicht gesehen wurden, noch bis kandidatAusMs halten.
+    kandidatenAlt.forEach(function (k) {
+      if (k.gesehen) return;
+      if (now - k.letzteSicht <= this.kandidatAusMs) kandidatenNeu.push(k);
+    }, this);
+    this.kandidaten = kandidatenNeu;
+
+    // Nur ein neuer Dart pro Auswertung; der am längsten stabile zuerst.
+    let emitIdx = -1;
+    if (this.bekannt.length < this.maxDarts) {
+      let bestSeit = Infinity;
+      this.kandidaten.forEach(function (k, i) {
+        if (k.verbraucht || !k.gesehen) return;
+        if (k.letzteSicht !== now) return;
+        if (now - k.seit < this.stabilMs) return;
+        if (k.seit < bestSeit) { bestSeit = k.seit; emitIdx = i; }
+      }, this);
+    }
+    if (emitIdx >= 0) {
+      const k = this.kandidaten[emitIdx];
+      k.verbraucht = true;
+      const eintrag = this._eintrag(k.treffer, k.punkt, "live", now);
+      eintrag.sicher = !!k.sicher;
+      eintrag.labelWechsel = !!k.labelWechsel;
+      eintrag.seit = k.seit;
+      this.bekannt.push(eintrag);
+      aus.neu.push({
+        segment: eintrag.segment, mult: eintrag.mult, punkte: eintrag.punkte,
+        label: eintrag.label, punkt: eintrag.punkt.slice(), sicher: eintrag.sicher,
+        labelWechsel: eintrag.labelWechsel, bildpunkt: eintrag.punkt.slice()
+      });
+      if (!eintrag.sicher) {
+        aus.hinweis = eintrag.labelWechsel
+          ? "Die Feldzuordnung war nicht stabil. Bitte prüfen."
+          : (warnung || "Ein Treffer liegt nah an einer Feldgrenze. Bitte prüfen.");
+      }
+    }
+
+    // Kandidaten für die Anzeige (Fortschritt) aufräumen.
+    this.kandidaten = this.kandidaten.filter(function (k) { return !k.verbraucht && now - k.letzteSicht <= this.kandidatAusMs; }, this);
+    let fortschritt = 0, kLabel = "";
+    if (this.bekannt.length < this.maxDarts) {
+      this.kandidaten.forEach(function (k) {
+        if (k.verbraucht) return;
+        const f = Math.max(0, Math.min(1, (now - k.seit) / Math.max(1, this.stabilMs)));
+        if (f > fortschritt) { fortschritt = f; kLabel = k.label; }
+      }, this);
+    }
+    if (fortschritt > 0) aus.kandidat = { label: kLabel, fortschritt: Math.round(fortschritt * 100) / 100 };
+    aus.bekannt = this.bekannt.length;
+    return aus;
+  };
 
   /* ---------- Zeichnen (nur im Browser) ---------- */
 
@@ -717,6 +915,20 @@
       });
     }
 
+    if (pfad === "api/kamera/live") {
+      const kal = kalibrierungLaden();
+      if (!kal) return fehlerAntwort("Das Board ist noch nicht eingerichtet.");
+      const ref = referenzLaden();
+      if (!ref) return fehlerAntwort("Es gibt noch keine Referenz vom leeren Board.");
+      return antwort({
+        ok: true,
+        H: kal.H,
+        aufloesung: kal.aufloesung || null,
+        kalibrierung: kal.zeit || "",
+        referenz: { bild: ref.bild, zeit: ref.zeit || "", aufloesung: ref.aufloesung || null }
+      });
+    }
+
     if (pfad === "api/kamera/status") return antwort(kameraStatus());
     if (pfad === "api/kamera/stoppen") return antwort({ ok: true, kamera: kameraStatus() });
     if (pfad === "api/kamera/quelle") return antwort({ ok: true, kamera: kameraStatus() });
@@ -858,8 +1070,11 @@
       bildZuMm: bildZuMm,
       punkteImBild: punkteImBild,
       HfuerGroesse: HfuerGroesse,
-      erkennenKern: erkennenKern
+      erkennenKern: erkennenKern,
+      bildLaden: bildLaden,
+      imageData: imageData
     },
+    LiveTracker: LiveTracker,
     starte: starte
   };
 });

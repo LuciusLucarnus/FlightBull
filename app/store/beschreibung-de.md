@@ -21,7 +21,7 @@ FlightBull ist ein Dart-Scorer für Handy und PC. Die App zählt deine Würfe, f
 Leicht, Mittel und Stark, dazu 12 benannte Hausmarken und 12 Profi-Bots (Näherungswerte auf Basis öffentlicher Statistiken). Jeder Bot hat eine Spielerkarte, die du freischaltest, wenn du ihn in einem Leg schlägst.
 
 **Auto-Scoring mit Kamera**
-Am Handy fotografierst du das Board mit der Handy-Kamera und die App wertet das Bild auf dem Gerät aus. Am PC verbindest du den Kamera-Scorer mit Webcams, Handy per USB oder Handy im WLAN. Erkannte Treffer werden automatisch eingetragen; die manuelle Eingabe bleibt immer möglich. Die Einrichtung mit Kalibrierung braucht gutes Licht und dauert einmal.
+Am Handy läuft der Live-Scanner direkt in der App: Die Rückkamera zeigt das Board, ruhige neue Darts werden erkannt und einmal automatisch mit Zahl und Ring ins laufende Spiel eingetragen. Das Bild bleibt auf dem Gerät und wird nicht gespeichert. Unsichere Treffer zeigt die App vorher zum Prüfen; die manuelle Eingabe bleibt immer möglich. Foto-Scannen bleibt als Rückfallebene. Am PC verbindest du den Kamera-Scorer mit Webcams, Handy per USB oder Handy im WLAN. Erkannte Treffer werden automatisch eingetragen. Die Einrichtung mit Kalibrierung braucht gutes Licht und dauert einmal.
 
 **Coach und Training**
 15 Coach-Lektionen in fünf Stufen mit Text, Tipp und Übung. Ein Trainingsplan aus deinen eigenen Statistiken schlägt dir passende Übungen vor. Dazu kommen Daily Checkout, Aufwärm-Timer, Ghost-Leg, Wurfbild-Tracking mit Heatmap und Checkout-Vorschläge aus deinen Doppelwerten.

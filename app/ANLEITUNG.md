@@ -1,7 +1,20 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.6) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.7) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.7
+
+Der Kamera-Scorer ist am Handy jetzt live: In der App (APK) und im Handy-Browser läuft die Rückkamera direkt im Live-Bild. Du wirfst einen Dart und hältst ihn kurz ruhig – die App erkennt ihn auf dem Gerät, trägt Zahl und Ring einmal automatisch ins laufende Spiel ein und zählt ihn danach nicht noch einmal. Nimmst du den Dart heraus, setzt sich die Erkennung still zurück. Nichts wird aufgenommen, gespeichert oder als Datei angelegt. Unsichere Treffer (nah an einer Feldgrenze, Clock oder abweichendes Bildformat) landen wie bisher im Prüfpanel mit „Verwerfen“ und „Eintragen“; sichere Treffer gehen direkt ins Spiel. Das Foto-Scannen bleibt als Rückfallebene erhalten, ebenso die Handeingabe.
+
+Im Live-Scanner gibt es die Knöpfe **Pause/Weiter**, **Neu ausrichten** (das Kamerabild friert ein, vier Punkte antippen, danach das leere Board aufnehmen) und **Kamera aus**. Auf Android fragt die App beim ersten Start nach der Kamera-Berechtigung; lehnst du ab, zeigt sie eine klare Meldung und bietet „Foto scannen“ an. Im Handy-Browser über `http://…` im WLAN ist die Live-Kamera nicht verfügbar (Browser geben sie nur über HTTPS oder localhost frei) – dort erscheint ebenfalls die Meldung mit Foto-Fallback; die APK ist nicht betroffen. Wackeln oder eine Hand im Bild lösen keinen Treffer aus. Die Galerie hat 99 Seiten (4 neue Kamera-Seiten); die 7 Store-Screenshots bleiben unverändert, weil sie den Kamera-Bereich nicht zeigen. Version 4.7 (versionCode 30).
+
+### Was du in 4.7 kurz prüfen kannst
+1. **Live-Scanner in der App:** Einstellungen → Kamera → **Live-Scanner starten**. Die Rückkamera läuft, Badge „Live“, keine Aufnahme, kein Speichern. Drei Darts nacheinander werfen → jeder neue ruhige Dart erscheint einmal mit Zahl und Ring im Spiel, danach nicht doppelt.
+2. **Ruhig halten/entfernen:** Dart stecken lassen → kein zweiter Eintrag. Dart herausnehmen → die Erkennung setzt still zurück; der nächste Dart wird wieder erkannt. Hand ins Bild oder Board wackeln → kein Treffer.
+3. **Prüfen/Pause/Neu ausrichten/Kamera aus:** Unsicheren Treffer erzeugen (z. B. nah an einer Feldgrenze) → Prüfpanel mit „Verwerfen“/„Eintragen“. Pause hält die Erkennung an, Weiter macht weiter. Neu ausrichten friert das Bild ein und nimmt vier Punkte an. Kamera aus stoppt den Stream und gibt die Handeingabe frei.
+4. **Berechtigung/Fallback:** Kamera-Berechtigung ablehnen → klare Meldung und „Foto scannen“. Foto-Scannen funktioniert weiter wie bisher.
+5. **Handy-Browser:** Über HTTPS oder localhost läuft der Live-Scanner; über `http://<PC-IP>` erscheint die Meldung „Live-Kamera nicht verfügbar“ mit Foto-Fallback.
 
 ## Neu in Version 4.6
 
@@ -441,13 +454,14 @@ Für Android-Handys gibt es **`FlightBull.apk`**. Die App läuft allein auf dem 
 4. **Installieren** antippen. Danach heißt die App **FlightBull**. Liegt die alte Dart-Abend-App schon auf dem Handy, wird sie beim Update ersetzt; Spielstand und Verlauf bleiben erhalten.
 5. Beim ersten Öffnen braucht sie keine Anmeldung. Alle Daten bleiben auf dem Handy.
 
-Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung zu einem FlightBull-Server (Server-Adresse siehe **Online spielen**). Für Fotos öffnet sich die **Kamera des Handys**; Android fragt beim ersten Mal nach der Kamera-Erlaubnis. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Die Zurück-Taste schließt zuerst Dialoge, geht dann durch die Reiter-Historie zurück und fragt bei laufender Partie vor dem Verlassen nach; Details stehen unter **Neu in Version 4.5**. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei. Gespeicherte Bilder landen unter **Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; geteilt wird über den Android-Share-Dialog.
+Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung zu einem FlightBull-Server (Server-Adresse siehe **Online spielen**). Für den Live-Scanner und für Fotos fragt Android beim ersten Mal nach der Kamera-Erlaubnis; für Fotos öffnet sich weiter die **Kamera des Handys**. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Die Zurück-Taste schließt zuerst Dialoge, geht dann durch die Reiter-Historie zurück und fragt bei laufender Partie vor dem Verlassen nach; Details stehen unter **Neu in Version 4.5**. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei. Gespeicherte Bilder landen unter **Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; geteilt wird über den Android-Share-Dialog.
 
 ### Kamera in der Handy-App
 
 - **Einstellungen → Kamera**: Dort steht der Status **Handy-Kamera ist bereit**.
-- **Board einrichten**: Board fotografieren, vier Punkte antippen (**20 oben, 6 rechts, 3 unten, 11 links**), dann das leere Board fotografieren.
-- **Würfe scannen**: Die Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App wertet das Foto auf dem Handy aus.
+- **Board einrichten**: Board fotografieren, vier Punkte antippen (**20 oben, 6 rechts, 3 unten, 11 links**), dann das leere Board fotografieren. Für den Live-Scanner reicht diese Einrichtung; die Kamera muss dabei dieselbe Rückkamera sein.
+- **Live-Scanner starten**: Die Rückkamera läuft als Live-Bild. Wirf einen Dart und halte ihn kurz ruhig. Die App trägt sichere Treffer automatisch mit Zahl und Ring ein; unsichere Treffer zeigt sie im Prüfpanel zum Bestätigen oder Verwerfen. Ein neuer Dart zählt nur einmal; nimmst du ihn heraus, setzt sich die Erkennung still zurück. **Pause/Weiter** hält die Erkennung an, **Neu ausrichten** friert das Bild für vier Punkte und ein neues leeres Board ein, **Kamera aus** beendet den Live-Bild-Stream und gibt die Handeingabe frei. Es wird nichts aufgenommen oder gespeichert.
+- **Foto scannen**: Die Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App wertet das Foto auf dem Handy aus. Das bleibt als Rückfallebene, wenn du keine Kamera-Erlaubnis gibst oder die Live-Kamera gerade nicht verfügbar ist.
 - Nimm immer die Rückkamera und halte das Handy fest. Bei schlechter Erkennung: **Referenz neu aufnehmen**.
 
 ### Daten auf dem Handy
@@ -598,8 +612,10 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 - Handy und PC müssen im **gleichen WLAN** sein. Die App am PC starten.
 - Am PC **Einstellungen → Kamera → Am Handy spielen** öffnen. Dort steht eine Adresse wie `http://192.168.1.20:42712/`.
 - Diese Adresse im Browser des Handys öffnen. Die App erkennt das Handy und nutzt direkt die **Kamera des Handys**. Eine IP-Kamera-App oder ein USB-Kabel brauchst du dafür nicht.
-- **Würfe scannen** antippen. Die Handy-Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App prüft das Foto auf dem PC.
-- Bei **Board einrichten** genauso: Board fotografieren, vier Punkte auf dem Foto antippen, dann das leere Board fotografieren.
+- **Live scannen** antippen. Die Rückkamera läuft als Live-Bild; ein neuer ruhiger Dart wird automatisch eingetragen, unsichere Treffer erscheinen im Prüfpanel. Foto scannen bleibt als Rückfallebene.
+- **Wichtig im Browser:** Der Live-Scanner braucht HTTPS oder localhost. Öffnest du die Adresse im WLAN über `http://…`, gibt der Browser die Kamera nicht für Live-Bild frei; dann zeigt die App eine klare Meldung und du nutzt **Foto scannen** (oder die Android-App).
+- **Foto scannen** antippen. Die Handy-Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App prüft das Foto auf dem PC.
+- Bei **Board einrichten** genauso: Board fotografieren, vier Punkte auf dem Foto antippen, dann das leere Board fotografieren. Im Live-Scanner kannst du auch **Neu ausrichten** nutzen: Das Bild friert ein, du tippst vier Punkte an und nimmst danach das leere Board auf.
 - Nimm immer dieselbe Handy-Kamera (Rückkamera) und halte das Handy fest. Die Einrichtung gilt für die Kamera, mit der du sie gemacht hast. Wechselst du zwischen PC-Kamera und Handy, richte die Kamera neu ein.
 
 ### Einmal einrichten
@@ -616,6 +632,10 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 
 ### Mit der Kamera spielen
 
+**Live-Scanner (Handy-App und Handy-Browser über HTTPS/localhost):** Du wirfst Dart für Dart. Jeder neue ruhige Dart wird nach kurzer Stabilisierung automatisch eingetragen; nimmst du die Darts nach dem Zug heraus, setzt sich die Erkennung still zurück. Bei unsicheren Treffern, Clock oder abweichendem Bildformat erscheint das Prüfpanel. Pause, Neu ausrichten und Kamera aus stehen im Live-Bild bereit. Wackeln oder eine Hand im Bild löst keinen Treffer aus.
+
+**Foto-Scannen und PC-Scorer:**
+
 - Drei Darts werfen und **stecken lassen**.
 - Darts vom vorigen Spieler vorher herausnehmen.
 - Die Aufnahme muss leer sein. **Würfe scannen** nimmt alle drei Darts zusammen auf.
@@ -631,6 +651,8 @@ Eine Kamera ist ein Helfer, kein Schiedsrichter. Das gilt besonders für:
 - Bewegung oder ein Handy, das sich verschiebt,
 - Gegenlicht, Schatten oder eine Lampe, die genau auf das Board strahlt,
 - Darts, die vom Board abprallen (die Kamera sieht sie nicht).
+
+Beim Live-Scanner wird pro Auswertung nur ein neuer Dart eingetragen. Wackeln oder eine Hand im Bild lösen keinen Treffer aus, können die Erkennung aber kurz verzögern. Im Handy-Browser braucht die Live-Kamera HTTPS oder localhost; über `http://…` im WLAN bleibt das Foto-Scannen.
 
 Deshalb der Bestätigungsschritt. Die Erkennung ist bei **501/301** und **Cricket** am zuverlässigsten. Bei **Around the Clock** zählt die Reihenfolge. Deshalb zeigt die App dort immer die Prüfliste; sortiere die Treffer mit **↑** und **↓**.
 
@@ -650,6 +672,9 @@ Android blockiert vielleicht die Installation aus unbekannter Quelle. In der Mel
 
 **Kamera in der Handy-App öffnet sich nicht**
 Android nach der Kamera-Erlaubnis fragen lassen bzw. in den Android-Einstellungen für **FlightBull** die Kamera erlauben. Danach noch einmal scannen.
+
+**Live-Scanner startet nicht / „Kamera-Berechtigung wurde nicht erteilt“**
+In den Android-Einstellungen für **FlightBull** die Kamera erlauben und den Live-Scanner neu starten. Ohne Erlaubnis bleibt **Foto scannen** verfügbar. Im Handy-Browser über `http://…` im WLAN geht kein Live-Bild; nutze HTTPS/localhost, die FlightBull-App oder **Foto scannen**.
 
 **„Kamera 1 lässt sich nicht öffnen“ oder „Keine Kamera gefunden“**
 Eine andere App (Zoom, Teams, Kamera) belegt die Webcam. Diese App schließen, USB-Kabel prüfen, in den Einstellungen **Kameras suchen** oder **Verbindung testen** drücken. Die App wählt eine funktionierende Kamera selbst aus.

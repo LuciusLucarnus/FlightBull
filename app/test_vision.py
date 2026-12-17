@@ -161,6 +161,70 @@ def test_jpeg():
     pruefe(isinstance(daten, bytes) and daten[:2] == b"\xff\xd8", "JPEG falsch")
 
 
+def test_kamera_live_route():
+    import base64
+    import json
+    import tempfile
+    import threading
+    import urllib.error
+    import urllib.request
+    from pathlib import Path
+
+    import app
+
+    basis = board_bild()
+    H = vision.kalibrieren(punkte())
+    with tempfile.TemporaryDirectory() as tmp:
+        ordner = Path(tmp)
+        alt = (app.KAMERA, app.KALIBRIERUNG, app.REFERENZ, app.REFERENZ_INFO)
+        app.KAMERA = ordner
+        app.KALIBRIERUNG = ordner / "kalibrierung.json"
+        app.REFERENZ = ordner / "referenz.jpg"
+        app.REFERENZ_INFO = ordner / "referenz.json"
+        httpd = None
+        try:
+            httpd = app.ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+            httpd.daemon_threads = True
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            port = httpd.server_address[1]
+
+            def hole():
+                with urllib.request.urlopen("http://127.0.0.1:%d/api/kamera/live" % port, timeout=5) as r:
+                    return r.status, json.loads(r.read().decode("utf-8"))
+
+            try:
+                hole()
+                raise AssertionError("Ohne Kalibrierung kein Fehler")
+            except urllib.error.HTTPError as e:
+                pruefe(e.code == 400, "Falscher Status ohne Kalibrierung: %d" % e.code)
+                pruefe("eingerichtet" in json.loads(e.read().decode("utf-8")).get("fehler", ""), "Meldung ohne Kalibrierung fehlt")
+            app.KALIBRIERUNG.write_text(json.dumps({"H": H.tolist(), "aufloesung": [900, 900], "zeit": "2026-12-17T10:00:00Z"}), encoding="utf-8")
+            try:
+                hole()
+                raise AssertionError("Ohne Referenz kein Fehler")
+            except urllib.error.HTTPError as e:
+                pruefe(e.code == 400, "Falscher Status ohne Referenz: %d" % e.code)
+                pruefe("Referenz" in json.loads(e.read().decode("utf-8")).get("fehler", ""), "Meldung ohne Referenz fehlt")
+            cv2.imwrite(str(app.REFERENZ), basis)
+            app.REFERENZ_INFO.write_text(json.dumps({"zeit": "2026-12-17T10:01:00Z"}), encoding="utf-8")
+            status, daten = hole()
+            pruefe(status == 200 and daten.get("ok") is True, "Live-Endpunkt nicht ok")
+            pruefe(len(daten.get("H", [])) == 3 and len(daten["H"][0]) == 3, "H fehlt")
+            pruefe(daten.get("aufloesung") == [900, 900], "Auflösung fehlt")
+            pruefe(daten.get("kalibrierung") == "2026-12-17T10:00:00Z", "Kalibrierzeit fehlt")
+            ref = daten.get("referenz") or {}
+            pruefe(ref.get("bild", "").startswith("data:image/jpeg;base64,"), "Referenzbild ist keine Data-URL")
+            roh = base64.b64decode(ref["bild"].split(",", 1)[1])
+            pruefe(roh[:2] == b"\xff\xd8", "Referenz ist kein JPEG")
+            pruefe(ref.get("aufloesung") == [900, 900], "Referenzauflösung fehlt")
+            pruefe(ref.get("zeit") == "2026-12-17T10:01:00Z", "Referenzzeit fehlt")
+        finally:
+            if httpd is not None:
+                httpd.shutdown()
+                httpd.server_close()
+            app.KAMERA, app.KALIBRIERUNG, app.REFERENZ, app.REFERENZ_INFO = alt
+
+
 def main():
     test("Feldzuordnung", test_felder)
     test("Kalibrierung", test_kalibrierung)
@@ -169,6 +233,7 @@ def main():
     test("Leeres Board liefert keine Treffer", test_leeres_board)
     test("Helligkeit wird ausgeglichen", test_helligkeit)
     test("JPEG-Ausgabe", test_jpeg)
+    test("Live-Endpunkt liefert Kalibrierung und Referenz", test_kamera_live_route)
     if fehler:
         print("\n%d Test(s) fehlgeschlagen, %d bestanden." % (fehler, anzahl))
         sys.exit(1)

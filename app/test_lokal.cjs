@@ -3,7 +3,7 @@
 "use strict";
 
 const assert = require("assert");
-const { Vision } = require("./web/lokal.js");
+const { Vision, LiveTracker } = require("./web/lokal.js");
 
 const S = 2.4;
 const C = 450;
@@ -209,8 +209,176 @@ test("Skalierte Auflösung mit HfuerGroesse", function () {
   pruefe(klein.length === 3, "Kalibrierung skaliert fehlgeschlagen");
 });
 
-if (fehler) {
-  console.log("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " bestanden.");
-  process.exit(1);
+
+function liveFrame(treffer) {
+  return { treffer: treffer || [], sicher: false, hinweis: "", warnung: "", aenderung: 0.01, bildgroesse: [640, 480] };
 }
-console.log("\nAlle " + anzahl + " Tests bestanden.");
+
+function liveTreffer(label, segment, mult, punkte, x, y, sicher) {
+  return { segment: segment, mult: mult, punkte: punkte, label: label, sicher: sicher !== false, bildpunkt: [x, y] };
+}
+
+test("Live: neuer Dart wird nach Stabilisierung einmal erkannt", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  const leer = Vision.erkennenKern(basis, basis, H);
+  const mitS20 = Vision.erkennenKern(mitDarts(basis, [[0, 130]]), basis, H);
+  pruefe(tracker.update(leer, 0).neu.length === 0, "Leeres Board darf nichts melden");
+  pruefe(tracker.update(mitS20, 300).neu.length === 0, "Vor der Stabilisierung zu früh gemeldet");
+  pruefe(tracker.update(mitS20, 700).neu.length === 0, "Vor der Stabilisierung zu früh gemeldet");
+  const r = tracker.update(mitS20, 1200);
+  pruefe(r.neu.length === 1, "Neuer Dart wurde nicht gemeldet");
+  pruefe(r.neu[0].label === "S20", "Falsches Feld: " + r.neu[0].label);
+  pruefe(r.neu[0].sicher === true, "Sicherer Dart wurde als unsicher markiert");
+  pruefe(tracker.update(mitS20, 1600).neu.length === 0, "Dart wurde doppelt gemeldet");
+  pruefe(tracker.update(mitS20, 2000).neu.length === 0, "Dart wurde doppelt gemeldet");
+  pruefe(tracker.bekannt.length === 1, "Bekannt-Liste stimmt nicht");
+});
+
+test("Live: entfernter Dart setzt still zurück", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  const leer = Vision.erkennenKern(basis, basis, H);
+  const mitS20 = Vision.erkennenKern(mitDarts(basis, [[0, 130]]), basis, H);
+  const mitT19 = Vision.erkennenKern(mitDarts(basis, [[Math.sin(a19) * 103, Math.cos(a19) * 103]]), basis, H);
+  tracker.update(leer, 0);
+  tracker.update(mitS20, 300);
+  pruefe(tracker.update(mitS20, 1200).neu.length === 1, "S20 nicht gemeldet");
+  pruefe(tracker.update(leer, 1600).weg.length === 0, "Zu früh zurückgesetzt");
+  pruefe(tracker.update(leer, 2400).weg.length === 0, "Vor Ablauf der Weg-Toleranz zurückgesetzt");
+  const weg = tracker.update(leer, 2900);
+  pruefe(weg.weg.length === 1 && weg.weg[0].label === "S20", "Entfernter Dart wurde nicht still zurückgesetzt");
+  pruefe(tracker.bekannt.length === 0, "Bekannt-Liste nach Entfernen nicht leer");
+  tracker.update(mitT19, 3200);
+  pruefe(tracker.update(mitT19, 3600).neu.length === 0, "T19 zu früh gemeldet");
+  const r = tracker.update(mitT19, 4200);
+  pruefe(r.neu.length === 1 && r.neu[0].label === "T19", "Neuer Dart nach Entfernen nicht gemeldet");
+});
+
+test("Live: Wackeln und Hand im Bild lösen keinen Treffer aus", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  tracker.update(liveFrame([]), 0);
+  let gemeldet = 0;
+  [[300, 300, 300], [500, 340, 320], [700, 380, 340], [900, 420, 360], [1100, 460, 380]].forEach(function (z) {
+    const r = tracker.update(liveFrame([liveTreffer("S5", 5, 1, 5, z[1], z[2], false)]), z[0]);
+    gemeldet += r.neu.length;
+  });
+  gemeldet += tracker.update(liveFrame([]), 1300).neu.length;
+  pruefe(gemeldet === 0, "Bewegte Hand wurde als Treffer gemeldet");
+  tracker.update(liveFrame([liveTreffer("S20", 20, 1, 20, 300, 200, true)]), 1600);
+  tracker.update(liveFrame([]), 1800);
+  pruefe(tracker.update(liveFrame([]), 2300).neu.length === 0, "Kurzer Fehltreffer wurde gemeldet");
+});
+
+test("Live: unsicherer oder flackernder Treffer wird zum Prüfen markiert", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  tracker.update(liveFrame([]), 0);
+  tracker.update(liveFrame([liveTreffer("S20", 20, 1, 20, 300, 200, false)]), 300);
+  const r = tracker.update(liveFrame([liveTreffer("S20", 20, 1, 20, 300, 200, false)]), 1200);
+  pruefe(r.neu.length === 1, "Unsicherer Dart wurde nicht gemeldet");
+  pruefe(r.neu[0].sicher === false, "Unsicherer Dart wurde als sicher markiert");
+  pruefe(/prüfen/i.test(r.hinweis), "Hinweis zum Prüfen fehlt: " + r.hinweis);
+
+  const tracker2 = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  tracker2.update(liveFrame([]), 0);
+  tracker2.update(liveFrame([liveTreffer("S20", 20, 1, 20, 300, 200, true)]), 300);
+  tracker2.update(liveFrame([liveTreffer("T20", 20, 3, 60, 300, 200, true)]), 600);
+  tracker2.update(liveFrame([liveTreffer("T20", 20, 3, 60, 300, 200, true)]), 900);
+  const r2 = tracker2.update(liveFrame([liveTreffer("T20", 20, 3, 60, 300, 200, true)]), 1500);
+  pruefe(r2.neu.length === 1, "Flackernder Dart wurde nicht gemeldet");
+  pruefe(r2.neu[0].sicher === false, "Flackernder Dart wurde als sicher markiert");
+  pruefe(/nicht stabil/i.test(r2.hinweis), "Hinweis auf instabile Feldzuordnung fehlt: " + r2.hinweis);
+});
+
+test("Live: mehrere Darts nacheinander, höchstens drei", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  const z1 = [0, 130];
+  const z2 = [Math.sin(a19) * 103, Math.cos(a19) * 103];
+  const z3 = [166, 0];
+  const f1 = Vision.erkennenKern(mitDarts(basis, [z1]), basis, H);
+  const f2 = Vision.erkennenKern(mitDarts(basis, [z1, z2]), basis, H);
+  const f3 = Vision.erkennenKern(mitDarts(basis, [z1, z2, z3]), basis, H);
+  tracker.update(Vision.erkennenKern(basis, basis, H), 0);
+  const labels = [];
+  tracker.update(f1, 300);
+  let r = tracker.update(f1, 1200);
+  pruefe(r.neu.length === 1, "Erster Dart fehlt");
+  labels.push(r.neu[0].label);
+  tracker.update(f2, 1500);
+  r = tracker.update(f2, 2400);
+  pruefe(r.neu.length === 1, "Zweiter Dart fehlt");
+  labels.push(r.neu[0].label);
+  tracker.update(f3, 2700);
+  r = tracker.update(f3, 3600);
+  pruefe(r.neu.length === 1, "Dritter Dart fehlt");
+  labels.push(r.neu[0].label);
+  pruefe(JSON.stringify(labels) === JSON.stringify(["S20", "T19", "D6"]), "Reihenfolge/Felder falsch: " + JSON.stringify(labels));
+  const vier = liveFrame([
+    liveTreffer("S20", 20, 1, 20, 300, 200, true),
+    liveTreffer("T19", 19, 3, 57, 350, 200, true),
+    liveTreffer("D6", 6, 2, 12, 400, 200, true),
+    liveTreffer("D-Bull", 25, 2, 50, 450, 200, true)
+  ]);
+  tracker.update(vier, 3900);
+  pruefe(tracker.update(vier, 5000).neu.length === 0, "Vierter Dart wurde gemeldet");
+  pruefe(tracker.bekannt.length === 3, "Mehr als drei Darts bekannt");
+});
+
+test("Live: Bestand beim Start wird nicht eingetragen", function () {
+  const tracker = new LiveTracker({ stabilMs: 900, wegMs: 1200 });
+  const z1 = [0, 130];
+  const z2 = [Math.sin(a19) * 103, Math.cos(a19) * 103];
+  const z3 = [166, 0];
+  const z4 = [Math.sin(54 * Math.PI / 180) * 130, Math.cos(54 * Math.PI / 180) * 130];
+  const f3 = Vision.erkennenKern(mitDarts(basis, [z1, z2, z3]), basis, H);
+  const f2 = Vision.erkennenKern(mitDarts(basis, [z1, z2]), basis, H);
+  const fNeu = Vision.erkennenKern(mitDarts(basis, [z1, z2, z4]), basis, H);
+  pruefe(tracker.update(f3, 0).neu.length === 0, "Bestand beim Start wurde gemeldet");
+  pruefe(tracker.update(f3, 500).neu.length === 0, "Bestand beim Start wurde gemeldet");
+  pruefe(tracker.update(f3, 1500).neu.length === 0, "Bestand beim Start wurde gemeldet");
+  pruefe(tracker.bekannt.length === 3, "Bestand nicht übernommen");
+  tracker.update(f2, 1800);
+  pruefe(tracker.update(f2, 3100).weg.length === 1, "Entfernter Bestands-Dart wurde nicht zurückgesetzt");
+  tracker.update(fNeu, 3400);
+  const r = tracker.update(fNeu, 4300);
+  pruefe(r.neu.length === 1 && r.neu[0].label === "S4", "Neuer Dart nach Bestand nicht gemeldet: " + JSON.stringify(r.neu));
+});
+
+async function liveApiTest() {
+  const speicher = new Map();
+  global.localStorage = {
+    getItem: function (k) { return speicher.has(k) ? speicher.get(k) : null; },
+    setItem: function (k, v) { speicher.set(k, String(v)); },
+    removeItem: function (k) { speicher.delete(k); }
+  };
+  const H = Vision.kalibrieren(punkte());
+  speicher.set("dart-abend-kamera-kalibrierung-v1", JSON.stringify({ H: H, aufloesung: [900, 900], zeit: "2026-12-17T10:00:00Z" }));
+  speicher.set("dart-abend-kamera-referenz-v1", JSON.stringify({ bild: "data:image/jpeg;base64,AAAA", zeit: "2026-12-17T10:01:00Z", aufloesung: [900, 900] }));
+  require("./web/lokal.js").starte();
+  const r = await fetch("api/kamera/live");
+  const daten = await r.json();
+  pruefe(r.ok && daten.ok === true, "Live-Endpunkt nicht ok");
+  pruefe(Array.isArray(daten.H) && daten.H.length === 3, "H fehlt");
+  pruefe(daten.kalibrierung === "2026-12-17T10:00:00Z", "Kalibrierzeit fehlt");
+  pruefe(daten.referenz && daten.referenz.bild === "data:image/jpeg;base64,AAAA", "Referenzbild fehlt");
+  pruefe(daten.referenz.aufloesung && daten.referenz.aufloesung[0] === 900, "Referenzauflösung fehlt");
+  speicher.delete("dart-abend-kamera-referenz-v1");
+  const r2 = await fetch("api/kamera/live");
+  const d2 = await r2.json();
+  pruefe(r2.status === 400 && /Referenz/.test(d2.fehler || ""), "Fehlende Referenz nicht gemeldet");
+}
+
+(async function () {
+  try {
+    await liveApiTest();
+    anzahl++;
+    console.log("ok   Live: lokaler Endpunkt liefert Kalibrierung und Referenz");
+  } catch (e) {
+    fehler++;
+    console.log("FAIL Live: lokaler Endpunkt liefert Kalibrierung und Referenz");
+    console.log("     " + (e && e.message ? e.message : e));
+  }
+  if (fehler) {
+    console.log("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " bestanden.");
+    process.exit(1);
+  }
+  console.log("\nAlle " + anzahl + " Tests bestanden.");
+})();
