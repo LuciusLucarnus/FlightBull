@@ -1,6 +1,6 @@
 # FlightBull – Schutz der Build-Ausgabe (Runde 3.2)
 
-Stand: 17.12.2026. Die aktuellen Pakete sind Version **4.7** (`versionCode 30`). Nichts veröffentlicht, kein Konto, keine Zahlung, kein Upload. Die Härtung aus Runde 3.2 ist unverändert aktiv. Berechtigungen der aktuellen Pakete: `INTERNET`, `CAMERA` (nur Live-Scanner, zur Laufzeit angefragt), `RECORD_AUDIO` (optionale Spracheingabe) und `VIBRATE`; keine Tracker. Die Messwerte in Abschnitt 5 beziehen sich auf die Pakete aus 3.3 (Version 3.0, `versionCode 22`).
+Stand: 17.12.2026. Die aktuellen Pakete sind Version **4.8** (`versionCode 31`). Nichts veröffentlicht, kein Konto, keine Zahlung, kein Upload. Die Härtung aus Runde 3.2 ist unverändert aktiv. Berechtigungen der aktuellen Pakete: `INTERNET`, `CAMERA` (nur Live-Scanner, zur Laufzeit angefragt), `RECORD_AUDIO` (optionale Spracheingabe) und `VIBRATE`; keine Tracker. Die Messwerte in Abschnitt 5 beziehen sich auf die Pakete aus 3.3 (Version 3.0, `versionCode 22`).
 
 ## Kurz gesagt
 

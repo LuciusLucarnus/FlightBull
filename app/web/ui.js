@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.7";
+  const VERSION = "4.8";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -22,6 +22,7 @@
   const ONLINE_SESSION_KEY = "dart-abend-online-v1";
   const ONLINE_SERVER_KEY = "dart-abend-online-server";
   const ONLINE_LAUFEND_KEY = "dart-abend-online-laufend-v1";
+  const KEY_KAMERA_WAHL = "dart-abend-kamera-wahl-v1";
   const $ = function (sel, root) { return (root || document).querySelector(sel); };
   const $$ = function (sel, root) { return Array.from((root || document).querySelectorAll(sel)); };
 
@@ -5184,7 +5185,19 @@
       '<div class="setup-kopf">' +
         '<button type="button" class="zurueck" data-aktion="start-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
         '<div class="setup-titel"><p class="ueber">Auto-Scoring</p><div class="titel-zeile"><h1>Kamera-Scorer</h1></div>' +
-          '<p class="unter">Drei USB-Webcams am Laptop oder Mini-PC erkennen jeden Wurf. Die App trägt ihn automatisch ins laufende Spiel ein.</p></div>' +
+          '<p class="unter">Der Live-Scanner läuft direkt im Browser – mit Laptop-Webcam, USB-Webcam oder Handy-Kamera. Der Python-Scorer-Dienst bleibt als optionaler zweiter Weg.</p></div>' +
+      '</div>' +
+      '<div class="karte fb-live-start">' +
+        '<span class="fb-label">EMPFOHLEN</span>' +
+        '<h2>Live-Scanner</h2>' +
+        '<p class="hinweis">Kamera im Browser auswählen und direkt loslegen. Einmal „Neu ausrichten“: 20 oben, 6 rechts, 3 unten, 11 links antippen, dann das leere Board bestätigen – fertig. Kein Python-Dienst, kein Kalibrierblatt. Die Einrichtung wird je Kamera gespeichert.</p>' +
+        '<div class="knopfreihe"><button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button></div>' +
+        '<p class="legende-klein">Ohne laufendes Spiel ist der Scanner nur Vorschau. Starte ein Spiel, um Treffer automatisch einzutragen.</p>' +
+      '</div>' +
+      '<h2 class="fb-abschnitt">Optional: Python-Scorer-Dienst</h2>' +
+      '<div class="karte fb-scorer-alt">' +
+        '<span class="fb-label">ZWEITER WEG · NUR WENN DU IHN NUTZT</span>' +
+        '<p class="hinweis">Der bisherige Weg über den Python-Scorer-Dienst und WLAN bleibt vollständig erhalten – zum Beispiel mit drei USB-Webcams an einem Mini-PC. Dafür verbindest du den Dienst unten, druckst das Kalibrierblatt und nutzt Testwurf, Vorschau und Messwerte. Für den Live-Scanner brauchst du nichts davon.</p>' +
       '</div>' +
       '<div class="karte scorer-status-karte">' +
         '<div class="scorer-status-zeile">' +
@@ -5245,7 +5258,7 @@
       '</div>' +
       '<div class="karte scorer-weiter">' +
         '<span class="fb-label">SO GEHT ES WEITER</span>' +
-        '<p>Scorer verbinden, dann „Spiel vorbereiten“: Modus und Spieler wählen und starten. Jeder erkannte Wurf landet automatisch im laufenden Spiel. Fällt die Verbindung aus oder wird ein Wurf nicht erkannt, bleibt die manuelle Eingabe jederzeit nutzbar.</p>' +
+        '<p>Für den Live-Scanner startest du einfach ein Spiel und wählst „Live scannen“. Für den Scorer-Dienst verbindest du den Dienst, dann „Spiel vorbereiten“: Modus und Spieler wählen und starten. Jeder erkannte Wurf landet automatisch im laufenden Spiel. Fällt die Verbindung aus oder wird ein Wurf nicht erkannt, bleibt die manuelle Eingabe jederzeit nutzbar.</p>' +
         '<button type="button" class="knopf gross fb-weiter" data-aktion="scorer-spiel"><span>Spiel vorbereiten</span><span class="start-pfeil" aria-hidden="true">→</span></button>' +
       '</div>' +
     '</section>';
@@ -5907,13 +5920,13 @@
     let led = "";
     let fuss = "Kamera startet beim Scannen";
     if (HANDY) {
-      fuss = "Rückkamera · nichts wird gespeichert";
+      fuss = "Kamera wählbar · nichts wird gespeichert";
       if (!S.api) {
         text = LOKAL ? "Der Speicher des Handys ist gerade nicht erreichbar. Von Hand spielen geht immer." : "Keine Verbindung zum PC. Von Hand spielen geht immer.";
         led = "fehler";
       } else if (S.kamera) {
         if (!S.kamera.verfuegbar) { text = LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar. Von Hand spielen geht immer." : "Auf dem PC fehlt die Kamera-Auswertung. Von Hand spielen geht immer."; led = "fehler"; }
-        else if (!S.kamera.kalibriert) text = "Board noch nicht eingerichtet.";
+        else if (!S.kamera.kalibriert) text = "Board noch nicht eingerichtet. Der Live-Scanner richtet die Kamera direkt ein.";
         else if (!S.kamera.referenz) text = "Referenz vom leeren Board fehlt.";
         else { text = "Kamera bereit. Live-Bild starten und Darts werfen."; led = "an"; }
       }
@@ -5921,18 +5934,19 @@
       text = "Kamera nur in der Desktop-App. Von Hand spielen geht immer.";
     } else if (S.kamera) {
       if (!S.kamera.verfuegbar) { text = "Kamera nicht verfügbar. Von Hand spielen geht immer."; led = "fehler"; }
-      else if (!S.kamera.kalibriert) text = "Board noch nicht eingerichtet.";
+      else if (!S.kamera.kalibriert) text = "Board noch nicht eingerichtet. Der Live-Scanner richtet die Kamera direkt ein.";
       else if (!S.kamera.referenz) text = "Referenz vom leeren Board fehlt.";
-      else { text = "Kamera bereit. Darts stecken lassen und scannen."; led = "an"; }
+      else { text = "Kamera bereit. Live-Bild starten und Darts werfen."; led = "an"; }
       if (S.kamera.fehler) fuss = S.kamera.fehler;
-      else if (S.kamera.laeuft) fuss = "Livebild aktiv";
+      else if (S.kamera.laeuft) fuss = "Python-Scorer-Livebild aktiv";
+      else fuss = "Live-Scanner im Browser · Einrichtung pro Kamera";
     }
     return '<div class="karte kamera-karte"><h3>Kamera</h3><p>' + text + "</p>" +
       '<div class="knopfreihe">' +
+        '<button type="button" class="knopf gold" data-aktion="live-scannen">Live scannen</button>' +
         (HANDY
-          ? '<button type="button" class="knopf gold" data-aktion="live-scannen">Live scannen</button>' +
-            '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>'
-          : '<button type="button" class="knopf gold" data-aktion="scannen">Würfe scannen</button>') +
+          ? '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>'
+          : '<button type="button" class="knopf leise" data-aktion="scannen">Würfe scannen</button>') +
         '<button type="button" class="knopf leise" data-aktion="zu-einstellungen">Einrichten</button></div>' +
       '<div class="kamera-status"><span class="led ' + led + '"></span>' + esc(fuss) + "</div></div>";
   }
@@ -7392,12 +7406,129 @@
     return !!(lk && lk.aktiv && lk.ansicht === "live" && !lk.pausiert && !lk.pruefen);
   }
 
+  function liveGeraetName(geraet) {
+    if (!geraet) return "Kamera";
+    const n = String(geraet.name || "").trim();
+    return n || "Kamera";
+  }
+
+  function liveGeraetKopie(geraet) {
+    if (!geraet) return null;
+    const id = String(geraet.id || "").trim().slice(0, 200);
+    if (!id) return null;
+    return { id: id, name: String(geraet.name || "").trim().slice(0, 120) };
+  }
+
+  function liveWahlLesen() {
+    try {
+      const roh = localStorage.getItem(KEY_KAMERA_WAHL);
+      if (!roh) return null;
+      return liveGeraetKopie(JSON.parse(roh));
+    } catch (e) { return null; }
+  }
+
+  function liveWahlMerken(geraet) {
+    const g = liveGeraetKopie(geraet);
+    if (!g || /^kamera-\d+$/.test(g.id)) return;
+    try { localStorage.setItem(KEY_KAMERA_WAHL, JSON.stringify(g)); } catch (e) {}
+  }
+
+  async function liveGeraeteAuflisten() {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== "function") return [];
+    try {
+      const alle = await navigator.mediaDevices.enumerateDevices();
+      const geraete = [];
+      (alle || []).forEach(function (d) {
+        if (!d || d.kind !== "videoinput") return;
+        const id = String(d.deviceId || "").trim() || ("kamera-" + (geraete.length + 1));
+        const name = String(d.label || "").trim() || ("Kamera " + (geraete.length + 1));
+        if (geraete.some(function (g) { return g.id === id; })) return;
+        geraete.push({ id: id, name: name });
+      });
+      return geraete;
+    } catch (e) { return []; }
+  }
+
+  function liveGeraetAusTrack(stream, liste) {
+    try {
+      const tracks = stream && stream.getVideoTracks ? stream.getVideoTracks() : [];
+      const t = tracks && tracks[0];
+      if (!t) return null;
+      const st = typeof t.getSettings === "function" ? (t.getSettings() || {}) : {};
+      const id = String(st.deviceId || "").trim();
+      const label = String(t.label || "").trim();
+      if (id) {
+        const hit = (liste || []).find(function (g) { return g.id === id; });
+        return hit || { id: id, name: label || "Kamera" };
+      }
+      if (label) {
+        const hit = (liste || []).find(function (g) { return g.name === label; });
+        return hit || null;
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function liveKameraNameSetzen(lk) {
+    const el = $("#liveKameraName");
+    if (!el) return;
+    el.textContent = lk && lk.geraet
+      ? "Kamera: " + liveGeraetName(lk.geraet) + " · nichts wird gespeichert."
+      : "Kamera · nichts wird gespeichert.";
+  }
+
+  function liveGeraeteWahlFuellen(lk) {
+    const box = $("#liveGeraetBox"), sel = $("#liveGeraetWahl");
+    if (!box || !sel) return;
+    const liste = lk && Array.isArray(lk.geraete) ? lk.geraete : [];
+    box.hidden = liste.length <= 1;
+    if (liste.length <= 1) { sel.innerHTML = ""; return; }
+    sel.innerHTML = liste.map(function (g) {
+      const aktiv = lk.geraet && g.id === lk.geraet.id;
+      return '<option value="' + esc(g.id) + '"' + (aktiv ? " selected" : "") + '>' + esc(g.name) + '</option>';
+    }).join("");
+    if (lk.geraet && lk.geraet.id) sel.value = lk.geraet.id;
+    sel.disabled = !!lk.busy || !!lk.wechselt;
+  }
+
+  async function liveGeraeteAktualisieren(lk) {
+    if (!lk) return;
+    const gefunden = await liveGeraeteAuflisten();
+    if (!S.liveKamera || S.liveKamera !== lk) return;
+    if (!gefunden.length) return;
+    const liste = gefunden.slice();
+    (lk.geraete || []).forEach(function (g) {
+      if (g && g.id && !liste.some(function (x) { return x.id === g.id; })) liste.push(g);
+    });
+    if (lk.geraet) {
+      const treffer = liste.find(function (g) { return g.id === lk.geraet.id; });
+      if (treffer && treffer.name) lk.geraet.name = treffer.name;
+    }
+    if (lk.geraete && lk.geraete.length === liste.length && lk.geraete.every(function (g, i) { return liste[i] && g.id === liste[i].id && g.name === liste[i].name; })) return;
+    lk.geraete = liste;
+    liveGeraeteWahlFuellen(lk);
+    liveKameraNameSetzen(lk);
+  }
+
+  function liveGeraeteListenerSetzen(lk) {
+    if (!lk || lk.geraeteListener || !navigator.mediaDevices || typeof navigator.mediaDevices.addEventListener !== "function") return;
+    lk.geraeteListener = function () {
+      if (!S.liveKamera || S.liveKamera !== lk || lk.busy || lk.wechselt) return;
+      liveGeraeteAktualisieren(lk);
+    };
+    try { navigator.mediaDevices.addEventListener("devicechange", lk.geraeteListener); } catch (e) {}
+  }
+
   function liveKameraHtml() {
     return '<div class="fb-live">' +
       '<div class="fb-live-kopf"><p class="ueber">Kamera</p><h2>Live-Scanner</h2></div>' +
-      '<p class="fb-live-unter">Rückkamera · nichts wird gespeichert.</p>' +
+      '<p class="fb-live-unter" id="liveKameraName">Kamera · nichts wird gespeichert.</p>' +
+      '<div class="fb-live-geraet" id="liveGeraetBox" hidden>' +
+        '<label for="liveGeraetWahl">Kamera</label>' +
+        '<select id="liveGeraetWahl" class="eingabe" aria-label="Kamera wählen"></select>' +
+      '</div>' +
       '<div class="fb-live-buehne" id="liveBuehne">' +
-        '<video id="liveVideo" class="fb-live-video" autoplay muted playsinline aria-label="Live-Bild der Rückkamera"></video>' +
+        '<video id="liveVideo" class="fb-live-video" autoplay muted playsinline aria-label="Live-Bild der Kamera"></video>' +
         '<canvas id="liveOverlay" class="fb-live-overlay" aria-hidden="true"></canvas>' +
         '<img id="liveKalibBild" class="fb-live-kalibbild" alt="Eingefrorenes Kamerabild zum Ausrichten" hidden>' +
         '<div id="liveKalibMarken" class="fb-live-marken" hidden></div>' +
@@ -7477,8 +7608,9 @@
     const modalEl = $("#modal");
     if (!modalEl || modalEl.hidden) return;
     const video = $("#liveVideo"), overlay = $("#liveOverlay"), img = $("#liveKalibBild"), marken = $("#liveKalibMarken");
-    const lade = $("#liveLade"), letzter = $("#liveLetzter");
+    const lade = $("#liveLade"), ladeText = $("#liveLadeText"), letzter = $("#liveLetzter");
     const knoepfe = $("#liveKnoepfe"), kalibK = $("#liveKalibKnoepfe"), refK = $("#liveRefKnoepfe"), pruefen = $("#livePruefen");
+    const geraetBox = $("#liveGeraetBox"), geraetWahl = $("#liveGeraetWahl");
     const ansicht = lk.ansicht || "live";
     const imKalib = ansicht === "kalib-punkte";
     const imRef = ansicht === "kalib-referenz";
@@ -7489,10 +7621,14 @@
     if (overlay) overlay.hidden = imKalib || imRef;
     if (letzter) letzter.hidden = imKalib || imRef || imPruefen;
     if (lade) lade.hidden = !!lk.aktiv || imKalib || imRef;
+    if (ladeText) ladeText.textContent = lk.ladeText || "Kamera startet …";
     if (knoepfe) knoepfe.hidden = imKalib || imRef || imPruefen;
     if (kalibK) kalibK.hidden = !imKalib;
     if (refK) refK.hidden = !imRef;
     if (pruefen) pruefen.hidden = !imPruefen;
+    if (geraetBox) geraetBox.hidden = !lk.geraete || lk.geraete.length <= 1;
+    if (geraetWahl) geraetWahl.disabled = !!lk.busy || !!lk.wechselt || !!lk.startend;
+    liveKameraNameSetzen(lk);
     if (imKalib) {
       liveBadgeSetzen("Ausrichten", "warn");
       liveTippSetzen("Das Bild ist eingefroren. Tippe die vier Punkte an; die Kamera bleibt an.");
@@ -7503,12 +7639,12 @@
       liveBadgeSetzen("Prüfen", "warn");
       liveTippSetzen("Nichts wird eingetragen, bis du bestätigst. „Verwerfen“ lässt den Dart erkannt und zählt ihn nicht.");
     } else {
-      liveBadgeSetzen(lk.pausiert ? "Pause" : (lk.aktiv ? "Live" : "Startet"), lk.pausiert ? "pause" : (lk.aktiv ? "an" : "pause"));
+      liveBadgeSetzen(lk.wechselt ? "Wechselt" : (lk.pausiert ? "Pause" : (lk.aktiv ? "Live" : "Startet")), lk.wechselt ? "pause" : (lk.pausiert ? "pause" : (lk.aktiv ? "an" : "pause")));
       liveTippSetzen("Dart werfen und kurz ruhig halten. Handeingabe über „Kamera aus“.");
     }
     const pauseBtn = $("#livePauseBtn"), ausBtn = $("#liveAusrichtenBtn");
-    if (pauseBtn) { pauseBtn.textContent = lk.pausiert ? "Weiter" : "Pause"; pauseBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen; }
-    if (ausBtn) ausBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen;
+    if (pauseBtn) { pauseBtn.textContent = lk.pausiert ? "Weiter" : "Pause"; pauseBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen || !!lk.wechselt; }
+    if (ausBtn) ausBtn.disabled = !lk.aktiv || imKalib || imRef || imPruefen || !!lk.wechselt;
     const undo = $("#liveKalibUndo"), save = $("#liveKalibSave"), abbr = $("#liveKalibAbbrechen");
     if (undo) undo.disabled = !lk.kalib || !lk.kalib.punkte.length || lk.busy;
     if (save) save.disabled = !lk.kalib || lk.kalib.punkte.length !== 4 || lk.busy;
@@ -7753,27 +7889,34 @@
     });
   }
 
-  async function liveKameraOeffnen(daten) {
+  async function liveKameraOeffnen(geraet, daten) {
+    if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
+      const fehler = new Error("Kamerazugriff fehlt.");
+      fehler.name = "TypeError";
+      throw fehler;
+    }
+    const gid = geraet && geraet.id && !/^kamera-\d+$/.test(geraet.id) ? geraet.id : "";
     const refAspect = daten && daten.referenz && daten.referenz.aufloesung && daten.referenz.aufloesung[1]
-      ? daten.referenz.aufloesung[0] / daten.referenz.aufloesung[1] : 4 / 3;
-    const ar = refAspect >= 0.5 && refAspect <= 2 ? refAspect : 4 / 3;
-    const quer = ar >= 1;
-    const idealW = quer ? 1280 : Math.round(1280 * ar);
-    const idealH = quer ? Math.round(1280 / ar) : 1280;
-    const basis = {
-      audio: false,
-      video: {
-        facingMode: "environment",
-        width: { ideal: idealW },
-        height: { ideal: idealH },
-        aspectRatio: { ideal: ar }
-      }
-    };
+      ? daten.referenz.aufloesung[0] / daten.referenz.aufloesung[1] : 0;
+    const ar = refAspect >= 0.5 && refAspect <= 2 ? refAspect : 0;
+    const quer = ar ? ar >= 1 : true;
+    const idealW = ar ? (quer ? 1280 : Math.round(1280 * ar)) : 1280;
+    const idealH = ar ? (quer ? Math.round(1280 / ar) : 1280) : 720;
+    let basis;
+    if (gid) {
+      basis = { audio: false, video: { deviceId: { exact: gid }, width: { ideal: idealW }, height: { ideal: idealH } } };
+    } else if (HANDY) {
+      basis = { audio: false, video: { facingMode: "environment", width: { ideal: idealW }, height: { ideal: idealH } } };
+    } else {
+      basis = { audio: false, video: { width: { ideal: idealW }, height: { ideal: idealH } } };
+    }
+    if (ar) basis.video.aspectRatio = { ideal: ar };
     try {
       return await navigator.mediaDevices.getUserMedia(basis);
     } catch (e) {
-      if (e && (e.name === "OverconstrainedError" || e.name === "ConstraintNotSatisfiedError" || e.name === "TypeError")) {
-        return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      const name = e && e.name ? e.name : "";
+      if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError" || name === "TypeError" || (gid && name === "NotFoundError")) {
+        return await navigator.mediaDevices.getUserMedia({ audio: false, video: HANDY && !gid ? { facingMode: { ideal: "environment" } } : true });
       }
       throw e;
     }
@@ -7782,19 +7925,19 @@
   function liveKameraFehlerText(e) {
     const name = e && e.name ? e.name : "";
     if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
-      return "Die Kamera-Berechtigung wurde nicht erteilt. Erlaube FlightBull den Kamerazugriff in den Android-Einstellungen oder nutze „Foto scannen“.";
+      return "Die Kamera-Berechtigung wurde nicht erteilt. Erlaube FlightBull den Kamerazugriff im Browser (Schloss-Symbol in der Adressleiste) oder in den Android-Einstellungen – oder nutze „Foto scannen“.";
     }
     if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-      return "Keine Kamera gefunden. Du kannst stattdessen „Foto scannen“ nutzen.";
+      return "Keine Kamera gefunden. Schließe eine Webcam an, wähle eine andere Kamera oder nutze „Foto scannen“.";
     }
     if (name === "NotReadableError" || name === "TrackStartError") {
-      return "Die Kamera wird gerade von einer anderen App benutzt. Schließe die andere App oder nutze „Foto scannen“.";
+      return "Die Kamera wird gerade von einer anderen App benutzt. Schließe die andere App, wähle eine andere Kamera oder nutze „Foto scannen“.";
     }
     if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
-      return "Die Rückkamera passt nicht zu den Anforderungen. Bitte „Foto scannen“ nutzen.";
+      return "Die gewählte Kamera passt nicht zu den Anforderungen. Bitte eine andere Kamera wählen oder „Foto scannen“ nutzen.";
     }
     if (name === "TypeError") {
-      return "Die Live-Kamera braucht HTTPS oder localhost. Im WLAN über http://… nutze bitte die FlightBull-App oder „Foto scannen“.";
+      return "Die Live-Kamera braucht HTTPS oder localhost. Öffne die App auf dem Laptop über http://localhost:3012 oder http://127.0.0.1 – im WLAN über http://… nutze bitte die FlightBull-App oder „Foto scannen“.";
     }
     return (e && e.message ? e.message : "Die Kamera ließ sich nicht starten.") + " Du kannst stattdessen „Foto scannen“ nutzen.";
   }
@@ -7812,7 +7955,7 @@
   function liveEinrichtenModal() {
     modal(
       '<p class="ueber">Kamera</p><h2>Board einrichten</h2>' +
-      '<p class="hinweis">Für den Live-Scanner fehlt noch die Einrichtung: vier Punkte am Board antippen und das leere Board aufnehmen. Das geht mit der Handy-Kamera.</p>' +
+      '<p class="hinweis">Für den Live-Scanner fehlt noch die Einrichtung: vier Punkte am Board antippen und das leere Board aufnehmen. Das geht direkt mit der gewählten Kamera.</p>' +
       '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="kamera-einrichten">Board einrichten</button>' +
       '<button type="button" class="knopf leise" data-aktion="live-foto">Foto scannen</button>' +
       '<button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>',
@@ -7826,6 +7969,9 @@
     S.liveKamera = null;
     S.liveToken += 1;
     if (lk.timer) { clearTimeout(lk.timer); lk.timer = null; }
+    if (lk.geraeteListener && navigator.mediaDevices && typeof navigator.mediaDevices.removeEventListener === "function") {
+      try { navigator.mediaDevices.removeEventListener("devicechange", lk.geraeteListener); } catch (e) {}
+    }
     if (lk.stream) {
       try { lk.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
     }
@@ -7841,12 +7987,213 @@
     }
   }
 
-  async function liveDatenLaden() {
-    const r = await fetch("api/kamera/live", { cache: "no-store" });
+  async function liveDatenLaden(geraet) {
+    const g = liveGeraetKopie(geraet);
+    const url = "api/kamera/live" + (g ? "?geraet=" + encodeURIComponent(g.id) : "");
+    const r = await fetch(url, { cache: "no-store" });
     const o = await r.json().catch(function () { return {}; });
+    if (r.status === 400) return null;
     if (!r.ok) throw new Error(o.fehler || "Kalibrierung oder Referenz konnten nicht geladen werden.");
     if (!o.H || !o.referenz || !o.referenz.bild) throw new Error("Kalibrierung oder Referenz fehlen.");
     return o;
+  }
+
+  async function liveKameraVerbinden(lk, wunsch, token) {
+    if (!lk || lk.token !== token) return;
+    lk.ladeText = "Kamera startet …";
+    liveUiAktualisieren();
+    let datenGeladen = false;
+    let daten = null;
+    if (wunsch && wunsch.id) {
+      try {
+        daten = await liveDatenLaden(wunsch);
+        datenGeladen = true;
+      } catch (e) {
+        const fehler = new Error(e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden.");
+        fehler.liveTitel = "Live-Scanner nicht bereit";
+        fehler.liveText = fehler.message;
+        throw fehler;
+      }
+    }
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+    let stream;
+    try {
+      stream = await liveKameraOeffnen(wunsch, daten);
+    } catch (e) {
+      const fehler = e instanceof Error ? e : new Error(String(e || ""));
+      fehler.liveTitel = "Kamera startet nicht";
+      fehler.liveText = liveKameraFehlerText(e);
+      throw fehler;
+    }
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token || $("#modal").hidden) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      return;
+    }
+    lk.stream = stream;
+    const video = $("#liveVideo");
+    if (!video) {
+      const fehler = new Error("Kein Videoelement");
+      fehler.liveTitel = "Kamera startet nicht";
+      fehler.liveText = "Das Live-Bild konnte nicht angezeigt werden.";
+      throw fehler;
+    }
+    lk.video = video;
+    video.srcObject = stream;
+    try {
+      const abspielen = video.play();
+      if (abspielen && typeof abspielen.then === "function") {
+        await Promise.race([
+          abspielen.catch(function () {}),
+          new Promise(function (resolve) { setTimeout(resolve, 1200); })
+        ]);
+      }
+    } catch (e) {}
+    const bereit = await liveVideoBereit(video, 3000);
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) {
+      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      return;
+    }
+    if (!bereit) {
+      const fehler = new Error("Kein Bild");
+      fehler.liveTitel = "Kamera liefert kein Bild";
+      fehler.liveText = "Die Kamera ließ sich öffnen, aber es kommt kein Bild an. Bitte eine andere Kamera wählen oder „Foto scannen“ nutzen.";
+      throw fehler;
+    }
+    const buehne = $("#liveBuehne");
+    if (buehne) buehne.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
+    let gefunden = [];
+    try { gefunden = await liveGeraeteAuflisten(); } catch (e) { gefunden = []; }
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+    const liste = gefunden.slice();
+    (lk.geraete || []).forEach(function (g) {
+      if (g && g.id && !liste.some(function (x) { return x.id === g.id; })) liste.push(g);
+    });
+    if (wunsch && wunsch.id && !/^kamera-\d+$/.test(wunsch.id) && !liste.some(function (x) { return x.id === wunsch.id; })) liste.push(wunsch);
+    let actual = liveGeraetAusTrack(stream, liste);
+    if (!actual && wunsch && wunsch.id) actual = liste.find(function (x) { return x.id === wunsch.id; }) || liveGeraetKopie(wunsch);
+    if (!actual && liste.length) actual = liste[0];
+    if (!actual) actual = liveGeraetKopie(lk.geraet) || { id: "kamera-1", name: "Kamera" };
+    actual = liveGeraetKopie(actual) || { id: "kamera-1", name: "Kamera" };
+    lk.geraet = actual;
+    if (actual.id && !/^kamera-\d+$/.test(actual.id)) {
+      if (!liste.some(function (x) { return x.id === actual.id; })) liste.push(actual);
+      liveWahlMerken(actual);
+    }
+    if (liste.length) lk.geraete = liste;
+    else if (!lk.geraete) lk.geraete = [actual];
+    else if (!lk.geraete.some(function (x) { return x.id === actual.id; })) lk.geraete.push(actual);
+    liveGeraeteWahlFuellen(lk);
+    liveKameraNameSetzen(lk);
+    const andererId = !!(wunsch && wunsch.id && actual.id !== wunsch.id);
+    if (!datenGeladen || andererId) {
+      if (actual.id) {
+        try { daten = await liveDatenLaden(actual); }
+        catch (e) {
+          const fehler = new Error(e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden.");
+          fehler.liveTitel = "Live-Scanner nicht bereit";
+          fehler.liveText = fehler.message;
+          throw fehler;
+        }
+      } else daten = null;
+    }
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+    lk.busy = false;
+    lk.wechselt = false;
+    if (daten) {
+      lk.daten = daten;
+      try { await liveDatenVorbereiten(lk, video); }
+      catch (e) {
+        const fehler = new Error(e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden.");
+        fehler.liveTitel = "Live-Scanner nicht bereit";
+        fehler.liveText = fehler.message;
+        throw fehler;
+      }
+      if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+      lk.ansicht = "live";
+      lk.pausiert = false;
+      lk.pruefen = null;
+      lk.aktiv = true;
+      lk.startend = false;
+      lk.ladeText = "";
+      liveUiAktualisieren();
+      liveStatusSetzen(lk.formatWarnung || "Live – wirf einen Dart und halte ihn kurz ruhig.", lk.formatWarnung ? "warn" : "");
+      liveSchleife(token);
+    } else {
+      lk.daten = null;
+      lk.tracker = null;
+      lk.H = null;
+      lk.refData = null;
+      lk.refImg = null;
+      lk.arbeit = null;
+      lk.ansicht = "live";
+      lk.pausiert = false;
+      lk.pruefen = null;
+      lk.kalib = null;
+      lk.aktiv = true;
+      lk.startend = false;
+      lk.ladeText = "";
+      liveUiAktualisieren();
+      liveStatusSetzen("Kamera „" + liveGeraetName(lk.geraet) + "“ ist noch nicht eingerichtet. Board ausrichten.", "");
+      liveAusrichtenStarten();
+    }
+  }
+
+  async function liveKameraWechseln(id) {
+    const lk = S.liveKamera;
+    if (!lk || !id || lk.wechselt || lk.busy) return;
+    const ziel = (lk.geraete || []).find(function (g) { return g.id === id; });
+    if (!ziel) return;
+    if (lk.geraet && lk.geraet.id === ziel.id && lk.ansicht === "live" && lk.aktiv) {
+      liveGeraeteWahlFuellen(lk);
+      return;
+    }
+    const token = ++S.liveToken;
+    lk.token = token;
+    lk.wechselt = true;
+    lk.busy = false;
+    lk.startend = false;
+    lk.aktiv = false;
+    lk.ansicht = "live";
+    lk.pausiert = false;
+    lk.pruefen = null;
+    lk.kalib = null;
+    lk.letzter = null;
+    lk.formatWarnung = "";
+    lk.statusBis = 0;
+    lk.daten = null;
+    lk.ladeText = "Kamera wird gewechselt …";
+    lk.geraet = liveGeraetKopie(ziel);
+    liveWahlMerken(lk.geraet);
+    if (lk.timer) { clearTimeout(lk.timer); lk.timer = null; }
+    if (lk.stream) {
+      try { lk.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+      lk.stream = null;
+    }
+    if (lk.video) {
+      try { lk.video.pause(); lk.video.srcObject = null; } catch (e) {}
+      lk.video = null;
+    }
+    lk.tracker = null;
+    lk.H = null;
+    lk.refData = null;
+    lk.refImg = null;
+    lk.arbeit = null;
+    lk.canvas = null;
+    lk.ctx = null;
+    liveScrollOben();
+    liveGeraeteWahlFuellen(lk);
+    liveUiAktualisieren();
+    liveStatusSetzen("Kamera wird gewechselt: " + liveGeraetName(lk.geraet) + " …", "");
+    liveBadgeSetzen("Wechselt", "pause");
+    try {
+      await liveKameraVerbinden(lk, lk.geraet, token);
+    } catch (e) {
+      if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+      const titel = e && e.liveTitel ? e.liveTitel : "Kamera wechselt nicht";
+      const text = e && e.liveText ? e.liveText : "Die Kamera ließ sich nicht öffnen.";
+      liveKameraStoppen(true);
+      liveFehlerModal(titel, text);
+    }
   }
 
   function liveSchleife(token) {
@@ -7977,6 +8324,11 @@
   function liveAusrichtenAbbrechen() {
     const lk = S.liveKamera;
     if (!lk || lk.busy || lk.ansicht !== "kalib-punkte") return;
+    if (!lk.daten) {
+      liveKameraStoppen(false);
+      toast("Ausrichten abgebrochen. Kamera aus.");
+      return;
+    }
     lk.kalib = null;
     lk.ansicht = "live";
     lk.busy = false;
@@ -7997,10 +8349,15 @@
     liveUiAktualisieren();
     liveStatusSetzen("Kalibrierung wird gespeichert …", "");
     try {
+      const nutzlast = {
+        punkte: lk.kalib.punkte.map(function (p) { return [p.x, p.y]; }),
+        bild: lk.kalib.bild
+      };
+      if (lk.geraet && lk.geraet.id) nutzlast.geraet = { id: lk.geraet.id, name: lk.geraet.name || "" };
       const r = await fetch("api/kamera/einrichten", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ punkte: lk.kalib.punkte.map(function (p) { return [p.x, p.y]; }), bild: lk.kalib.bild })
+        body: JSON.stringify(nutzlast)
       });
       const o = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(o.fehler || "Die Kalibrierung hat nicht geklappt.");
@@ -8008,6 +8365,7 @@
       await kameraStatus(false);
       if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-punkte" || !lk.kalib) return;
       lk.busy = false;
+      lk.daten = null;
       lk.kalib.schritt = "referenz";
       lk.ansicht = "kalib-referenz";
       liveScrollOben();
@@ -8034,17 +8392,20 @@
     liveUiAktualisieren();
     liveStatusSetzen("Leeres Board wird aufgenommen …", "");
     try {
+      const nutzlast = { bild: bild };
+      if (lk.geraet && lk.geraet.id) nutzlast.geraet = { id: lk.geraet.id, name: lk.geraet.name || "" };
       const r = await fetch("api/kamera/referenz", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bild: bild })
+        body: JSON.stringify(nutzlast)
       });
       const o = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(o.fehler || "Die Referenz konnte nicht gespeichert werden.");
       if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
       await kameraStatus(false);
       if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
-      const daten = await liveDatenLaden();
+      const daten = await liveDatenLaden(lk.geraet);
+      if (!daten) throw new Error("Die Referenz wurde gespeichert, aber die Live-Daten fehlen.");
       if (!S.liveKamera || S.liveKamera !== lk || lk.ansicht !== "kalib-referenz") return;
       lk.daten = daten;
       await liveDatenVorbereiten(lk, lk.video);
@@ -8055,11 +8416,12 @@
       lk.pruefen = null;
       lk.letzter = null;
       lk.busy = false;
+      lk.wechselt = false;
       lk.statusBis = 0;
       liveScrollOben();
       if (lk.video) { try { lk.video.play().catch(function () {}); } catch (e) {} }
       liveUiAktualisieren();
-      liveStatusSetzen(lk.formatWarnung || "Board neu ausgerichtet · Live.", lk.formatWarnung ? "warn" : "ok", 2200);
+      liveStatusSetzen(lk.formatWarnung || ("Board neu ausgerichtet · " + liveGeraetName(lk.geraet) + " · Live."), lk.formatWarnung ? "warn" : "ok", 2200);
       planeBot();
       liveSchleife(lk.token);
     } catch (e) {
@@ -8074,7 +8436,7 @@
     if (S.liveStartLaeuft || (S.liveKamera && S.liveKamera.aktiv)) return;
     if (!VISION || !LiveTracker) { liveFehlerModal("Live-Scanner nicht verfügbar", "Die Kamera-Auswertung ist auf diesem Gerät nicht verfügbar. Bitte „Foto scannen“ nutzen."); return; }
     if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== "function") {
-      liveFehlerModal("Live-Kamera nicht verfügbar", "Dieser Browser gibt die Kamera nur über HTTPS oder localhost frei. Auf dem Handy im WLAN nutze bitte die FlightBull-App oder „Foto scannen“.");
+      liveFehlerModal("Live-Kamera nicht verfügbar", "Dieser Browser gibt die Kamera nur über HTTPS oder localhost frei. Auf dem Laptop öffne die App über http://localhost:3012 oder http://127.0.0.1; auf dem Handy im WLAN nutze bitte die FlightBull-App oder „Foto scannen“.");
       return;
     }
     S.liveStartLaeuft = true;
@@ -8092,65 +8454,56 @@
       liveFehlerModal("Live-Scanner nicht verfügbar", LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar. Bitte „Foto scannen“ nutzen." : "Auf dem PC fehlt die Kamera-Auswertung. Bitte „Foto scannen“ nutzen.");
       return;
     }
-    if (!S.kamera.kalibriert || !S.kamera.referenz) { liveEinrichtenModal(); return; }
-    let daten;
-    try { daten = await liveDatenLaden(); }
-    catch (e) { liveFehlerModal("Live-Scanner nicht bereit", e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden."); return; }
     modal(liveKameraHtml(), true);
     const karte = $("#modal .modal-karte");
     if (karte) karte.classList.add("fb-live-karte");
     const token = ++S.liveToken;
     S.liveKamera = {
-      token: token, aktiv: false, startend: true, ansicht: "live", pausiert: false, pruefen: null,
-      stream: null, video: null, daten: daten, H: null, arbeit: null, canvas: null, ctx: null,
+      token: token, aktiv: false, startend: true, wechselt: false, ansicht: "live", pausiert: false, pruefen: null,
+      stream: null, video: null, daten: null, H: null, arbeit: null, canvas: null, ctx: null,
       refImg: null, refData: null, tracker: null, kalib: null, letzter: null, formatWarnung: "",
       statusText: "Kamera startet …", statusArt: "", statusBis: 0, badgeText: "Startet", badgeArt: "pause",
-      tipp: "", busy: false, timer: null
+      tipp: "", busy: false, timer: null, geraet: null, geraete: [], geraeteListener: null, ladeText: ""
     };
     document.body.classList.add("fb-live-offen");
-    liveUiAktualisieren();
-    let stream;
-    try { stream = await liveKameraOeffnen(daten); }
-    catch (e) {
-      if (!S.liveKamera || S.liveKamera.token !== token) return;
-      liveKameraStoppen(true);
-      liveFehlerModal("Kamera startet nicht", liveKameraFehlerText(e));
-      return;
-    }
-    if (!S.liveKamera || S.liveKamera.token !== token || $("#modal").hidden) {
-      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-      return;
-    }
     const lk = S.liveKamera;
-    lk.stream = stream;
-    const video = $("#liveVideo");
-    if (!video) { liveKameraStoppen(true); liveFehlerModal("Kamera startet nicht", "Das Live-Bild konnte nicht angezeigt werden."); return; }
-    lk.video = video;
-    video.srcObject = stream;
-    try { await video.play(); } catch (e) {}
-    const bereit = await liveVideoBereit(video, 3000);
-    if (!S.liveKamera || S.liveKamera.token !== token) {
-      try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-      return;
-    }
-    if (!bereit) {
-      liveKameraStoppen(true);
-      liveFehlerModal("Kamera liefert kein Bild", "Die Kamera ließ sich öffnen, aber es kommt kein Bild an. Bitte „Foto scannen“ nutzen.");
-      return;
-    }
-    try { await liveDatenVorbereiten(lk, video); }
-    catch (e) {
-      if (!S.liveKamera || S.liveKamera.token !== token) return;
-      liveKameraStoppen(true);
-      liveFehlerModal("Live-Scanner nicht bereit", e && e.message ? e.message : "Kalibrierung oder Referenz konnten nicht geladen werden.");
-      return;
-    }
-    if (!S.liveKamera || S.liveKamera.token !== token) return;
-    lk.aktiv = true;
-    lk.startend = false;
+    liveGeraeteListenerSetzen(lk);
     liveUiAktualisieren();
-    liveStatusSetzen(lk.formatWarnung || "Live – wirf einen Dart und halte ihn kurz ruhig.", lk.formatWarnung ? "warn" : "");
-    liveSchleife(token);
+    let geraete = [];
+    try { geraete = await liveGeraeteAuflisten(); } catch (e) { geraete = []; }
+    if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+    lk.geraete = geraete;
+    const gemerkt = liveWahlLesen();
+    let wunsch = null;
+    if (gemerkt && gemerkt.id && !/^kamera-\d+$/.test(gemerkt.id)) {
+      const treffer = geraete.find(function (g) { return g.id === gemerkt.id; });
+      if (treffer) wunsch = treffer;
+      else if (gemerkt.name) {
+        const nachName = geraete.find(function (g) { return g.name === gemerkt.name; });
+        if (nachName) wunsch = nachName;
+      }
+      if (!wunsch && !geraete.length) wunsch = gemerkt;
+    }
+    if (!wunsch && HANDY && geraete.length) {
+      const hinten = geraete.find(function (g) { return /(back|rear|rück|hinten|environment|world)/i.test(g.name); });
+      if (hinten) wunsch = hinten;
+    }
+    if (!wunsch && !HANDY && geraete.length) wunsch = geraete[0];
+    if (wunsch) {
+      lk.geraet = liveGeraetKopie(wunsch);
+      liveGeraeteWahlFuellen(lk);
+      liveKameraNameSetzen(lk);
+    }
+    liveUiAktualisieren();
+    try {
+      await liveKameraVerbinden(lk, wunsch, token);
+    } catch (e) {
+      if (!S.liveKamera || S.liveKamera !== lk || lk.token !== token) return;
+      const titel = e && e.liveTitel ? e.liveTitel : "Kamera startet nicht";
+      const text = e && e.liveText ? e.liveText : "Die Kamera ließ sich nicht starten.";
+      liveKameraStoppen(true);
+      liveFehlerModal(titel, text);
+    }
   }
 
   /* ---------- Kamera-Scan ---------- */
@@ -9678,7 +10031,7 @@
         statusText = LOKAL ? "Die Kamera-Auswertung ist auf diesem Handy nicht verfügbar." : "Auf dem PC fehlt die Kamera-Auswertung (opencv).";
         led = "fehler";
       } else if (!kam.kalibriert) {
-        statusText = "Board noch nicht eingerichtet.";
+        statusText = "Noch keine Kamera eingerichtet – der Live-Scanner richtet sie direkt ein.";
       } else if (!kam.referenz) {
         statusText = "Referenz vom leeren Board fehlt.";
       } else {
@@ -9691,8 +10044,8 @@
       ichProfilKarteHtml() +
       designKarteHtml() +
       tonKarteHtml() +
-      '<div class="karte"><h2>Kamera</h2>' +
-        '<p class="hinweis">Live-Scanner: Die Rückkamera läuft direkt in der App und trägt ruhige Darts automatisch ein. Das Bild bleibt auf dem Gerät und wird nicht gespeichert. Foto scannen bleibt als Rückfallebene.</p>' +
+      '<div class="karte"><h2>Live-Scanner</h2>' +
+        '<p class="hinweis">Der Live-Scanner öffnet die Handy-Kamera direkt in der App und trägt ruhige Darts automatisch ein. Sind mehrere Kameras da, wählst du sie im Scanner. Das Bild bleibt auf dem Gerät und wird nicht gespeichert. Einmal „Neu ausrichten“: vier Punkte antippen, leeres Board bestätigen – die Einrichtung wird je Kamera gespeichert.</p>' +
         '<div class="knopfreihe" style="margin-top:12px">' +
           '<button type="button" class="knopf gold" data-aktion="live-scannen">Live-Scanner starten</button>' +
           '<button type="button" class="knopf leise" data-aktion="scannen">Foto scannen</button>' +
@@ -9707,7 +10060,7 @@
           '<button type="button" class="knopf leise" data-aktion="kamera-referenz" ' + (kam && kam.kalibriert ? "" : "disabled") + ">Referenz neu aufnehmen</button>" +
           '<button type="button" class="knopf leise" data-aktion="kamera-reset" ' + (kam && (kam.kalibriert || kam.referenz) ? "" : "disabled") + ">Kamera zurücksetzen</button>" +
         "</div>" +
-        '<p class="hinweis" style="margin-top:10px">Einmal einrichten: Handy fest vor dem Board ausrichten, Board fotografieren, vier Punkte antippen, leeres Board fotografieren. Danach Live-Scanner starten oder bei Bedarf „Foto scannen“ nutzen.</p>' +
+        '<p class="hinweis" style="margin-top:10px">Der Live-Scanner richtet die gewählte Kamera direkt ein: vier Punkte antippen, leeres Board bestätigen. Foto-Weg, Kamera-Test, Referenz und Zurücksetzen bleiben als zweiter Weg erhalten.</p>' +
       "</div>" +
       zuschauerKarteHtml() +
       motivationKarteHtml() + dartSetsKarteHtml() + abzeichenProfilHtml() + backupKarteHtml() + datenKarten() + "</section>";
@@ -9769,7 +10122,23 @@
       ichProfilKarteHtml() +
       designKarteHtml() +
       tonKarteHtml() +
-      '<div class="karte"><h2>Kamera</h2>' +
+      '<div class="karte fb-live-start">' +
+        '<span class="fb-label">EMPFOHLEN · LAPTOP &amp; USB-WEBCAM</span>' +
+        '<h2>Live-Scanner</h2>' +
+        '<p class="hinweis">Läuft direkt im Browser auf diesem Laptop – mit eingebauter Webcam oder USB-Webcam, ohne Zusatzsoftware. Sind mehrere Kameras angeschlossen, wählst du sie im Scanner. Das Bild bleibt auf dem Gerät.</p>' +
+        '<ol class="fb-live-start-schritte">' +
+          '<li><b>Kamera wählen</b> – Laptop-Webcam oder USB-Webcam.</li>' +
+          '<li><b>Einmal ausrichten</b> – „Neu ausrichten“: 20 oben, 6 rechts, 3 unten, 11 links antippen, dann das leere Board bestätigen.</li>' +
+          '<li><b>Loslegen</b> – Die Einrichtung wird je Kamera gespeichert.</li>' +
+        '</ol>' +
+        '<div class="knopfreihe">' +
+          '<button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button>' +
+          '<button type="button" class="knopf leise" data-aktion="scannen">Würfe scannen</button>' +
+        '</div>' +
+        '<p class="fb-live-start-url">Im Browser nur über <b>http://localhost:3012</b> oder <b>http://127.0.0.1:3012</b> – dort erlaubt der Browser den Kamerazugriff.</p>' +
+      '</div>' +
+      '<div class="karte"><h2>Kamera für den alten Weg</h2>' +
+        '<p class="hinweis"><b>Optional:</b> Foto-Scannen und Python-Scorer-Dienst (zum Beispiel mit mehreren USB-Webcams an einem Mini-PC). Für den Live-Scanner oben brauchst du diesen Weg nicht.</p>' +
         '<div class="feld"><label>Quelle</label><div class="segmente kamera-quelle">' +
           '<button type="button" class="seg ' + (art === "webcam" ? "aktiv" : "") + '" data-aktion="kamera-art" data-wert="webcam">Webcam am PC</button>' +
           '<button type="button" class="seg ' + (art === "usb" ? "aktiv" : "") + '" data-aktion="kamera-art" data-wert="usb">Handy per USB</button>' +
@@ -9794,8 +10163,8 @@
         "</div>" +
         '<p class="hinweis" style="margin-top:10px">Einmal einrichten: Kamera fest vor dem Board, vier Punkte antippen, leeres Board aufnehmen. Danach Darts werfen und „Würfe scannen“ drücken.</p>' +
       "</div>" +
-      '<div class="karte"><h2>Am Handy spielen</h2>' +
-        '<p class="hinweis">Öffne diese Adresse im Browser deines Handys. Handy und PC müssen im gleichen WLAN sein. Die App nutzt dann direkt die Kamera des Handys.</p>' +
+      '<div class="karte"><h2>Am Handy spielen (optional)</h2>' +
+        '<p class="hinweis">Zweiter Weg im WLAN: Öffne diese Adresse im Browser deines Handys. Handy und PC müssen im gleichen WLAN sein. Die App nutzt dann direkt die Kamera des Handys; für die automatische Erkennung nimm die FlightBull-App.</p>' +
         (handyUrl
           ? '<div class="status-box"><span class="pfad">' + esc(handyUrl) + "</span></div>"
           : '<p class="hinweis" style="margin-top:8px">' + (S.api ? "Die Adresse konnte nicht ermittelt werden." : "Nur in der Desktop-App verfügbar.") + "</p>") +
@@ -11125,6 +11494,10 @@
   document.addEventListener("change", function (e) {
     const id = e.target.id;
     const ds = e.target && e.target.dataset ? e.target.dataset : {};
+    if (id === "liveGeraetWahl") {
+      liveKameraWechseln(e.target.value).catch(function () { toast("Kamera-Wechsel hat nicht geklappt."); });
+      return;
+    }
     if (id === "ichSpieler") {
       const n = e.target.value;
       if (n) { S.daten.tagesziel = L.normalisiereTagesziel(Object.assign({}, S.daten.tagesziel, { spieler: n })); S.daten.wochenliga.spieler = n; speichern(); render(); }

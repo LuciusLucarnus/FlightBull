@@ -1,6 +1,6 @@
 """Baut die HTML-Galerie aller Design-Screenshots (app/designs/index.html).
 
-Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.7).
+Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.8).
 """
 from html import escape
 from pathlib import Path
@@ -17,14 +17,14 @@ SEITEN = [
     ("daily-aufgabe", "Tages-Checkout: Aufgabe", "Checkout aus realistischem Rest mit 2 oder 3 Darts: Dart-Eingabe über das Pad, Restanzeige, Stufenwahl und Erklärung, warum die Route funktioniert."),
     ("daily-training", "Tages-Checkout: Trainingsmodus", "Die Tagesaufgabe im Trainingsmodus mit offizieller Scheibe in Schwarz/Weiß/Rot, Wurfmarkierung und Umschalten zurück zur Eingabe."),
     ("daily-ergebnis", "Tages-Checkout: Ergebnis", "Gelöst oder nicht gelöst, beste gefundene Route, Erklärung der Route und Fortschritt der Tages-Serie."),
-    ("auto-scoring", "Auto-Scoring: Kamera-Scorer einrichten", "Adresse und Port, Verbindungstest, Status verbunden/getrennt, Kalibrierung, Testwurf, Kamera-Standbild und synthetische Messwerte."),
+    ("auto-scoring", "Auto-Scoring: Kamera-Scorer einrichten", "Auto-Scoring-Seite 4.8: Der Live-Scanner steht als empfohlener Hauptweg oben – Kamera im Browser wählen (Laptop-Webcam oder USB-Webcam), einmal ausrichten, Einrichtung wird je Kamera gespeichert. Darunter folgt der bisherige Python-Scorer-Dienst mit Adresse, Verbindungstest, Kalibrierblatt, Testwurf, Vorschau und Messwerten vollständig als optionaler zweiter Weg."),
     ("auto-scoring-setup", "Spiel vorbereiten mit Auto-Scoring", "Auto-Scoring aktiv: Modus, Spieler und Regeln wählen – jeder erkannte Wurf wird automatisch eingetragen, manuell geht immer."),
     ("auto-scoring-spiel", "Spiel mit Auto-Scoring", "Verbundenes Scorer-Panel im laufenden Spiel, automatisch eingetragener Wurf, Bust-Erkennung, Bots und Undo über die normale Spiellogik – das manuelle Pad bleibt nutzbar."),
     ("auto-scoring-getrennt", "Auto-Scoring: Verbindung getrennt", "Klare Statusanzeige „Getrennt“ mit Hinweis: Die manuelle Eingabe bleibt jederzeit möglich, nichts blockiert."),
-    ("live-scanner", "Live-Scanner: Dart erkannt", "Live-Scanner 4.7 auf dem Handy: Die Rückkamera läuft direkt in der App, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Das große Live-Bild zeigt das Board mit Overlay, oben links das rote „Live“-Badge, darunter der letzte erkannte Dart (S20 · eingetragen) und die klare Statuszeile. Große Knöpfe: Pause, Neu ausrichten, Kamera aus; Handeingabe bleibt jederzeit möglich."),
-    ("live-scanner-pruefen", "Live-Scanner: Bitte prüfen", "Unsichere Treffer (nah an einer Feldgrenze, Clock oder instabile Feldzuordnung) werden nicht direkt eingetragen: Das Prüfpanel zeigt Dart und Punkte (S1 · 1 Punkt) mit „Verwerfen“ und „Eintragen“. Der Live-Streifen pausiert, bis entschieden ist; nichts wird ohne Bestätigung eingetragen."),
-    ("live-scanner-ausrichten", "Live-Scanner: Neu ausrichten", "Board im laufenden Live-Bild neu ausrichten: Das Kamerabild friert ein, die Kamera bleibt an. Vier Punkte antippen (20 oben, 6 rechts, 3 unten, 11 links), Kalibrierung speichern, danach das leere Board aufnehmen. Die gesetzten Marken sind nummeriert, der nächste Punkt wird in der Statuszeile genannt."),
-    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.7: „Live-Scanner starten“ als Hauptknopf, „Foto scannen“ als Rückfallebene, Status „Handy-Kamera ist bereit“, Einrichtung und Referenz. Der Hinweis erklärt: Die Rückkamera läuft direkt in der App, ruhige Darts werden automatisch eingetragen, das Bild bleibt auf dem Gerät und wird nicht gespeichert."),
+    ("live-scanner", "Live-Scanner: Dart erkannt", "Live-Scanner 4.8 auf dem Handy: Sind mehrere Kameras vorhanden, wählt man sie oben im Scanner mit Namen (hier ist die Rückkamera gewählt); die zuletzt gewählte Kamera wird gemerkt. Die Kamera läuft direkt in der App, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Das große Live-Bild zeigt das Board mit Overlay, oben links das rote „Live“-Badge, darunter der letzte erkannte Dart (S20 · eingetragen) und die klare Statuszeile. Große Knöpfe: Pause, Neu ausrichten, Kamera aus; Handeingabe bleibt jederzeit möglich."),
+    ("live-scanner-pruefen", "Live-Scanner: Bitte prüfen", "Live-Scanner 4.8 mit Kamera-Auswahl oben: Unsichere Treffer (nah an einer Feldgrenze, Clock oder instabile Feldzuordnung) werden nicht direkt eingetragen. Das Prüfpanel zeigt Dart und Punkte (S1 · 1 Punkt) mit „Verwerfen“ und „Eintragen“. Der Live-Streifen pausiert, bis entschieden ist; nichts wird ohne Bestätigung eingetragen."),
+    ("live-scanner-ausrichten", "Live-Scanner: Neu ausrichten", "Live-Scanner 4.8: Einmal je Kameraposition ausrichten. Das Kamerabild friert ein, die Kamera bleibt an; die Kamera-Auswahl bleibt oben sichtbar. Vier Punkte antippen (20 oben, 6 rechts, 3 unten, 11 links), Kalibrierung speichern, danach das leere Board aufnehmen. Die gesetzten Marken sind nummeriert, der nächste Punkt wird in der Statuszeile genannt; die Einrichtung wird pro Kamera gespeichert."),
+    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.8: „Live-Scanner starten“ als Hauptknopf, „Foto scannen“ als Rückfallebene, Status „Handy-Kamera ist bereit“, Einrichtung und Referenz. Der Hinweis erklärt: Sind mehrere Kameras da, wählst du sie im Scanner; die Einrichtung wird je Kamera gespeichert, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Foto-Weg, Kamera-Test, Referenz und Zurücksetzen bleiben als zweiter Weg erhalten."),
     ("kategorie-training", "Trainingsspiele", "121, Around the Clock, Bob's 27, Catch 40, Shanghai und der Aufwärm-Timer – allein, mit Bots oder Freunden."),
     ("kategorie-gruppe", "Gruppenspiele", "Elimination, Killer, Shanghai und X01 Teams – eigene Partyspiele für mehrere Spieler."),
     ("setup", "Spiel vorbereiten", "X01 mit Anna und Bot Mittel: kompaktere Spielerzeilen mit Avatar, Name, Wurfreihenfolge und großer Zahl rechts (501/BOT), einklappbarer Bot-Katalog („Anzeigen“), Regeln mit ruhigen weißen Schaltern (AN/AUS), Wurfbild-Aufzeichnung, Elo, Dart-Set, Geist-Leg und großem rotem Spiel-starten-Knopf. Bot-Box und unnötige Rahmen sind entfernt, die Innenabstände auf eine klare Skala gebracht; Handicap-Felder stehen auf dem Handy untereinander in voller Breite."),
@@ -240,7 +240,7 @@ def main() -> None:
     </div>
     <div class="meta">
       <a class="pill" href="vergleich-4-1/index.html" style="text-decoration:none;color:inherit">Vorher/Nachher 4.0 → 4.1</a>
-      <span class="pill">FlightBull · Version 4.7</span>
+      <span class="pill">FlightBull · Version 4.8</span>
       <span class="pill">{seiten_anzahl} Screenshots</span>
     </div>
   </div>
@@ -262,7 +262,7 @@ def main() -> None:
 
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" aria-label="Design wählen">
-      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.7</em></button>
+      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.8</em></button>
     </div>
   </div>
 
@@ -270,9 +270,9 @@ def main() -> None:
     <article class="panel" id="panel-{DESIGN}">
       <div class="panel-kopf">
         <div>
-          <p class="ueber">FlightBull · Version 4.7</p>
+          <p class="ueber">FlightBull · Version 4.8</p>
           <h2>FlightBull <span>Schwarz / Weiß / Rot</span></h2>
-          <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Tages-Checkout und Wrapped sind ruhig gruppiert, Auto-Scoring per Kamera bleibt erreichbar; auf dem Handy läuft der Live-Scanner direkt in der App mit Rückkamera, automatischer Eintragung ruhiger Darts und Prüfpanel für unsichere Treffer.</p>
+          <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Tages-Checkout und Wrapped sind ruhig gruppiert, Auto-Scoring per Kamera bleibt erreichbar: Der Live-Scanner ist der empfohlene Hauptweg für Laptop-Webcam, USB-Webcam und Handy-Kamera mit Kamera-Auswahl und Einrichtung je Kamera; der Python-Scorer-Dienst bleibt als optionaler zweiter Weg. Auf dem Handy läuft der Live-Scanner direkt in der App mit automatischer Eintragung ruhiger Darts und Prüfpanel für unsichere Treffer.</p>
         </div>
         <span class="panel-swatches" aria-hidden="true"><i style="background:#08090a"></i><i style="background:#f4f5f7"></i><i style="background:#e63e4a"></i></span>
       </div>

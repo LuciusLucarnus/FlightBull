@@ -15,10 +15,12 @@ import copy
 import ctypes
 import datetime
 import gzip
+import hashlib
 import json
 import os
 import random
 import secrets
+import shutil
 import socket
 import sys
 import threading
@@ -54,7 +56,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.7"
+VERSION = "4.8"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -511,9 +513,54 @@ class Kamera:
 KAM = Kamera()
 
 
-def kalibrierung_laden():
+def geraet_id(geraet) -> str:
+    if isinstance(geraet, dict):
+        roh = geraet.get("id")
+    else:
+        roh = geraet
+    if roh is None:
+        return ""
+    return str(roh).strip()[:200]
+
+
+def geraet_name(geraet) -> str:
+    if isinstance(geraet, dict):
+        return str(geraet.get("name") or "").strip()[:120]
+    return ""
+
+
+def geraet_info(geraet):
+    gid = geraet_id(geraet)
+    if not gid:
+        return None
+    return {"id": gid, "name": geraet_name(geraet)}
+
+
+def geraet_pfade(geraet):
+    gid = geraet_id(geraet)
+    if not gid:
+        return None
+    kennung = hashlib.sha256(gid.encode("utf-8")).hexdigest()[:24]
+    ordner = KAMERA / "geraete" / kennung
+    return {
+        "ordner": ordner,
+        "kalibrierung": ordner / "kalibrierung.json",
+        "referenz": ordner / "referenz.jpg",
+        "referenz_info": ordner / "referenz.json",
+        "markiert": ordner / "kalibrierung.jpg",
+    }
+
+
+def geraet_vorhanden() -> bool:
     try:
-        obj = json.loads(KALIBRIERUNG.read_text(encoding="utf-8"))
+        return any((KAMERA / "geraete").glob("*/kalibrierung.json"))
+    except Exception:
+        return False
+
+
+def _kalibrierung_lesen(pfad):
+    try:
+        obj = json.loads(pfad.read_text(encoding="utf-8"))
         H = np.array(obj["H"], dtype=np.float64)
         if H.shape != (3, 3):
             return None, None
@@ -522,29 +569,104 @@ def kalibrierung_laden():
         return None, None
 
 
-def referenz_laden():
+def kalibrierung_laden(geraet=None):
+    pfade = geraet_pfade(geraet)
+    if pfade:
+        if pfade["kalibrierung"].exists():
+            H, obj = _kalibrierung_lesen(pfade["kalibrierung"])
+            if H is not None:
+                return H, obj
+        if not geraet_vorhanden():
+            return _kalibrierung_lesen(KALIBRIERUNG)
+        return None, None
+    return _kalibrierung_lesen(KALIBRIERUNG)
+
+
+def _referenz_lesen(pfad):
     try:
-        if not REFERENZ.exists():
+        if not pfad.exists():
             return None
-        img = cv2.imread(str(REFERENZ))
-        return img
+        return cv2.imread(str(pfad))
     except Exception:
         return None
 
 
-def referenz_datum() -> str:
+def referenz_laden(geraet=None):
+    pfade = geraet_pfade(geraet)
+    if pfade:
+        if pfade["referenz"].exists():
+            return _referenz_lesen(pfade["referenz"])
+        if not geraet_vorhanden():
+            return _referenz_lesen(REFERENZ)
+        return None
+    return _referenz_lesen(REFERENZ)
+
+
+def _referenz_datum_aus(pfad) -> str:
     try:
-        return json.loads(REFERENZ_INFO.read_text(encoding="utf-8")).get("zeit", "")
+        return json.loads(pfad.read_text(encoding="utf-8")).get("zeit", "")
     except Exception:
         return ""
 
 
-def kamera_status() -> dict:
+def referenz_datum(geraet=None) -> str:
+    pfade = geraet_pfade(geraet)
+    if pfade:
+        if pfade["referenz_info"].exists():
+            return _referenz_datum_aus(pfade["referenz_info"])
+        if not geraet_vorhanden():
+            return _referenz_datum_aus(REFERENZ_INFO)
+        return ""
+    return _referenz_datum_aus(REFERENZ_INFO)
+
+
+def geraet_alt_uebernehmen(geraet) -> None:
+    """Übernimmt eine alte globale Einrichtung einmalig für die erste gewählte Kamera."""
+    pfade = geraet_pfade(geraet)
+    if not pfade or geraet_vorhanden():
+        return
+    H, info = _kalibrierung_lesen(KALIBRIERUNG)
+    if H is None:
+        return
+    gi = geraet_info(geraet) or {"id": geraet_id(geraet), "name": ""}
+    alt_gi = (info or {}).get("geraet") if isinstance(info, dict) else None
+    if not gi.get("name") and isinstance(alt_gi, dict):
+        gi["name"] = str(alt_gi.get("name") or "")
+    try:
+        pfade["ordner"].mkdir(parents=True, exist_ok=True)
+        neu = dict(info or {})
+        neu["geraet"] = gi
+        atomar_schreiben(pfade["kalibrierung"], json.dumps(neu, ensure_ascii=False, indent=1))
+        ref = _referenz_lesen(REFERENZ)
+        if ref is not None:
+            cv2.imwrite(str(pfade["referenz"]), ref)
+            ri = {}
+            try:
+                geladen = json.loads(REFERENZ_INFO.read_text(encoding="utf-8"))
+                if isinstance(geladen, dict):
+                    ri = dict(geladen)
+            except Exception:
+                ri = {}
+            ri["geraet"] = gi
+            atomar_schreiben(pfade["referenz_info"], json.dumps(ri, ensure_ascii=False))
+        atomar_schreiben(KALIBRIERUNG, json.dumps(neu, ensure_ascii=False, indent=1))
+    except Exception:
+        pass
+
+
+def kamera_status(geraet=None) -> dict:
     s = KAM.status()
-    H, info = kalibrierung_laden() if KAMERA_MODUL else (None, None)
+    H, info = kalibrierung_laden(geraet) if KAMERA_MODUL else (None, None)
     s["kalibriert"] = H is not None
     s["kalibrierung"] = (info or {}).get("zeit", "")
-    s["referenz"] = referenz_datum()
+    s["referenz"] = referenz_datum(geraet)
+    gid = geraet_id(geraet)
+    if gid:
+        alt_gi = (info or {}).get("geraet") if isinstance(info, dict) else None
+        s["geraet"] = {
+            "id": gid,
+            "name": geraet_name(geraet) or (str(alt_gi.get("name") or "") if isinstance(alt_gi, dict) else ""),
+        }
     return s
 
 
@@ -1717,11 +1839,16 @@ class Handler(BaseHTTPRequestHandler):
             if not KAMERA_MODUL:
                 self._fehler("Die Kamera-Auswertung ist nicht verfügbar.", 503)
                 return
-            H, info = kalibrierung_laden()
+            q = parse_qs(urlparse(self.path).query)
+            geraet_roh = (q.get("geraet") or [""])[0]
+            gi = {"id": geraet_roh, "name": ""} if geraet_roh else None
+            if gi:
+                geraet_alt_uebernehmen(gi)
+            H, info = kalibrierung_laden(gi)
             if H is None:
                 self._fehler("Das Board ist noch nicht eingerichtet.")
                 return
-            referenz = referenz_laden()
+            referenz = referenz_laden(gi)
             if referenz is None:
                 self._fehler("Es gibt noch keine Referenz vom leeren Board.")
                 return
@@ -1734,20 +1861,32 @@ class Handler(BaseHTTPRequestHandler):
                 self._fehler("Die Referenz konnte nicht gelesen werden.", 500)
                 return
             hoehe, breite = referenz.shape[:2]
-            self._json({
+            antwort = {
                 "ok": True,
                 "H": H.tolist(),
                 "aufloesung": (info or {}).get("aufloesung"),
                 "kalibrierung": (info or {}).get("zeit", ""),
                 "referenz": {
                     "bild": daten_url,
-                    "zeit": referenz_datum(),
+                    "zeit": referenz_datum(gi),
                     "aufloesung": [breite, hoehe],
                 },
-            })
+            }
+            if gi:
+                alt_gi = (info or {}).get("geraet") if isinstance(info, dict) else None
+                antwort["geraet"] = {
+                    "id": gi["id"],
+                    "name": (str(alt_gi.get("name") or "") if isinstance(alt_gi, dict) else ""),
+                }
+            self._json(antwort)
             return
         if pfad == "/api/kamera/status":
-            self._json(kamera_status())
+            q = parse_qs(urlparse(self.path).query)
+            geraet_roh = (q.get("geraet") or [""])[0]
+            gi = {"id": geraet_roh, "name": ""} if geraet_roh else None
+            if gi:
+                geraet_alt_uebernehmen(gi)
+            self._json(kamera_status(gi))
             return
         if pfad == "/api/kamera/letzte":
             if LETZTES_BILD.exists():
@@ -2013,13 +2152,34 @@ class Handler(BaseHTTPRequestHandler):
                 self._fehler(fehler_bild or "Kein Kamerabild.", 503)
                 return
             hoehe, breite = bild.shape[:2]
+            gi = geraet_info(obj.get("geraet"))
             info = {
                 "H": H.tolist(),
                 "punkte": punkte,
                 "zeit": datetime.datetime.now().isoformat(timespec="seconds"),
                 "aufloesung": [breite, hoehe],
             }
-            atomar_schreiben(KALIBRIERUNG, json.dumps(info, ensure_ascii=False, indent=1))
+            if gi:
+                info["geraet"] = gi
+            pfade = geraet_pfade(gi)
+            try:
+                if pfade:
+                    pfade["ordner"].mkdir(parents=True, exist_ok=True)
+                    atomar_schreiben(pfade["kalibrierung"], json.dumps(info, ensure_ascii=False, indent=1))
+                    for p in (pfade["referenz"], pfade["referenz_info"], pfade["markiert"]):
+                        try:
+                            p.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                atomar_schreiben(KALIBRIERUNG, json.dumps(info, ensure_ascii=False, indent=1))
+                for p in (REFERENZ, REFERENZ_INFO):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+            except Exception as e:
+                self._fehler("Die Kalibrierung konnte nicht gespeichert werden: %s" % e, 500)
+                return
             try:
                 markiert = bild.copy()
                 for i, (x, y) in enumerate(punkte):
@@ -2027,9 +2187,11 @@ class Handler(BaseHTTPRequestHandler):
                     cv2.putText(markiert, str(i + 1), (int(x) + 9, int(y) - 9),
                                 cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 215, 255), 2)
                 cv2.imwrite(str(KAMERA / "kalibrierung.jpg"), markiert)
+                if pfade:
+                    cv2.imwrite(str(pfade["markiert"]), markiert)
             except Exception:
                 pass
-            self._json({"ok": True, "kamera": kamera_status()})
+            self._json({"ok": True, "kamera": kamera_status(gi), "geraet": gi})
             return
 
         if pfad == "/api/kamera/referenz":
@@ -2041,6 +2203,9 @@ class Handler(BaseHTTPRequestHandler):
                         obj = roh_obj
                 except Exception:
                     obj = {}
+            gi = geraet_info(obj.get("geraet"))
+            if gi:
+                geraet_alt_uebernehmen(gi)
             if obj.get("bild"):
                 bild, fehler = bild_aus_daten(obj.get("bild"))
             else:
@@ -2048,32 +2213,83 @@ class Handler(BaseHTTPRequestHandler):
             if bild is None:
                 self._fehler(fehler or "Kein Kamerabild.", 503)
                 return
-            H, _ = kalibrierung_laden()
+            H, _ = kalibrierung_laden(gi)
             if H is None:
                 self._fehler("Bitte zuerst das Board einrichten (vier Punkte tippen).")
                 return
+            info = {"zeit": datetime.datetime.now().isoformat(timespec="seconds")}
+            if gi:
+                info["geraet"] = gi
+            pfade = geraet_pfade(gi)
             try:
+                if pfade:
+                    pfade["ordner"].mkdir(parents=True, exist_ok=True)
+                    cv2.imwrite(str(pfade["referenz"]), bild)
+                    atomar_schreiben(pfade["referenz_info"], json.dumps(info, ensure_ascii=False))
                 cv2.imwrite(str(REFERENZ), bild)
-                atomar_schreiben(
-                    REFERENZ_INFO,
-                    json.dumps(
-                        {"zeit": datetime.datetime.now().isoformat(timespec="seconds")},
-                        ensure_ascii=False,
-                    ),
-                )
+                atomar_schreiben(REFERENZ_INFO, json.dumps(info, ensure_ascii=False))
             except Exception as e:
                 self._fehler("Die Referenz konnte nicht gespeichert werden: %s" % e, 500)
                 return
-            self._json({"ok": True, "kamera": kamera_status()})
+            self._json({"ok": True, "kamera": kamera_status(gi), "geraet": gi})
             return
 
         if pfad == "/api/kamera/zuruecksetzen":
-            for p in (KALIBRIERUNG, REFERENZ, REFERENZ_INFO, LETZTES_BILD, KAMERA / "kalibrierung.jpg"):
+            obj = {}
+            if getattr(self, "_roh", None):
+                try:
+                    roh_obj, _ = self._body_json()
+                    if isinstance(roh_obj, dict):
+                        obj = roh_obj
+                except Exception:
+                    obj = {}
+            gi = geraet_info(obj.get("geraet"))
+            gid = gi["id"] if gi else ""
+            if gid:
+                pfade = geraet_pfade(gi)
+                if pfade:
+                    for p in (pfade["kalibrierung"], pfade["referenz"], pfade["referenz_info"], pfade["markiert"]):
+                        try:
+                            p.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+                    try:
+                        if pfade["ordner"].is_dir() and not any(pfade["ordner"].iterdir()):
+                            pfade["ordner"].rmdir()
+                    except Exception:
+                        pass
+                legacy_info = {}
+                try:
+                    if KALIBRIERUNG.exists():
+                        geladen = json.loads(KALIBRIERUNG.read_text(encoding="utf-8"))
+                        if isinstance(geladen, dict):
+                            legacy_info = geladen
+                except Exception:
+                    legacy_info = {}
+                alt_gi = legacy_info.get("geraet") if isinstance(legacy_info, dict) else None
+                legacy_id = str(alt_gi.get("id") or "") if isinstance(alt_gi, dict) else ""
+                if not legacy_id or legacy_id == gid or not geraet_vorhanden():
+                    for p in (KALIBRIERUNG, REFERENZ, REFERENZ_INFO):
+                        try:
+                            p.unlink(missing_ok=True)
+                        except Exception:
+                            pass
+            else:
+                for p in (KALIBRIERUNG, REFERENZ, REFERENZ_INFO, LETZTES_BILD, KAMERA / "kalibrierung.jpg"):
+                    try:
+                        p.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+                try:
+                    shutil.rmtree(KAMERA / "geraete", ignore_errors=True)
+                except Exception:
+                    pass
+            for p in (LETZTES_BILD, KAMERA / "kalibrierung.jpg"):
                 try:
                     p.unlink(missing_ok=True)
                 except Exception:
                     pass
-            self._json({"ok": True, "kamera": kamera_status()})
+            self._json({"ok": True, "kamera": kamera_status(gi), "geraet": gi})
             return
 
         if pfad == "/api/kamera/pruefen":
