@@ -1,7 +1,19 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.2) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.3) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.3
+
+Design- und Feinschliff-Runde ohne neue Funktionen und ohne entfernte Funktionen. Die App ist ruhiger und besser lesbar: kleine Beschriftungen sind jetzt mindestens 13 px groß und in normaler Schreibweise statt gesperrter Großbuchstaben, die untere Tab-Leiste ist 13 px hoch beschriftet, und Texte brechen auch auf schmalen Handys (360 px) nicht mehr mitten in Wörtern oder lassen einzelne Wörter allein stehen (z. B. Daily-Titel, „am Zug“, „Replay →“, Trainingsplan-Knöpfe). Wurfbild (zweispaltige Liste ohne Scrollen), Leg-Verlauf (lesbare Achsen, zweispaltige Chips), Verlauf (Score bleibt zusammen), Coach, Wetten, Botkarten, Ich (Kamera-Status und Set-Knöpfe einzeilig) und die Zuschauer-Anzeige sind aufgeräumt; Rot bleibt sparsamer Akzent, Logo und Dartboard-Farben sind unverändert.
+
+Dialoge haben jetzt einen 48 px hohen Griff über die volle Breite und einen 48 × 48 px großen X-Knopf; schließen geht weiter über Griff, X, Zurück, Escape, Tippen daneben oder den Schließen-Knopf. Die Live-Lobby schließt ohne Netzwerkfehler. Der Kamera-Scorer zeigt ohne Dienst genau einen klaren Hinweis, die Handeingabe bleibt immer möglich; im Server-/Browser-Betrieb läuft die Abfrage über den Server, in der Offline-App im WLAN fragt die App den Scorer direkt. Version 4.3 (versionCode 26).
+
+### Was du in 4.3 kurz prüfen kannst
+1. **Start, Verlauf, Statistik:** Daily-Titel und Scores ohne einzelne Wörter in der letzten Zeile; Wurfbild-Legende und Leg-Verlauf-Achsen lesbar.
+2. **Coach, Wetten, Botkarten, Ich:** Trainingsplan-Knöpfe einzeilig, „Offen“ nicht doppelt, Botkarten in normaler Schreibweise, Kamera-Status und Set-Knöpfe einzeilig.
+3. **Dialoge und Zuschauer:** Griff und X groß genug zum Tippen, Sheet bleibt über der Tab-Leiste; `/zuschauer` auch bei 360 px lesbar.
+4. **Live-Lobby und Scorer:** Lobby schließen → Gast landet ohne Fehlermeldung in der Online-Übersicht; Scorer ohne Dienst → ein Hinweis, Handeingabe funktioniert.
 
 ## Neu in Version 4.2
 

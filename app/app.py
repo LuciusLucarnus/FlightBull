@@ -53,7 +53,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.2"
+VERSION = "4.3"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -1601,7 +1601,12 @@ class Handler(BaseHTTPRequestHandler):
                         token = (parse_qs(self.path.split("?", 1)[1]).get("token") or [""])[0]
                     except Exception:
                         token = ""
-                self._online(live_raum_oeffnen(code, token))
+                daten, fehler, status = live_raum_oeffnen(code, token)
+                if status == 404 and token:
+                    # Bereits geschlossene Lobby: sauberer 200-Abschluss statt 404-Netzwerkzeile im Browser.
+                    self._online(({"geschlossen": True}, fehler, 200))
+                else:
+                    self._online((daten, fehler, status))
                 return
             self._online((None, "Nicht gefunden.", 404))
             return
@@ -1849,7 +1854,10 @@ class Handler(BaseHTTPRequestHandler):
                 if teile[1] == "beitreten":
                     self._online(live_beitreten(code, obj))
                 else:
-                    self._online(live_aktion(code, obj))
+                    ergebnis = live_aktion(code, obj)
+                    if ergebnis[2] == 404 and str(obj.get("token") or ""):
+                        ergebnis = ({"geschlossen": True}, ergebnis[1], 200)
+                    self._online(ergebnis)
                 return
             self._online((None, "Nicht gefunden.", 404))
             return

@@ -6,7 +6,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.2";
+  const VERSION = "4.3";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -1753,7 +1753,7 @@
       if (S.live !== l) return;
       l.abrufLaeuft = false;
       if (!a.ok) {
-        if (a.status === 404 || a.status === 403 || a.status === 410) {
+        if ((a.daten && a.daten.geschlossen) || a.status === 404 || a.status === 403 || a.status === 410) {
           liveBeendenLokal();
           toast(a.fehler || "Die Lobby wurde geschlossen.");
           render();
@@ -1812,7 +1812,10 @@
       const a = await onlineApi("live/" + encodeURIComponent(l.code) + "/aktion", body);
       if (S.live !== l) return;
       l.busy = false;
-      if (!a.ok) { toast(a.fehler || "Das hat nicht geklappt."); return; }
+      if (!a.ok) {
+        if (a.daten && a.daten.geschlossen) { liveBeendenLokal(); toast(a.fehler || "Die Lobby wurde geschlossen."); render(); return; }
+        toast(a.fehler || "Das hat nicht geklappt."); return;
+      }
       if (a.daten && a.daten.lobby) {
         liveUebernehmen(a.daten.lobby);
         render();
@@ -2522,7 +2525,7 @@
     const liste = sets.length
       ? '<ul class="set-liste">' + sets.map(function (s) {
           return '<li class="set-zeile"><span class="set-name">' + esc(s.name) + ' <span class="set-tag ' + s.art + '">' + (s.art === "leih" ? "Geliehen" : "Eigen") + '</span></span>' +
-            '<span class="set-knoepfe"><button type="button" class="knopf leise klein" data-aktion="set-art" data-wert="' + esc(s.id) + '">' + (s.art === "leih" ? "Als eigen markieren" : "Als geliehen markieren") + '</button>' +
+            '<span class="set-knoepfe"><button type="button" class="knopf leise klein" data-aktion="set-art" data-wert="' + esc(s.id) + '">' + (s.art === "leih" ? "Als eigen" : "Als geliehen") + '</button>' +
             '<button type="button" class="knopf leise klein" data-aktion="set-loeschen" data-wert="' + esc(s.id) + '">Löschen</button></span></li>';
         }).join("") + '</ul>'
       : '<p class="hinweis">Noch keine Sets angelegt.</p>';
@@ -4176,13 +4179,13 @@
     const artOpts = L.TAGESZIEL_ARTEN.map(function (a) {
       return '<option value="' + a.key + '"' + (a.key === tz.art ? " selected" : "") + '>' + esc(a.name) + '</option>';
     }).join("");
-    return '<div class="karte fb-motivation"><span class="fb-label">STREAK, TAGESZIEL &amp; WOCHENLIGA</span><h2>Dein täglicher Antrieb</h2>' +
+    return '<div class="karte fb-motivation"><span class="fb-label">Streak, Tagesziel &amp; Wochenliga</span><h2>Dein täglicher Antrieb</h2>' +
       '<p class="hinweis">Streak: ' + streak.aktuell + ' Tage in Folge (Best ' + streak.best + '). Ein Freeze schützt einmal pro Woche einen verpassten Tag und kostet ' + L.STREAK_FREEZE_KOSTEN + ' Coins.</p>' +
       (freeze.moeglich ? '<div class="knopfreihe"><button type="button" class="knopf gold klein" data-aktion="freeze-anwenden">Freeze für ' + esc(freeze.tag) + ' einsetzen (' + freeze.kosten + ' Coins)</button></div>' : '') +
       '<div class="fb-tagesziel-form">' +
-        '<label class="feld"><span class="fb-label">SPIELER</span><select id="tageszielSpieler" class="eingabe">' + spielerOpts + '</select></label>' +
-        '<label class="feld"><span class="fb-label">ZIEL-ART</span><select id="tageszielArt" class="eingabe">' + artOpts + '</select></label>' +
-        '<label class="feld"><span class="fb-label">ZIEL</span><input id="tageszielZiel" aria-label="Tagesziel in Spielen" class="eingabe" type="number" min="1" max="999" inputmode="numeric" value="' + tz.ziel + '"></label>' +
+        '<label class="feld"><span class="fb-label">Spieler</span><select id="tageszielSpieler" class="eingabe">' + spielerOpts + '</select></label>' +
+        '<label class="feld"><span class="fb-label">Ziel-Art</span><select id="tageszielArt" class="eingabe">' + artOpts + '</select></label>' +
+        '<label class="feld"><span class="fb-label">Ziel</span><input id="tageszielZiel" aria-label="Tagesziel in Spielen" class="eingabe" type="number" min="1" max="999" inputmode="numeric" value="' + tz.ziel + '"></label>' +
         '<button type="button" class="knopf gold" data-aktion="tagesziel-speichern">Speichern</button>' +
       '</div>' +
       '<div class="fb-tagesziel-quick">' + [["darts", 60, "60 Darts"], ["legs", 1, "1 Leg"], ["lektionen", 1, "1 Lektion"], ["aufgaben", 1, "1 Aufgabe"]].map(function (q) {
@@ -4790,6 +4793,14 @@
     modal('<p class="ueber">Rekorde teilen</p><h2>' + esc(spieler) + '</h2><pre class="fb-teilen-text">' + esc(text) + '</pre><div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="modal-zu">Schließen</button></div>', true, true);
   }
 
+  function kartenPosText(p) {
+    const s = String(p || "");
+    if (/^PROFI #/.test(s)) return "Profi #" + s.slice(7);
+    if (s === "HAUSMARKE") return "Hausmarke";
+    if (s === "TRAININGS-BOT") return "Trainings-Bot";
+    return s;
+  }
+
   function botKarteHtml(karte, frei, gross) {
     const cls = "bk-karte bk-" + karte.art + (frei ? " bk-frei" : " bk-gesperrt") + (gross ? " bk-gross" : "");
     const unter = [karte.land, karte.spitzname].filter(Boolean).join(" · ");
@@ -4798,25 +4809,25 @@
         return '<div class="bk-wert"><small>' + esc(w.label) + '</small><b>' + (frei ? esc(w.text) : "–") + '</b></div>';
       }).join("");
       return '<div class="' + cls + '">' +
-        '<div class="bk-kopf"><b class="bk-rating">' + karte.rating + '</b><span class="bk-pos">' + esc(karte.position) + '</span></div>' +
+        '<div class="bk-kopf"><b class="bk-rating">' + karte.rating + '</b><span class="bk-pos">' + esc(kartenPosText(karte.position)) + '</span></div>' +
         '<div class="bk-name">' + esc(karte.name) + '</div>' +
         '<div class="bk-sub">' + esc(unter || karte.artName) + '</div>' +
         '<div class="bk-werte">' + werte + '</div>' +
-        '<div class="bk-fuss">' + (frei ? 'FREIGESCHALTET' + (karte.quelle ? ' · ' + esc(karte.quelle) : '') : 'GESPERRT · Schlage ' + esc(karte.name) + ' in einem Leg') + '</div>' +
+        '<div class="bk-fuss">' + (frei ? 'Freigeschaltet' + (karte.quelle ? ' · ' + esc(karte.quelle) : '') : 'Gesperrt · Schlage ' + esc(karte.name) + ' in einem Leg') + '</div>' +
         (karte.profil ? '<p class="bk-profil">' + esc(karte.profil) + '</p>' : '') +
         (karte.naeherung ? '<p class="bk-hinweis">≈ ' + esc(karte.naeherungHinweis || 'Werte aus Elo und Doppelstärke geschätzt') + '</p>' : '') +
         '<p class="bk-elo">Elo ' + karte.elo + ' · ' + esc(karte.artName) + (karte.stufeName ? ' · ' + esc(karte.stufeName) : '') + '</p>' +
       '</div>';
     }
     const kurz = karte.werte.slice(0, 3).map(function (w) {
-      return '<span><small>' + esc(w.label.split("-")[0].toUpperCase()) + '</small><b>' + (frei ? esc(w.text) : "–") + '</b></span>';
+      return '<span><small>' + esc(w.label.split("-")[0]) + '</small><b>' + (frei ? esc(w.text) : "–") + '</b></span>';
     }).join("");
     return '<button type="button" class="' + cls + '" data-aktion="karte-oeffnen" data-wert="' + esc(karte.id) + '" aria-label="' + esc(karte.name + (frei ? " – Karte ansehen" : " – gesperrt, Karte ansehen")) + '">' +
-      '<span class="bk-kopf"><b class="bk-rating">' + karte.rating + '</b><span class="bk-pos">' + esc(karte.position) + '</span></span>' +
+      '<span class="bk-kopf"><b class="bk-rating">' + karte.rating + '</b><span class="bk-pos">' + esc(kartenPosText(karte.position)) + '</span></span>' +
       '<span class="bk-name">' + esc(karte.name) + '</span>' +
       '<span class="bk-sub">' + esc(unter || karte.artName) + '</span>' +
       '<span class="bk-kurz">' + kurz + '</span>' +
-      '<span class="bk-fuss">' + (frei ? 'FREIGESCHALTET' : 'GESPERRT') + '</span>' +
+      '<span class="bk-fuss">' + (frei ? 'Freigeschaltet' : 'Gesperrt') + '</span>' +
     '</button>';
   }
 
@@ -5074,6 +5085,7 @@
           '<button type="button" class="knopf leise" data-aktion="scorer-trennen">Trennen</button>' +
         '</div>' +
         '<p class="scorer-meldung" id="scorerMeldung" data-art="' + esc(sc.meldungArt || "") + '">' + esc(sc.meldung || "") + '</p>' +
+        (!verb ? '<p class="scorer-ohne-hinweis">Ohne Scorer bleibt die Handeingabe möglich – du kannst jedes Spiel normal von Hand eintragen.</p>' : '') +
       '</div>' +
       '<div class="scorer-raster">' +
         '<div class="karte scorer-schritt">' +
@@ -5837,6 +5849,13 @@
     return !LOKAL && !!S.api && typeof location !== "undefined" && /^https?:$/.test(location.protocol);
   }
 
+  function scorerFehlerText(e) {
+    const msg = e && e.message ? String(e.message) : "";
+    if (e && e.name === "AbortError") return "Scorer antwortet nicht.";
+    if (!msg || /failed to fetch|networkerror|load failed|network request failed/i.test(msg)) return "Scorer nicht erreichbar.";
+    return msg;
+  }
+
   async function scorerApi(pfad, opt) {
     opt = opt || {};
     const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
@@ -5871,6 +5890,8 @@
       try { obj = await r.json(); } catch (e) {}
       if (!r.ok) throw new Error((obj && obj.fehler) || ("HTTP " + r.status));
       return obj || {};
+    } catch (e) {
+      throw new Error(scorerFehlerText(e));
     } finally {
       if (timer) clearTimeout(timer);
     }
@@ -6005,7 +6026,7 @@
       S.scorer.meldung = "Kalibriert" + fehler + ".";
       S.scorer.meldungArt = "ok";
     } catch (e) {
-      S.scorer.meldung = "Kalibrierung fehlgeschlagen: " + e.message;
+      S.scorer.meldung = "Kalibrierung fehlgeschlagen: " + scorerFehlerText(e);
       S.scorer.meldungArt = "fehler";
     }
     S.scorer.busy = false;
@@ -6023,7 +6044,7 @@
       S.scorer.meldung = "Referenz vom leeren Board aufgenommen.";
       S.scorer.meldungArt = "ok";
     } catch (e) {
-      S.scorer.meldung = "Referenz fehlgeschlagen: " + e.message;
+      S.scorer.meldung = "Referenz fehlgeschlagen: " + scorerFehlerText(e);
       S.scorer.meldungArt = "fehler";
     }
     S.scorer.busy = false;
@@ -6049,7 +6070,7 @@
         S.scorer.meldungArt = "ok";
       }
     } catch (e) {
-      S.scorer.meldung = "Testwurf fehlgeschlagen: " + e.message;
+      S.scorer.meldung = "Testwurf fehlgeschlagen: " + scorerFehlerText(e);
       S.scorer.meldungArt = "fehler";
     }
     S.scorer.busy = false;
@@ -6067,7 +6088,7 @@
       S.scorer.meldung = "Messwerte geladen (synthetisch).";
       S.scorer.meldungArt = "ok";
     } catch (e) {
-      S.scorer.meldung = "Messwerte konnten nicht geladen werden: " + e.message;
+      S.scorer.meldung = "Messwerte konnten nicht geladen werden: " + scorerFehlerText(e);
       S.scorer.meldungArt = "fehler";
     }
     S.scorer.busy = false;
@@ -6091,7 +6112,7 @@
         }
       } else {
         r = await fetch(scorerUrl() + "/api/vorschau?t=" + Date.now(), { cache: "no-store" });
-        if (!r.ok) throw new Error("HTTP " + r.status);
+        if (!r.ok) throw new Error("Vorschau nicht verfügbar.");
       }
       const blob = await r.blob();
       if (S.scorer.vorschauUrl) { try { URL.revokeObjectURL(S.scorer.vorschauUrl); } catch (e) {} }
@@ -6099,7 +6120,7 @@
       S.scorer.meldung = "Kamera-Standbild geladen" + (S.scorer.info && S.scorer.info.simuliert ? " (Simulation)." : ".");
       S.scorer.meldungArt = "ok";
     } catch (e) {
-      S.scorer.meldung = "Vorschau nicht verfügbar: " + e.message;
+      S.scorer.meldung = "Vorschau nicht verfügbar: " + scorerFehlerText(e);
       S.scorer.meldungArt = "fehler";
     }
     S.scorer.busy = false;
@@ -6164,6 +6185,8 @@
     const verb = S.scorer.status === "verbunden";
     const p = spiel.spieler[spiel.aktiv];
     const hinweis = S.scorer.hinweis || (!verb ? "Scorer getrennt – manuelle Eingabe bleibt möglich." : "");
+    const meldung = S.scorer.meldung || "";
+    const hinweisText = hinweis && hinweis !== meldung ? hinweis : "";
     return '<div class="scorer-panel ' + (verb ? "ist-verbunden" : "ist-getrennt") + '">' +
       '<div class="scorer-panel-kopf">' +
         '<span class="scorer-punkt" data-scorer-punkt data-zustand="' + esc(S.scorer.status) + '"></span>' +
@@ -6172,8 +6195,8 @@
         '<span class="scorer-panel-text" data-scorer-text>' + esc(S.scorer.text || "") + '</span>' +
         '<button type="button" class="knopf leise klein" data-aktion="scorer-verbinden">' + (verb ? "Neu verbinden" : "Verbinden") + '</button>' +
       '</div>' +
-      (S.scorer.meldung ? '<p class="scorer-panel-meldung" data-art="' + esc(S.scorer.meldungArt || "") + '">' + esc(S.scorer.meldung) + '</p>' : "") +
-      (hinweis ? '<p class="scorer-panel-hinweis">' + esc(hinweis) + '</p>' : "") +
+      (meldung ? '<p class="scorer-panel-meldung" data-art="' + esc(S.scorer.meldungArt || "") + '">' + esc(meldung) + '</p>' : "") +
+      (hinweisText ? '<p class="scorer-panel-hinweis">' + esc(hinweisText) + '</p>' : "") +
       '<p class="scorer-panel-tipp">' + (p && p.bot ? "Bot ist am Zug – Würfe werden automatisch gespielt." : "Wirf aufs Board. Erkannte Treffer werden automatisch eingetragen. Nicht erkannt? Dann tippe den Wurf unten von Hand ein.") + '</p>' +
     '</div>';
   }
@@ -7634,13 +7657,13 @@
         return "";
       }).filter(Boolean).join(" · ");
       const legs = g.spieler.map(function (p) { return p.legs || 0; }).join(" : ");
-      const siegText = g.sieger ? esc(g.sieger) + " gewinnt" + (g.modus !== "x01-teams" ? " · " + legs : "") : "Ohne Sieger";
+      const siegText = g.sieger ? esc(g.sieger) + " gewinnt" + (g.modus !== "x01-teams" ? ' · <span class="sieger-score">' + legs + '</span>' : "") : "Ohne Sieger";
       const hatLog = Array.isArray(g.aufnahmenLog) && g.aufnahmenLog.length > 0;
       return '<button type="button" class="verlauf-zeile replay-zeile" data-aktion="replay-oeffnen" data-wert="' + esc(g.id) + '">' +
         '<span class="wer"><strong>' + esc(L.modusName(g)) + " · " + esc(namen) + '</strong>' +
         '<small class="hinweis">' + datum(g.beendet) + (g.turnier ? " · " + esc(g.turnier.name) : "") + (g.einstellungen && g.einstellungen.handicap ? " · Handicap" : "") + (g.elo === false ? " · Unrated" : "") + " · " + (hatLog ? "Replay verfügbar" : "Kein Wurf-Log") + '</small>' +
         (avgs ? '<small class="verlauf-avgs">Ø ' + avgs + '</small>' : "") + '</span>' +
-        '<span class="sieger"><span class="sieger-text">' + (g.sieger ? ICONS.pokal + " " : "") + siegText + '</span><small class="replay-oeffnen-text">' + (hatLog ? "Replay öffnen →" : "Details ansehen →") + '</small></span></button>';
+        '<span class="sieger"><span class="sieger-text">' + (g.sieger ? ICONS.pokal + " " : "") + siegText + '</span><small class="replay-oeffnen-text">' + (hatLog ? "Replay →" : "Details →") + '</small></span></button>';
     }).join("");
     return '<section class="verlauf"><div class="hero"><p class="ueber">Gespielte Spiele</p><h1>Replay &amp; Verlauf</h1>' +
       '<p class="unter">' + verlauf.length + (verlauf.length === 1 ? " Spiel" : " Spiele") + ' gespeichert. Öffne ein Spiel und gehe die Würfe vor, zurück oder im Autoplay durch.</p></div>' +
@@ -8248,7 +8271,7 @@
     setOpt.push({ wert: "__ohne", text: "Ohne Dart-Set" });
     const gegnerOpt = gegner.map(function (n) { return { wert: n, text: n }; });
     const filterHtml = '<div class="karte stat-filter">' +
-      '<div class="stat-filter-kopf"><div><span class="fb-label">FILTER</span><h2>Erweiterte Statistik</h2></div>' +
+      '<div class="stat-filter-kopf"><div><span class="fb-label">Filter</span><h2>Erweiterte Statistik</h2></div>' +
         '<span class="stat-filter-spieler">' + esc(f.spieler) + botTag(f.spieler) + '</span></div>' +
       '<div class="filter-raster stat-filter-raster">' +
         '<label class="filter-feld"><span>Spieler</span><select id="statSpieler" class="eingabe">' + opts(namen.map(function (n) { return { wert: n, text: n }; }), f.spieler, "") + '</select></label>' +
@@ -8412,8 +8435,8 @@
       '<p class="unter">Elo wie im Schach und alle Zahlen aus dem Verlauf. Der Schnitt und die Finishes zählen nur bei 301 und 501.</p>' +
       '<p class="hero-meta">' + verlauf.length + (verlauf.length === 1 ? " Spiel" : " Spiele") + ' im Verlauf</p></div>' +
       statistikTopHtml(verlauf) +
-      '<h2 class="abschnitt-titel">Wurfbild</h2>' + wurfbildKarteHtml() +
-      '<h2 class="abschnitt-titel">Leg-Verlauf</h2>' + legKarteHtml() +
+      wurfbildKarteHtml() +
+      legKarteHtml() +
       eloKarteHtml() +
       eloVerlaufKarteHtml() +
       h2hKarteHtml() +
@@ -8710,12 +8733,12 @@
       const er = f.erledigt[it.id];
       const knopfText = it.modus === "clock-doppel" ? "Doppel-Training" : it.modus === "clock" ? "Around the Clock" : it.modus === "catch40" ? "Catch 40" : it.modus === "training121" ? "121" : (L.MODUS_NAME[it.modus] || "Spiel");
       return '<div class="fb-plan-item' + (er ? " erledigt" : "") + '">' +
-        '<div class="fb-plan-item-kopf"><span class="fb-plan-art art-' + esc(it.art) + '">' + esc(it.label) + '</span><b>' + esc(it.titel) + '</b>' + (er ? '<span class="fb-plan-haken">✓ erledigt</span>' : "") + '</div>' +
+        '<div class="fb-plan-item-kopf"><span class="fb-plan-art art-' + esc(it.art) + '">' + esc(String(it.label || "").charAt(0) + String(it.label || "").slice(1).toLowerCase()) + '</span><b>' + esc(it.titel) + '</b>' + (er ? '<span class="fb-plan-haken">✓ erledigt</span>' : "") + '</div>' +
         '<p class="fb-plan-grund">' + esc(it.grund) + '</p>' +
         '<p class="fb-plan-uebung">' + esc(it.uebung) + '</p>' +
         '<div class="fb-plan-aktionen">' +
-          '<button type="button" class="knopf klein" data-aktion="plan-spiel" data-wert="' + esc(it.modus) + '">' + esc(knopfText) + ' starten</button>' +
-          '<button type="button" class="knopf leise klein' + (er ? " an" : "") + '" data-aktion="plan-erledigt" data-wert="' + esc(it.id) + '" aria-pressed="' + !!er + '">' + (er ? "✓ Erledigt" : "Erledigt markieren") + '</button>' +
+          '<button type="button" class="knopf klein" data-aktion="plan-spiel" data-wert="' + esc(it.modus) + '" aria-label="' + esc(knopfText) + ' starten">Training starten</button>' +
+          '<button type="button" class="knopf leise klein' + (er ? " an" : "") + '" data-aktion="plan-erledigt" data-wert="' + esc(it.id) + '" aria-pressed="' + !!er + '">' + (er ? "✓ Erledigt" : "Erledigt") + '</button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -9066,7 +9089,7 @@
         const w = i < z.treffer.length ? (z.treffer[i] ? "treffer" : "fehl") : "";
         punkte += '<span class="coach-punkt ' + w + '">' + (i < z.treffer.length ? (z.treffer[i] ? "✓" : "✕") : (i + 1)) + '</span>';
       }
-      inhalt = '<div class="coach-ziel-zeile"><span class="fb-label">ZIEL</span><b>' + esc(zielText) + '</b></div>' +
+      inhalt = '<div class="coach-ziel-zeile"><span class="fb-label">Ziel</span><b>' + esc(zielText) + '</b></div>' +
         (schritt < total ? '<p class="coach-aktuell">Dart ' + (schritt + 1) + ' von ' + total + '</p>' : "") +
         '<div class="coach-punkte">' + punkte + '</div>' +
         '<div class="coach-buttons"><button type="button" class="knopf gold gross" data-aktion="coach-wurf" data-wert="1"' + (schritt >= total ? " disabled" : "") + '>Treffer</button>' +
@@ -9126,7 +9149,7 @@
       '<button type="button" class="zurueck" data-aktion="coach-paywall-zu" aria-label="Zurück">' + ICONS.zurueck + '</button>' +
       '<div class="setup-titel"><p class="ueber">FlightBull Pro</p><div class="titel-zeile"><h1>Alle Lektionen freischalten</h1></div>' +
       '<p class="unter">Pro öffnet alle ' + L.COACH_LEKTIONEN.length + ' Coach-Lektionen mit ihren Übungen.</p></div></div>' +
-      '<div class="karte coach-paywall-karte"><span class="fb-label">WAS PRO FREISCHALTET</span>' +
+      '<div class="karte coach-paywall-karte"><span class="fb-label">Was Pro freischaltet</span>' +
         '<h2>' + proLektionen.length + ' zusätzliche Lektionen in vier Stufen</h2>' +
         '<ul class="coach-pro-liste"><li><strong>Alle ' + L.COACH_LEKTIONEN.length + ' Lektionen:</strong> die 5 freien Grundlagen-Lektionen plus alle Pro-Lektionen.</li>' + listenHtml +
         '<li><strong>Direkt startbare Übungen:</strong> jede Lektion hat eine Übung, die du sofort ausführst und deren Ergebnis gespeichert wird.</li>' +
@@ -9393,7 +9416,7 @@
     }).join("");
     const heute = L.tagDatum(new Date());
     const bonusMoeglich = w.coins <= 0 && w.letzterBonus !== heute;
-    const duelHtml = '<div class="karte wett-duell-karte"><span class="fb-label">PROFI-BOT-DUELL</span><h2>Wette auf ein Duell zweier Profis</h2>' +
+    const duelHtml = '<div class="karte wett-duell-karte"><span class="fb-label">Profi-Bot-Duell</span><h2>Wette auf ein Duell zweier Profis</h2>' +
       '<p class="hinweis">Wähle zwei Profi-Bots. Das Duell wird auf 501 mit Double-Out automatisch gespielt. Du setzt vorher Coins auf einen der beiden. Die Werte der Profi-Bots beruhen auf öffentlichen Statistiken und sind Näherungen.</p>' +
       '<div class="wett-bot-wahl"><label class="filter-feld"><span>Profi-Bot A</span><select id="wettBotA" class="eingabe">' + botOpts(ws.botA) + '</select></label>' +
         '<span class="wett-vs">VS</span>' +
@@ -9413,13 +9436,13 @@
       '<p class="legende-klein">Kein Echtgeld: Die Coins sind reines Spielgeld und werden nur lokal gespeichert. Keine Auszahlung, kein Store-Kauf, kein Glücksspiel.</p>' +
     '</div>';
     const verlauf = w.verlauf || [];
-    const verlaufHtml = '<div class="karte wett-verlauf-karte"><div class="fb-label">WETTVERLAUF</div><h2>Deine Wetten</h2>' +
+    const verlaufHtml = '<div class="karte wett-verlauf-karte"><div class="fb-label">Wettverlauf</div><h2>Deine Wetten</h2>' +
       (verlauf.length ? '<div class="wett-verlauf">' + verlauf.slice(0, 40).map(function (x) {
         const status = x.status === "gewonnen" ? "gewonnen" : x.status === "verloren" ? "verloren" : "offen";
         const statusText = status === "gewonnen" ? "Gewonnen" : status === "verloren" ? "Verloren" : "Offen";
         const detail = status === "offen"
-          ? "Offen · mögliche Auszahlung " + (x.potenzial != null ? x.potenzial : Math.round(x.einsatz * x.quote)) + " Coins"
-          : (status === "gewonnen" ? "Auszahlung +" + x.auszahlung + " Coins · Netto +" + x.netto : "Auszahlung 0 Coins · Netto " + x.netto);
+          ? 'Mögliche Auszahlung <span class="wv-betrag">' + (x.potenzial != null ? x.potenzial : Math.round(x.einsatz * x.quote)) + ' Coins</span>'
+          : (status === "gewonnen" ? 'Auszahlung <span class="wv-betrag">+' + x.auszahlung + ' Coins</span> · Netto <span class="wv-betrag">+' + x.netto + '</span>' : 'Auszahlung <span class="wv-betrag">0 Coins</span> · Netto <span class="wv-betrag">' + x.netto + '</span>');
         return '<div class="wett-verlauf-zeile"><span class="wett-status ' + status + '">' + statusText + '</span>' +
           '<span class="wett-v-text"><strong>' + esc(x.spieler) + '</strong>' + (x.gegner ? " gegen " + esc(x.gegner) : "") + (x.modus ? " · " + esc(x.modus) : "") +
             '<small>' + esc(datum(x.datum, true)) + ' · Einsatz ' + x.einsatz + ' Coins · Quote ' + Number(x.quote).toFixed(2) + '</small></span>' +
@@ -9428,15 +9451,15 @@
     '</div>';
     return '<section class="wetten"><div class="hero"><p class="ueber">Wetten · nur Spielgeld</p><h1>Coins &amp; Quoten</h1>' +
       '<p class="unter">Setze Coins auf eigene Spiele zwischen Freunden, gegen Bots oder auf Profi-Bot-Duelle. Quoten entstehen aus der Elo-Stärke. Kein Echtgeld, keine echten Zahlungen, kein Glücksspiel.</p></div>' +
-      '<div class="karte wett-stand-karte"><div class="wett-stand"><span class="fb-label">DEIN COIN-STAND</span><b class="wett-coins-gross">' + w.coins + '</b><small>Coins · lokal auf diesem Gerät gespeichert</small></div>' +
+      '<div class="karte wett-stand-karte"><div class="wett-stand"><span class="fb-label">Dein Coin-Stand</span><b class="wett-coins-gross">' + w.coins + '</b><small>Coins · lokal auf diesem Gerät gespeichert</small></div>' +
         '<div class="wett-stand-regeln"><p><strong>So funktioniert es:</strong> Einsatz vor dem Spiel, Auszahlung nach dem Spiel (Einsatz × Quote bei Sieg, sonst 0). Du kannst nie mehr setzen, als du hast.</p>' +
         '<p class="legende-klein">Start: 100 Coins · Bei 0 Coins füllt ein täglicher Bonus von +' + L.WETT_BONUS + ' Coins einmal pro Tag wieder auf.' + (bonusMoeglich ? ' <button type="button" class="knopf gold klein" data-aktion="wett-bonus">Tagesbonus abholen</button>' : (w.coins <= 0 ? ' Heute wurde der Bonus schon abgeholt.' : '')) + '</p></div></div>' +
       duelHtml +
-      '<div class="karte wett-eigene-karte"><span class="fb-label">EIGENE SPIELE</span><h2>Wette auf dein eigenes Spiel</h2>' +
+      '<div class="karte wett-eigene-karte"><span class="fb-label">Eigene Spiele</span><h2>Wette auf dein eigenes Spiel</h2>' +
         '<p class="hinweis">Zwischen Freunden oder gegen Bots: Wähle im Spiel-Setup unter „Wett-Tool“ einen Spieler und einen Einsatz. Die Wette wird beim Spielstart abgezogen und nach dem Spiel automatisch abgerechnet.</p>' +
         '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="wett-zum-spiel">Zum Spiel-Setup</button></div></div>' +
       verlaufHtml +
-      '<div class="karte wett-regeln-karte"><span class="fb-label">REGELN</span><h2>Nur Coins – kein Echtgeld</h2><ul class="wett-regeln">' +
+      '<div class="karte wett-regeln-karte"><span class="fb-label">Regeln</span><h2>Nur Coins – kein Echtgeld</h2><ul class="wett-regeln">' +
         '<li>Coins sind reines Spielgeld ohne Geldwert. Es gibt keine Einzahlung, keine Auszahlung und keine Store-Käufe.</li>' +
         '<li>Quoten werden aus der Stärke (Elo) der Spieler berechnet: Stärkere haben eine niedrigere Quote, Außenseiter eine höhere.</li>' +
         '<li>Du kannst nicht mehr setzen, als dein Coin-Stand erlaubt. Einsätze sind ganze Coins ab 1.</li>' +
