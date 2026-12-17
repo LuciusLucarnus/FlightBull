@@ -1,7 +1,20 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.0) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.1) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
 
+
+## Neu in Version 4.1
+
+Design-Politur auf Basis der 4.0-Screenshots – nur Oberfläche, keine Funktion und keine Logik entfernt. Ruhigere Hierarchie mit klarer Hauptaktion und Hauptzahl, entboxte Kacheln und Zeilen, saubere Abstände, keine unglücklichen Umbrüche bei 360 px (z. B. „Double‑Out“), Labels in normaler Schrift statt gesperrter Mini-Großbuchstaben. Rot bleibt sparsamer Akzent: Zug-Ende, Bust, „Nicht gelöst“ und das Wrapped-Motto sind jetzt dunkel mit weißem Text statt roter Vollflächen. Dialoge kommen als Bottom-Sheet von unten, Scores ticken sanft, Tab- und Moduswechsel haben kurze Übergänge, Wurf/Undo/Zugende geben kurze Haptik (wo Android es hergibt) – `prefers-reduced-motion` schaltet alles ab. Im Spiel steht die große Restzahl rechts, einfache Pad-Tasten zeigen nur eine Zahl, breite Statistik-Tabellen werden auf dem Handy zu lesbaren Karten. Alle 7 Reiter, Safe-Areas, Logo-SVGs und Funktionen bleiben unverändert.
+
+### Was Lukas auf dem Handy prüfen soll
+1. **Startseite (390 und 360 px):** Kacheln, Fortschritt (Streak/Tagesziel nebeneinander, Wochenliga eigene Zeile), Daily Checkout, Wrapped – nichts gequetscht, kein Wort mitten umbrochen.
+2. **Laufendes Spiel:** aktive Karte „am Zug“ in Rot, große Restzahl rechts, Finish-Weg, Wurf-Fächer, „Aufnahme korrigieren“, Pad-Tasten (Einfach nur eine Zahl), Haptik bei Wurf/Undo spürbar, Zahlen-Tick bei Score-Änderung.
+3. **Zug-Ende / Bust / Nicht gelöst / Wrapped-Motto:** dunkler Screen, weißer WEITER-Balken mit rotem Ring, automatischer Weiterwechsel nach 4 Sekunden; Wrapped-Motto dunkel mit roter Oberkante.
+4. **Dialoge (z. B. Erklärung, Wochenliga, Einstellungen):** Sheet kommt von unten, Griff oben, Inhalt startet oben, Schließen gut erreichbar, unten sicher über der Systemleiste; auf Tablet/Desktop zentriert.
+5. **Statistik & Verlauf:** breite Tabellen als Karten ohne Abschneiden, KPI gut lesbar, Filter im Verlauf zweispaltig, Datum vollständig.
+6. **Botkarten, Coach, Turnier, Ich, Wetten:** ruhige Listen, 2×2-Filter, gesperrte Botkarten kompakt, Aktionen auf einer Linie, nichts unter 13 px.
+7. **System:** 3-Tasten- und Gesten-Navigation (Safe-Areas wie in 3.3), Zurück-Taste, Drehung, reduzierte Bewegung in den Android-Einstellungen (keine Animationen), Update über die alte Signatur.
 
 ## Neu in Version 4.0
 
