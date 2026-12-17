@@ -1,7 +1,18 @@
 # FlightBull – Anleitung
 
-FlightBull (Version 4.8) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und kann die Darts über einen Kamera-Scorer automatisch erkennen. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus und der Kamera-Scorer nutzen einen Server bzw. Dienst.
+FlightBull (Version 4.9) ist eine lokale App für Freunde und Familie. Sie zählt die Würfe, führt Turniere und erkennt Darts über den Live-Scanner automatisch. Alles bleibt auf deinem Gerät. Es gibt keine Anmeldung. Nur der optionale Online-Modus braucht später einen Server; die Kamera läuft direkt auf deinem Gerät.
 
+## Neu in Version 4.9
+
+Die Kamera kommt ohne Adresse aus: Auf der Live-Scanner-Seite und in den Einstellungen gibt es nur noch den einen klaren Weg mit kurzer Anleitung und **Live-Scanner starten**. Das Feld für einen Videolink, der Python-Scorer-Dienst mit Adresse, Verbindungstest, Kalibrierblatt, Testwurf, Standbild und Messwerten sowie die alten Kamera-Knöpfe sind aus der Oberfläche entfernt. Foto-Scannen bleibt als Rückfallebene. Die Erkennung, Pause/Weiter, Neu ausrichten, Kamera aus, Kamera-Wechsel und die Einrichtung je Kamera funktionieren unverändert.
+
+Auch Online zeigt keine Server-Adresse mehr: Statt der Karte **Online-Server** und der Zeile „Online-Server: … Ändern“ steht auf der Seite **Mit Freunden online** ein ruhiger Hinweis **Server noch nicht online** mit dem Satz, dass Online-Spiele kommen, sobald der Server läuft, und Offline normal weitergeht. Die Online-Knöpfe sind in diesem Zustand deaktiviert, damit keine Fehlermeldungen oder hängenden Ladezustände entstehen. Die Online-Logik bleibt vollständig erhalten. Die später benötigte Server-Adresse steht an einer einzigen Stelle: `ONLINE_SERVER_ADRESSE` in `app/web/ui.js` (siehe [HANDOFF.md](HANDOFF.md)). Version 4.9 (`versionCode 32`).
+
+### Was du in 4.9 kurz prüfen kannst
+1. **Kamera:** Startseite → **Live-Scanner** oder Einstellungen → **Live-Scanner**. Die Seite zeigt nur die kurze Anleitung und **Live-Scanner starten**; nirgends eine IP-Adresse, ein Videolink, Python-Dienst oder Kalibrierblatt. **Neu ausrichten** mit 20/6/3/11 und leerem Board funktioniert wie bisher.
+2. **Handy-Einstellungen:** Nur die Live-Scanner-Karte mit **Live-Scanner starten** und **Foto scannen**; keine alten Kamera-Knöpfe.
+3. **Online:** **Online spielen** wird nicht mehr zur Server-Adresse gefragt. Oben steht **Server noch nicht online**, Raum erstellen/Beitreten/Live-Lobby sind deaktiviert, Offline-Spielen läuft normal.
+4. **Am Handy spielen (optional):** Die WLAN-Adresse in den Einstellungen bleibt unverändert.
 
 ## Neu in Version 4.8
 
@@ -98,8 +109,8 @@ Ruhigeres, besser lesbares Design: Fließtext ab 16 px, nichts unter 13 px, jede
 - **Allein, mit Freunden oder gegen Bots:** Jeder Modus geht solo gegen Bots, mit 2 bis 8 Spielern oder gemischt. Bots gibt es in **Leicht**, **Mittel** und **Stark** sowie als **benannte Bot-Reihe** mit 12 Gegnern von Milo Mücke (Elo 760) bis Zara Zen (Elo 1810) – mit Profil, Elo, Streuung, Doppel- und Checkout-Qualität. Dazu kommen **12 Profi-Bots** nach echten Dart-Profis wie Luke Littler, Luke Humphries und Gerwyn Price, sortiert nach Stärke; die Werte beruhen auf öffentlichen Statistiken und sind Näherungen.
 - **Turnier** (eigener Reiter unten): offizielles K.-o.-System, **Doppel-K.O.** (mit Verliererrunde und Entscheidungsspiel) oder „Jeder gegen jeden“ (Liga), mit Menschen und Bots.
 - **Elo wie im Schach:** Jeder startet mit 1200 Punkten. Ein Sieg gegen Stärkere bringt mehr, gegen Schwächere weniger. Die Elo-Rangliste steht in **Statistik**, der Verlauf in **Verlauf**. Bots haben je nach Stärke eine feste Elo (Leicht 900, Mittel 1200, Stark 1500), die sich nie ändert. Elo lässt sich für jedes Spiel ausschalten; Spiele ohne Elo werden als **ohne Elo** gekennzeichnet. **X01 Teams** zählt nicht in die Spielerstatistik und ist immer ohne Elo, bleibt aber im Verlauf.
-- **Online spielen (Beta):** Ein Gerät erstellt einen Raum, die anderen treten mit dem Raumcode bei. Jeder trägt seine eigenen Würfe auf dem eigenen Gerät ein. Bricht bei einem Spieler die Verbindung ab (länger als 6 Sekunden), pausiert das Spiel automatisch für alle; sobald er wieder da ist, geht es weiter. Ein eigener Wurf bei Verbindungsabbruch wird vorgemerkt und nach der Wiederverbindung nachgesendet. Im Online-Bereich liegt außerdem die **Live-Lobby**: ein Quiz mit 6-stelligem Code, großem Host-Bildschirm (Laptop/TV), Countdown und Rangliste nach jeder Runde. Ohne Server bleibt die App komplett offline.
-- **Auto-Scoring (Hauptweg):** Die App verbindet sich mit dem Kamera-Scorer-Dienst (Laptop oder Mini-PC mit drei USB-Webcams, 120° versetzt, Ringlicht). Jeder erkannte Treffer wird automatisch ins laufende Spiel eingetragen – inklusive Bust, Doppel/Triple, Bot-Zügen und Undo. Ohne Scorer bleibt die manuelle Eingabe jederzeit möglich.
+- **Online spielen (Beta, vorbereitet):** In Version 4.9 ist Online noch nicht freigeschaltet: Die Seite **Mit Freunden online** zeigt **Server noch nicht online** und deaktivierte Knöpfe, kein Server-Adressfeld. Die Logik bleibt erhalten: Ein Gerät erstellt später einen Raum, die anderen treten mit dem Raumcode bei. Jeder trägt seine eigenen Würfe auf dem eigenen Gerät ein. Bricht bei einem Spieler die Verbindung ab (länger als 6 Sekunden), pausiert das Spiel automatisch für alle; sobald er wieder da ist, geht es weiter. Ein eigener Wurf bei Verbindungsabbruch wird vorgemerkt und nach der Wiederverbindung nachgesendet. Im Online-Bereich liegt außerdem die **Live-Lobby**: ein Quiz mit 6-stelligem Code, großem Host-Bildschirm (Laptop/TV), Countdown und Rangliste nach jeder Runde. Ohne Server bleibt die App komplett offline.
+- **Live-Scanner (Auto-Scoring):** Die Kamera (Laptop-Webcam, USB-Webcam oder Handy-Kamera) läuft direkt in der App bzw. im Browser. Jeder ruhige neue Dart wird automatisch mit Zahl und Ring ins laufende Spiel eingetragen; unsichere Treffer kommen ins Prüfpanel. Foto-Scannen bleibt als Rückfallebene, die manuelle Eingabe ist immer möglich. Keine Server-Adresse, kein Python-Dienst, kein Kalibrierblatt.
 - **Ein Design – FlightBull:** Schwarz, Weiß, Rot mit Logo, kondensierter Schrift, dunklem Raster, flachen Kacheln und Aktionsleiste. Kein Theme-Wechsel mehr nötig.
 - **Checkout-Vorschläge aus eigenen Doppel-Stats:** Der Finish-Hinweis bevorzugt die Doppel, die zu deinen gespeicherten Doppel-Stats passen (z. B. „Dein Weg · D12 1/1“), und fällt sonst auf den Standardweg zurück.
 - **Head-to-Head mit Freunden:** Unter **Statistik** die direkte Bilanz gegen einen Gegner aus den gespeicherten 1-gegen-1-Spielen – Siege, Niederlagen, Siegquote, Average, bestes Leg und die letzten direkten Spiele.
@@ -464,16 +475,16 @@ Für Android-Handys gibt es **`FlightBull.apk`**. Die App läuft allein auf dem 
 4. **Installieren** antippen. Danach heißt die App **FlightBull**. Liegt die alte Dart-Abend-App schon auf dem Handy, wird sie beim Update ersetzt; Spielstand und Verlauf bleiben erhalten.
 5. Beim ersten Öffnen braucht sie keine Anmeldung. Alle Daten bleiben auf dem Handy.
 
-Die App lädt ohne Internet. Für den Online-Modus braucht sie eine Verbindung zu einem FlightBull-Server (Server-Adresse siehe **Online spielen**). Für den Live-Scanner und für Fotos fragt Android beim ersten Mal nach der Kamera-Erlaubnis; für Fotos öffnet sich weiter die **Kamera des Handys**. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Die Zurück-Taste schließt zuerst Dialoge, geht dann durch die Reiter-Historie zurück und fragt bei laufender Partie vor dem Verlassen nach; Details stehen unter **Neu in Version 4.5**. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei. Gespeicherte Bilder landen unter **Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; geteilt wird über den Android-Share-Dialog.
+Die App lädt ohne Internet. In Version 4.9 ist Online noch nicht freigeschaltet; die App zeigt **Server noch nicht online** und deaktivierte Online-Knöpfe. Die spätere Server-Adresse wird zentral in der App gesetzt und nicht mehr eingetippt (siehe **Online spielen**). Für den Live-Scanner und für Fotos fragt Android beim ersten Mal nach der Kamera-Erlaubnis; für Fotos öffnet sich weiter die **Kamera des Handys**. Während ein Spiel läuft, hält die App den Bildschirm über `FLAG_KEEP_SCREEN_ON` wach; wird die App verlassen oder pausiert, gibt sie die Sperre frei. Ein laufendes Spiel wird beim Schließen gespeichert und beim nächsten Start als **Weiterspielen**-Hinweis angeboten. Die Zurück-Taste schließt zuerst Dialoge, geht dann durch die Reiter-Historie zurück und fragt bei laufender Partie vor dem Verlassen nach; Details stehen unter **Neu in Version 4.5**. Für die optionale Spracheingabe fragt Android vor dem Start nach der Mikrofon-Erlaubnis; lehnst du ab, tippst du normal weiter. Automatisches Cloud-Backup ist in der App deaktiviert; eigene Backups speicherst du selbst als Datei. Gespeicherte Bilder landen unter **Pictures/FlightBull** (Android 10+) bzw. im App-Ordner; geteilt wird über den Android-Share-Dialog.
 
 ### Kamera in der Handy-App
 
-- **Einstellungen → Live-Scanner**: Die Karte **Live-Scanner** steht oben mit **Live-Scanner starten** als Hauptknopf. Darunter bleibt der bisherige Foto-Weg mit Board einrichten, Kamera testen, Referenz und Zurücksetzen erhalten.
+- **Einstellungen → Live-Scanner**: Die Karte **Live-Scanner** zeigt die kurze Anleitung, **Live-Scanner starten** als Hauptknopf und **Foto scannen** als Rückfallebene. Alte Kamera-Knöpfe und Server-Adressen sind entfernt.
 - **Kamera-Auswahl:** Sind mehrere Kameras vorhanden, zeigt der Live-Scanner oben eine Auswahl mit Namen (z. B. Frontkamera und Rückkamera). Ohne Auswahl nutzt die App zuerst die Rückkamera. Ein Wechsel während des Live-Betriebs stoppt die alte Kamera und startet die neue, ohne das Spiel zu verlassen.
 - **Einmal ausrichten:** Beim ersten Start mit einer Kamera startet automatisch **Neu ausrichten**. Das Bild friert ein; tippe **20 oben, 6 rechts, 3 unten, 11 links** an, speichere die Kalibrierung und bestätige das leere Board. Die Hinweiszeile nennt immer den nächsten Punkt. Kalibrierung und Referenzbild werden mit der Kamera-Kennung gespeichert; ein späterer Start mit derselben Kamera läuft direkt los. Eine andere Kamera wird einmal separat ausgerichtet.
 - **Live-Bild:** Wirf einen Dart und halte ihn kurz ruhig. Die App trägt sichere Treffer automatisch mit Zahl und Ring ein; unsichere Treffer zeigt sie im Prüfpanel zum Bestätigen oder Verwerfen. Ein neuer Dart zählt nur einmal; nimmst du ihn heraus, setzt sich die Erkennung still zurück. **Pause/Weiter** hält die Erkennung an, **Neu ausrichten** friert das Bild für vier Punkte und ein neues leeres Board ein, **Kamera aus** beendet den Live-Bild-Stream und gibt die Handeingabe frei. Das Live-Bild wird nicht aufgenommen oder gespeichert.
 - **Foto scannen:** Die Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App wertet das Foto auf dem Handy aus. Das bleibt als Rückfallebene, wenn du keine Kamera-Erlaubnis gibst oder die Live-Kamera gerade nicht verfügbar ist.
-- Halte das Handy fest. Bei schlechter Erkennung: **Referenz neu aufnehmen** (gilt für die aktuell gewählte Kamera).
+- Halte das Handy fest. Bei schlechter Erkennung: Kamera mittig ausrichten und **Neu ausrichten** erneut durchführen (gilt für die aktuell gewählte Kamera).
 
 ### Daten auf dem Handy
 
@@ -569,7 +580,7 @@ Ein **Unrated-Spiel** kommt trotzdem in den **Verlauf** und in die **Statistik**
 
 ## Online spielen (Beta)
 
-Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und trägt seine Würfe selbst ein. Es gibt keine Konten und keine Anmeldung.
+Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und trägt seine Würfe selbst ein. Es gibt keine Konten und keine Anmeldung. **In Version 4.9 ist Online noch nicht freigeschaltet:** Auf der Seite **Mit Freunden online** steht der ruhige Hinweis **Server noch nicht online**, und die Knöpfe sind deaktiviert. Sobald der Server läuft, wird nur die zentrale Adresse gesetzt; die folgenden Schritte gelten dann.
 
 1. Auf der Startseite **Online spielen** antippen.
 2. Namen eintragen. Ein Gerät wählt das Spiel und erstellt mit **Raum erstellen** einen Raum (5-stelliger Code). Die Gäste tippen den Code unter **Raum beitreten** ein.
@@ -588,11 +599,11 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 
 **Online weiterspielen:** Wird die App während eines Online-Spiels neu geladen oder geschlossen, merkt sie sich den Stand und die Raumdaten. Beim nächsten Start erscheint die Karte **Weiterspielen** mit „Online · Raumcode“, sofern der Raum auf dem Server noch existiert. **Weiterspielen** tritt dem Raum wieder bei und stellt den Stand her, **Verwerfen** löscht den gemerkten Stand und meldet dich vom Raum ab. Existiert der Raum nicht mehr (oder ist der Server nicht erreichbar), zeigt die App einen klaren Hinweis mit **Lokal weiterspielen** und **Verwerfen** (bei Netzwerkfehler zusätzlich **Erneut versuchen**). Ohne Server wird nichts automatisch fortgesetzt.
 
-**Server:**
-- Am PC läuft der Server mit der App mit (gleiche Adresse wie die App). Öffne die App dazu am PC und tippe auf dem Handy die Adresse im gleichen WLAN auf, wie beim Spielen am Handy.
-- In der Handy-App (APK) gibt es keinen eingebauten Server. Dort steht auf der Online-Seite die Karte **Online-Server**. Trag die Adresse des PCs ein, auf dem die App läuft, z. B. `http://192.168.1.20:3012`. Tippe dort auf **Speichern**.
+**Server (ab Freigabe):**
+- In der Oberfläche gibt es kein Adressfeld und keine Zeile „Online-Server“ mehr. Die Online-Logik im Code bleibt vollständig erhalten.
+- Die eine Stelle für die echte Server-Adresse ist die Konstante `ONLINE_SERVER_ADRESSE` oben in `app/web/ui.js`. Sie ist in 4.9 leer (`""`), deshalb zeigt die App **Server noch nicht online** und deaktiviert die Online-Knöpfe. Trägst du dort die echte Adresse ein (ohne Slash am Ende), ist die Online-Seite wieder nutzbar.
 - Die Räume liegen nur im Speicher des Servers. Sie gelten bis 6 Stunden nach dem letzten Zugriff. Beim Neustart des Servers sind offene Räume weg.
-- Mit der App auf dem PC klappt Online auch im gleichen WLAN. Für das Internet brauchst du einen Server, der von außen erreichbar ist.
+- Die frühere Eingabe der PC-Adresse in der Handy-App entfällt. Am PC läuft der Server weiterhin mit der App mit.
 - Jeder Raum gehört zu einer fortlaufenden Online-Liga (siehe **Online-Liga** oben). Die Tabellen liegen im Raum auf dem Server; nach einem Server-Neustart beginnen offene Räume und ihre Tabellen neu. Lokal gespeicherte Tabellen unter **Online-Ligen** bleiben auf dem Gerät erhalten.
 
 ## Kamera einrichten
@@ -606,30 +617,9 @@ Online ist ein einfacher Raum-Modus: Jeder spielt auf seinem eigenen Gerät und 
 5. Beim ersten Mal mit dieser Kamera startet automatisch **Neu ausrichten**: Das Bild friert ein. Tippe nacheinander die Mitte der Doppelfelder an – **20 oben**, **6 rechts**, **3 unten**, **11 links**; die Statuszeile sagt dir, welcher Punkt als nächstes kommt. Dann **Kalibrierung speichern** und das leere Board mit **Leeres Board aufnehmen** bestätigen.
 6. Fertig: Das Live-Bild läuft. Wirf einen Dart und halte ihn kurz ruhig; sichere Treffer werden automatisch eingetragen. **Pause/Weiter**, **Neu ausrichten** und **Kamera aus** stehen unten bereit. Kalibrierung und Referenzbild werden pro Kamera gespeichert; beim nächsten Start mit derselben Kamera geht es ohne Neueinrichtung direkt ins Live-Bild. Nach einem Kamerawechsel oder Umstellen der Kamera einmal neu ausrichten.
 
-### Optionaler zweiter Weg: Python-Scorer-Dienst und Foto
+### Foto-Scannen als Rückfallebene
 
-Der bisherige Weg bleibt vollständig erhalten: Foto-Scannen sowie der Python-Scorer-Dienst mit Kalibrierblatt, Testwurf, Vorschau und Messwerten. Auf der Auto-Scoring-Seite und in den Einstellungen steht er unter dem empfohlenen Live-Scanner. Die folgenden Abschnitte beschreiben diesen optionalen Weg.
-
-### Webcam am PC
-
-- USB-Webcam **fest und mittig** vor das Board. Das Board soll das Bild gut ausfüllen (etwa 0,8 bis 1,5 m Abstand).
-- Lampe von vorne, kein Fenster im Rücken, keine Reflexion auf dem Board.
-- **Einstellungen → Kamera für den alten Weg → Webcam am PC** wählen. Die App sucht angeschlossene Kameras selbst und wählt eine funktionierende aus.
-- **Verbindung testen** drücken. Mit **Kameras suchen** startest du die Suche noch einmal.
-
-### Handy per USB
-
-- Viele Android-Handys ab Android 14 können sich als USB-Webcam melden (zum Beispiel Pixel). Nicht jedes Modell kann das. Ein iPhone geht am Windows-PC so nicht ohne Zusatz-App.
-- Handy mit einem **Datenkabel** an den PC anschließen.
-- Am Handy die USB-Meldung antippen und **Webcam** wählen.
-- In der App **Einstellungen → Kamera für den alten Weg → Handy per USB** wählen und **Verbindung testen** drücken. Die App findet das Handy selbst und wählt es aus.
-- Kein Bild? Prüfen, ob der Webcam-Modus am Handy wirklich läuft, und noch einmal **Verbindung testen** drücken.
-
-### Handy im WLAN
-
-- Handy und PC müssen im **gleichen WLAN** sein.
-- Am Handy eine IP-Kamera-App mit **MJPEG-Videolink** starten. Auf Android zum Beispiel „IP Webcam“: Server starten, dann den Link `http://<IP>:8080/video` notieren.
-- In der App **Handy im WLAN** wählen, den Link eintragen, **Verbindung testen**.
+Wenn die Live-Kamera nicht verfügbar ist (z. B. keine Kamera-Berechtigung oder Browser ohne HTTPS/localhost), bleibt das Foto-Scannen: Auf dem Laptop heißt der Knopf **Würfe scannen**, auf dem Handy **Foto scannen**. Kamera-Adresse, Videolink und Python-Scorer-Dienst gibt es in der Oberfläche nicht mehr.
 
 ### Am Handy spielen (Handy-Kamera)
 
@@ -639,28 +629,28 @@ Der bisherige Weg bleibt vollständig erhalten: Foto-Scannen sowie der Python-Sc
 - **Live scannen** antippen. Die Rückkamera läuft als Live-Bild; ein neuer ruhiger Dart wird automatisch eingetragen, unsichere Treffer erscheinen im Prüfpanel. Foto scannen bleibt als Rückfallebene.
 - **Wichtig im Browser:** Der Live-Scanner braucht HTTPS oder localhost. Öffnest du die Adresse im WLAN über `http://…`, gibt der Browser die Kamera nicht für Live-Bild frei; dann zeigt die App eine klare Meldung und du nutzt **Foto scannen** (oder die Android-App).
 - **Foto scannen** antippen. Die Handy-Kamera öffnet sich. Foto vom Board machen und bestätigen. Die App prüft das Foto auf dem PC.
-- Bei **Board einrichten** genauso: Board fotografieren, vier Punkte auf dem Foto antippen, dann das leere Board fotografieren. Im Live-Scanner kannst du auch **Neu ausrichten** nutzen: Das Bild friert ein, du tippst vier Punkte an und nimmst danach das leere Board auf.
+- Bei **Neu ausrichten** im Live-Scanner friert das Bild ein, du tippst vier Punkte an und nimmst danach das leere Board auf.
 - Nimm immer dieselbe Handy-Kamera (Rückkamera) und halte das Handy fest. Die Einrichtung gilt für die Kamera, mit der du sie gemacht hast. Wechselst du zwischen PC-Kamera und Handy, richte die Kamera neu ein.
 
 ### Einmal einrichten
 
 Beim Live-Scanner startet diese Einrichtung automatisch, wenn für die gewählte Kamera noch Kalibrierung oder Referenz fehlen. Du kannst sie jederzeit über **Neu ausrichten** wiederholen.
 
-1. **Board einrichten** oder **Neu ausrichten** drücken. Das Livebild (oder Foto beim alten Weg) erscheint.
+1. **Neu ausrichten** drücken. Das Livebild erscheint.
 2. Auf dem Bild die **Mitte der Doppelfelder** antippen, in dieser Reihenfolge:
    1. **20** (oben)
    2. **6** (rechts)
    3. **3** (unten)
    4. **11** (links)
 3. **Kalibrierung speichern**.
-4. Jetzt **alle Darts aus dem Board** nehmen. Licht wie beim Spielen. Dann **Leeres Board aufnehmen** (am Handy: **Leeres Board fotografieren**).
+4. Jetzt **alle Darts aus dem Board** nehmen. Licht wie beim Spielen. Dann das **leere Board aufnehmen** und bestätigen.
 5. **Fertig**. Die Einrichtung wird mit der Kamera-Kennung gespeichert und gilt für diese Kamera.
 
 ### Mit der Kamera spielen
 
 **Live-Scanner (empfohlen – Laptop-Webcam, USB-Webcam, Handy-App und Handy-Browser über HTTPS/localhost):** Kamera oben im Scanner wählen (bei mehreren Kameras), einmal ausrichten, dann Dart für Dart werfen. Jeder neue ruhige Dart wird nach kurzer Stabilisierung automatisch eingetragen; nimmst du die Darts nach dem Zug heraus, setzt sich die Erkennung still zurück. Bei unsicheren Treffern, Clock oder abweichendem Bildformat erscheint das Prüfpanel. Pause, Neu ausrichten und Kamera aus stehen im Live-Bild bereit. Wackeln oder eine Hand im Bild löst keinen Treffer aus.
 
-**Foto-Scannen und PC-Scorer (optionaler zweiter Weg):**
+**Foto-Scannen als Rückfallebene:**
 
 - Drei Darts werfen und **stecken lassen**.
 - Darts vom vorigen Spieler vorher herausnehmen.
@@ -682,7 +672,7 @@ Beim Live-Scanner wird pro Auswertung nur ein neuer Dart eingetragen. Wackeln od
 
 Deshalb der Bestätigungsschritt. Die Erkennung ist bei **501/301** und **Cricket** am zuverlässigsten. Bei **Around the Clock** zählt die Reihenfolge. Deshalb zeigt die App dort immer die Prüfliste; sortiere die Treffer mit **↑** und **↓**.
 
-Wenn die Erkennung schlechter wird: **Referenz neu aufnehmen** und die Kamera wieder mittig ausrichten. Nach einem Kamera-Umbau oder Wechsel der Kamera: **Neu ausrichten** (beim Live-Scanner) bzw. **Board einrichten** noch einmal. Die Einrichtung wird pro Kamera gespeichert.
+Wenn die Erkennung schlechter wird: Kamera wieder mittig ausrichten und **Neu ausrichten** erneut durchführen. Nach einem Kamera-Umbau oder Wechsel der Kamera richtest du die neue Kamera über **Neu ausrichten** ein. Die Einrichtung wird pro Kamera gespeichert.
 
 ## Daten und Sicherung
 
@@ -703,18 +693,17 @@ Android nach der Kamera-Erlaubnis fragen lassen bzw. in den Android-Einstellunge
 In den Android-Einstellungen für **FlightBull** die Kamera erlauben und den Live-Scanner neu starten. Ohne Erlaubnis bleibt **Foto scannen** verfügbar. Im Handy-Browser über `http://…` im WLAN geht kein Live-Bild; nutze HTTPS/localhost, die FlightBull-App oder **Foto scannen**.
 
 **„Kamera 1 lässt sich nicht öffnen“ oder „Keine Kamera gefunden“**
-Eine andere App (Zoom, Teams, Kamera) belegt die Webcam. Diese App schließen, USB-Kabel prüfen, im Live-Scanner oben eine andere Kamera wählen oder in den Einstellungen **Kameras suchen** bzw. **Verbindung testen** drücken.
+Eine andere App (Zoom, Teams, Kamera) belegt die Webcam. Diese App schließen, USB-Kabel prüfen oder im Live-Scanner oben eine andere Kamera wählen.
 
 **Laptop- oder USB-Webcam erscheint nicht im Browser**
 Über `http://localhost:3012` oder `http://127.0.0.1:3012` öffnen, in den Browser-Einstellungen die Kamera-Berechtigung für diese Seite erlauben und prüfen, ob eine andere App die Webcam belegt. Bei mehreren Kameras erscheint oben im Scanner die Auswahl mit Namen.
 
 **Handy liefert kein Bild**
-- **Per USB:** Datenkabel benutzt? Am Handy den USB-Webcam-Modus eingeschaltet? Noch einmal **Verbindung testen** drücken. Das Handy-Modell unterstützt den Modus vielleicht nicht. Dann nutze die App direkt im Handy-Browser.
-- **Per WLAN:** Gleiches WLAN? Link genau prüfen (`/video` am Ende). IP-Adresse des Handys kann sich ändern. Firewall am PC prüfen.
-- **Im Handy-Browser:** Handy und PC im gleichen WLAN? Adresse genau wie in den Einstellungen eintragen? Windows-Firewall für private Netzwerke erlauben? Läuft die App am PC noch? Kamera-Erlaubnis für den Browser geben, wenn das Handy danach fragt.
+- **Live-Scanner:** In den Android-Einstellungen für FlightBull die Kamera erlauben und den Live-Scanner neu starten. Sind mehrere Kameras da, oben im Scanner eine andere wählen.
+- **Im Handy-Browser:** Handy und PC im gleichen WLAN? Windows-Firewall für private Netzwerke erlauben? Läuft die App am PC noch? Kamera-Erlaubnis für den Browser geben, wenn das Handy danach fragt. Über `http://…` im WLAN braucht der Live-Scanner HTTPS oder localhost – sonst **Foto scannen** nutzen.
 
 **Die App erkennt die Darts falsch**
-Licht von vorne, Kamera mittig und fest. Referenz neu aufnehmen. Board neu einrichten. Prüfe, ob die Kamera verrutscht ist.
+Licht von vorne, Kamera mittig und fest. **Neu ausrichten** erneut durchführen und prüfen, ob die Kamera verrutscht ist.
 
 **Die App startet nicht**
 `starten.bat` noch einmal starten und die Meldung lesen. Fehlt Python, zuerst Python installieren. Weitere Hinweise stehen in `fehler.log`.
@@ -724,9 +713,9 @@ Die Exe mit `bauen.bat` neu bauen. Sie muss die Oberfläche enthalten.
 
 ## Datenschutz
 
-- Kein Internet nötig, außer du nutzt den Online-Modus. Keine Anmeldung, keine Cloud.
-- Online gehen nur Raumcode, Name und Würfe an den von euch eingestellten FlightBull-Server. Die Räume liegen dort im Speicher und werden gelöscht, wenn sie leer sind oder 6 Stunden nicht benutzt wurden.
-- Das Kamerabild bleibt in deinem WLAN und wird nur auf dem PC ausgewertet. Fotos vom Handy gehen nur an den PC, auf dem die App läuft.
-- Die Kamera läuft, sobald du sie startest. **Kamera stoppen** in den Einstellungen schaltet sie wieder aus.
+- Kein Internet nötig. In Version 4.9 ist der Online-Modus noch nicht freigeschaltet; es gibt keine Server-Adresse in der Oberfläche. Keine Anmeldung, keine Cloud.
+- Sobald der Server läuft, gehen online nur Raumcode, Name und Würfe an den fest in der App konfigurierten Server. Die Räume liegen dort im Speicher und werden gelöscht, wenn sie leer sind oder 6 Stunden nicht benutzt wurden.
+- Das Kamerabild bleibt auf deinem Gerät bzw. im eigenen WLAN und wird nur für die Erkennung verarbeitet. Fotos vom Handy gehen nur an den PC, auf dem die App läuft.
+- Die Kamera läuft nur, solange du den Live-Scanner offen hast; **Kamera aus** beendet sie.
 - Die Android-App hat automatisches Cloud-Backup deaktiviert; eigene Backups exportierst du selbst. Die optionale Spracheingabe fragt vor dem Start nach der Mikrofon-Berechtigung und speichert keine Aufnahmen.
 - Wer die Adresse im gleichen WLAN kennt, kann die App im Browser öffnen. Öffne die App deshalb nur in deinem eigenen WLAN.
