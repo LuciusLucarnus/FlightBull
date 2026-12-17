@@ -35,8 +35,8 @@ Jedes gespeicherte Spiel lässt sich Wurf für Wurf als Replay ansehen. Statisti
 **Backup**
 Alle Daten lassen sich als JSON-Datei exportieren und auf einem anderen Gerät wieder importieren.
 
-**Lokal, ohne Werbung, ohne Echtgeld**
-Spiele, Spieler, Statistiken, Coins und Backups bleiben standardmäßig lokal auf deinem Gerät. Es gibt keine Konten, keine Werbung und kein Tracking. Coins in den Wetten sind reines Spielgeld: kein Echtgeld, keine Auszahlung, kein Glücksspiel um Geld.
+**Lokal und ohne Werbung**
+Spiele, Spieler, Statistiken und Backups bleiben standardmäßig lokal auf deinem Gerät. Es gibt keine Konten, keine Werbung und kein Tracking.
 
 **FlightBull Pro**
 FlightBull Pro wird einmalig freigeschaltet und öffnet die übrigen Coach-Lektionen. In dieser Version ist noch keine echte Bezahlung eingebaut; Pro lässt sich lokal und kostenlos als Testkennzeichen aktivieren. Es gibt keine Werbung und keine Abos.

@@ -1488,7 +1488,7 @@
   }
 </style>
 <style id="flightbull-2-0">
-  /* FlightBull 2.0: 7 Tabs, Coach, Wetten, Replay, erweiterte Statistik, Bot-Reihe */
+  /* FlightBull 2.0: 6 Tabs, Coach, Replay, erweiterte Statistik, Bot-Reihe */
   body[data-theme="flightbull"] .tabbar button { font-size: 9.5px; letter-spacing: .03em; padding: 7px 1px 5px; gap: 2px; }
   body[data-theme="flightbull"] .tabbar .tab-ico { width: 32px; height: 24px; }
   body[data-theme="flightbull"] .tabbar .tab-ico svg { width: 19px; height: 19px; }
@@ -1693,54 +1693,6 @@
   .coach-ergebnis-gross small { font-size: 12px; color: var(--leise); }
   .coach-ergebnis-karte .knopfreihe { justify-content: center; margin-top: 12px; }
 
-  /* Wetten */
-  .wett-stand-karte { padding: 16px; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 12px; }
-  .wett-stand { display: flex; flex-direction: column; gap: 2px; }
-  .wett-coins-gross { font-family: var(--fb-cond); font-size: 58px; font-weight: 800; line-height: .95; color: var(--text); }
-  .wett-stand small { font-size: 10.5px; color: var(--leise); }
-  .wett-stand-regeln p { margin: 0 0 4px; font-size: 12.5px; line-height: 1.5; color: var(--leise); }
-  .wett-stand-regeln strong { color: var(--text); }
-  .wett-duell-karte, .wett-eigene-karte, .wett-verlauf-karte, .wett-regeln-karte { padding: 14px; margin-bottom: 12px; }
-  .wett-duell-karte h2, .wett-eigene-karte h2, .wett-verlauf-karte h2, .wett-regeln-karte h2 { margin: 4px 0 8px; font-family: var(--fb-cond); font-size: 22px; letter-spacing: .02em; }
-  .wett-bot-wahl { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: end; margin: 10px 0; }
-  .wett-vs { font-family: var(--fb-cond); font-size: 18px; font-weight: 800; color: var(--rot); padding-bottom: 8px; }
-  .wett-bot-wahl .eingabe { padding-left: 8px; padding-right: 4px; font-size: 12.5px; }
-  .wett-bot-werte { display: flex; flex-direction: column; gap: 3px; margin-bottom: 9px; }
-  .wett-bot-info { font-size: 11px; color: var(--leise); }
-  .wett-bot-info strong { color: var(--text); font-family: var(--fb-cond); letter-spacing: .02em; }
-  .wett-coins-zeile { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-  .wett-coins-chip { border: 1px solid var(--linie2); padding: 5px 9px; font-family: var(--fb-cond); font-size: 12px; letter-spacing: .05em; text-transform: uppercase; }
-  .wett-coins-chip b { font-size: 15px; color: var(--text); }
-  .wett-spieler-chips { margin: 8px 0; }
-  .wett-spieler-chips small { color: var(--leise); font-family: var(--fb-cond); letter-spacing: .02em; }
-  .wett-einsatz-zeile { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 9px; margin-top: 8px; }
-  .wett-einsatz-zeile .filter-feld { flex: 1 1 150px; max-width: 220px; }
-  .wett-quick { display: flex; flex-wrap: wrap; gap: 5px; padding-bottom: 2px; }
-  .wett-potenzial { margin-top: 9px; padding: 8px 10px; border: 1px solid var(--linie); background: #0c0d0f; font-size: 12.5px; color: var(--leise); }
-  .wett-potenzial b { color: var(--text); font-family: var(--fb-cond); font-size: 16px; }
-  .wett-verlauf { display: flex; flex-direction: column; margin-top: 8px; }
-  .wett-verlauf-zeile { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--linie); }
-  .wett-status { font-family: var(--fb-cond); font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; text-align: center; padding: 4px 4px; border: 1px solid var(--linie2); color: var(--leise); }
-  .wett-status.gewonnen { color: #9be6ae; border-color: #6ecf86; }
-  .wett-status.verloren { color: #ff9d94; border-color: var(--rot); }
-  .wett-status.offen { color: var(--gold); border-color: var(--gold); }
-  .wett-v-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .wett-v-text strong { font-family: var(--fb-cond); font-size: 15px; letter-spacing: .02em; }
-  .wett-v-text small { color: var(--leise); font-size: 10.5px; }
-  .wett-v-ergebnis { font-size: 11.5px; color: var(--leise); text-align: right; max-width: 190px; }
-  .wett-regeln { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.45; color: var(--leise); }
-  .wett-ergebnis { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--linie2); background: #0c0d0f; }
-  .wett-ergebnis.gewonnen { border-left: 3px solid #6ecf86; }
-  .wett-ergebnis.verloren { border-left: 3px solid var(--rot); }
-  .wett-ergebnis p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--leise); }
-  .wett-ergebnis strong, .wett-ergebnis b { color: var(--text); }
-  .wett-setup { border-top: 1px solid var(--linie); }
-  @media (max-width: 700px) {
-    .wett-stand-karte { grid-template-columns: 1fr; gap: 10px; }
-    .wett-coins-gross { font-size: 48px; }
-    .wett-verlauf-zeile { grid-template-columns: 70px minmax(0, 1fr); }
-    .wett-v-ergebnis { grid-column: 2; text-align: left; max-width: none; }
-  }
 </style>
 <style id="flightbull-2-1">
   /* Daily Checkout, Streak/Tagesziel/Wochenliga, Ghost-Leg, Jahresrückblick */
@@ -2499,10 +2451,6 @@
   body[data-theme="flightbull"] .coach-punkt.fehl { border-color: var(--rot); color: #ff8f85; }
   body[data-theme="flightbull"] .coach-punkt.aktiv { border-color: var(--text); color: var(--text); }
   body[data-theme="flightbull"] .coach-ergebnis-karte.gut { border-top-color: var(--text); }
-  body[data-theme="flightbull"] .wett-status.gewonnen { color: var(--text); border-color: var(--linie3); }
-  body[data-theme="flightbull"] .wett-status.verloren { color: #ff8f85; border-color: var(--rot); }
-  body[data-theme="flightbull"] .wett-status.offen { color: var(--text); border-color: var(--linie2); }
-  body[data-theme="flightbull"] .wett-ergebnis.gewonnen { border-left-color: var(--text); }
   body[data-theme="flightbull"] .fb-liga-zone.auf { color: var(--text); border-color: var(--linie3); border-radius: 2px !important; }
   body[data-theme="flightbull"] .fb-liga-zone.ab { color: #ff8f85; border-radius: 2px !important; }
   body[data-theme="flightbull"] .fb-liga-freund { color: var(--text); border-radius: 2px !important; }
@@ -3041,7 +2989,6 @@
   body[data-theme="flightbull"] .fb-fortschritt-spalte small { font-family: var(--fb-body); font-size: 14px; line-height: 1.35; color: var(--leiser); }
   body[data-theme="flightbull"] .fb-fortschritt-spalte .fb-balken { width: 100%; height: 4px; margin-top: 6px; background: #1a1b1f; }
   body[data-theme="flightbull"] .fb-fortschritt-spalte .fb-balken i { background: var(--rot); }
-  body[data-theme="flightbull"] .fb-freeze-zeile { margin: 0 0 12px; }
   body[data-theme="flightbull"] .fb-daily-karte { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "kopf fuss" "titel fuss" "sub fuss"; column-gap: 14px; row-gap: 3px; align-items: center; width: 100%; padding: 16px 18px; margin: 0 0 12px; text-align: left; background: #101113 !important; border: 1px solid var(--linie) !important; border-left: 1px solid var(--linie) !important; color: var(--text); }
   body[data-theme="flightbull"] .fb-daily-karte:hover { background: #15161a !important; border-color: var(--linie3) !important; }
   body[data-theme="flightbull"] .fb-daily-karte-kopf { grid-area: kopf; display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
@@ -3333,35 +3280,8 @@
   body[data-theme="flightbull"] .coach-punkt { width: 32px; height: 32px; font-family: var(--fb-cond); font-size: 14px; }
   body[data-theme="flightbull"] .coach-ergebnis-gross small { font-family: var(--fb-body); font-size: 14px; color: var(--leise); }
 
-  /* Wetten */
-  body[data-theme="flightbull"] .wett-duell-karte,
-  body[data-theme="flightbull"] .wett-verlauf-karte { padding: 18px; }
-  body[data-theme="flightbull"] .wett-bot-wahl { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 10px; align-items: end; }
   body[data-theme="flightbull"] .filter-feld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   body[data-theme="flightbull"] .filter-feld > span { font-family: var(--fb-body); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-bot-wahl .eingabe { padding: 11px 12px; font-size: 16px; }
-  body[data-theme="flightbull"] .wett-vs { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; color: var(--leiser); padding-bottom: 12px; }
-  body[data-theme="flightbull"] .wett-bot-werte { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-  body[data-theme="flightbull"] .wett-bot-info { font-family: var(--fb-body); font-size: 14px; line-height: 1.45; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-bot-info strong { color: var(--text); }
-  body[data-theme="flightbull"] .wett-spieler-chips { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
-  body[data-theme="flightbull"] .wett-spieler-chips .chip { width: 100%; justify-content: space-between; }
-  body[data-theme="flightbull"] .wett-einsatz-zeile { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-  body[data-theme="flightbull"] .wett-quick { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-  body[data-theme="flightbull"] .wett-quick .knopf { min-height: 48px; padding: 8px 6px; }
-  body[data-theme="flightbull"] .wett-potenzial { margin-top: 12px; padding: 12px 14px; background: #0c0d0f; border: 1px solid var(--linie); font-family: var(--fb-body); font-size: 15px; line-height: 1.45; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-potenzial b { color: var(--text); }
-  body[data-theme="flightbull"] .wett-coins-chip { font-family: var(--fb-body); font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; padding: 5px 9px; }
-  body[data-theme="flightbull"] .wett-stand small { font-family: var(--fb-body); font-size: 14px; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-stand-regeln p { font-family: var(--fb-body); font-size: 15px; line-height: 1.5; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-status { font-family: var(--fb-body); font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; padding: 4px 8px; }
-  body[data-theme="flightbull"] .wett-verlauf-zeile { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--linie); }
-  body[data-theme="flightbull"] .wett-v-text { flex: 1 1 auto; min-width: 0; font-family: var(--fb-body); font-size: 15px; line-height: 1.4; }
-  body[data-theme="flightbull"] .wett-v-text strong { font-family: var(--fb-cond); font-size: 18px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
-  body[data-theme="flightbull"] .wett-v-text small { font-family: var(--fb-body); font-size: 14px; color: var(--leise); }
-  body[data-theme="flightbull"] .wett-v-ergebnis { font-family: var(--fb-body); font-size: 14px; line-height: 1.4; color: var(--leise); text-align: right; max-width: 42%; }
-  body[data-theme="flightbull"] .wett-regeln { font-family: var(--fb-body); font-size: 15px; line-height: 1.5; color: var(--leise); gap: 6px; }
-  body[data-theme="flightbull"] .wett-ergebnis p { font-family: var(--fb-body); font-size: 15px; line-height: 1.5; color: var(--leise); }
 
   /* Einstellungen, Optionen, Backup */
   body[data-theme="flightbull"] .feld { margin-bottom: 16px; }
@@ -3482,7 +3402,7 @@
   body[data-theme="flightbull"] .kamera-karte .knopf { min-height: 48px; padding: 11px 16px; font-size: 16px; }
   body[data-theme="flightbull"] .aufnahme-karte .knopf { font-size: 16px; }
   body[data-theme="flightbull"] .kamera-karte .knopfreihe .knopf { flex: 1 1 140px; }
-  /* Feinschliff 2: Modus-Titel, Bot-Katalog, Wetten, Design-Vorschau */
+  /* Feinschliff 2: Modus-Titel, Bot-Katalog, Design-Vorschau */
   body[data-theme="flightbull"] .fb-modi .mz-titel { overflow-wrap: normal; word-break: normal; }
   body[data-theme="flightbull"] .spiel-info { text-transform: none; letter-spacing: 0; }
   body[data-theme="flightbull"] .knopf.gold:disabled { background: #1a1b1f !important; border-color: #34363b !important; color: #8d8f96 !important; opacity: 1; }
@@ -3490,18 +3410,10 @@
   body[data-theme="flightbull"] details.bot-katalog[open] .bot-katalog-zu { display: none; }
   body[data-theme="flightbull"] details.bot-katalog[open] .bot-katalog-auf { display: inline; }
   body[data-theme="flightbull"] .bot-kat-text strong { overflow-wrap: normal; word-break: normal; }
-  body[data-theme="flightbull"] .wett-einsatz-zeile { align-items: stretch; }
-  body[data-theme="flightbull"] .wett-einsatz-zeile .filter-feld { flex: 1 1 auto; max-width: none; width: 100%; }
-  body[data-theme="flightbull"] .wett-einsatz-zeile .eingabe { width: 100%; }
-  body[data-theme="flightbull"] .wett-quick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   body[data-theme="flightbull"] .dw-vorschau { height: 72px; padding: 12px; }
   body[data-theme="flightbull"] .dw-zeilen { gap: 6px; }
   body[data-theme="flightbull"] .dw-zeilen i { height: 10px; }
   body[data-theme="flightbull"] .dw-name { font-family: var(--fb-body); font-size: 16px; font-weight: 600; margin-top: 6px; }
-  @media (max-width: 600px) {
-    body[data-theme="flightbull"] .wett-bot-wahl { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    body[data-theme="flightbull"] .wett-vs { display: none; }
-  }
   @media (max-width: 480px) {
     body[data-theme="flightbull"] .bot-katalog-liste { grid-template-columns: minmax(0, 1fr) !important; }
   }
@@ -3681,13 +3593,10 @@
   }
 
 
-  /* 4.0: Modal-Knöpfe nicht vertikal strecken, Wettverlauf auf schmalen Geräten zweizeilig */
+  /* 4.0: Modal-Knöpfe nicht vertikal strecken */
   @media (max-width: 640px) {
     body[data-theme="flightbull"] .modal-karte .knopfreihe { flex-direction: column; align-items: stretch; gap: 10px; }
     body[data-theme="flightbull"] .modal-karte .knopfreihe .knopf { flex: 0 0 auto; width: 100%; }
-    body[data-theme="flightbull"] .wett-verlauf-zeile { flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
-    body[data-theme="flightbull"] .wett-v-text { order: 3; flex: 1 1 100%; }
-    body[data-theme="flightbull"] .wett-v-ergebnis { order: 2; margin-left: auto; max-width: 60%; text-align: right; }
   }
 
 
@@ -3741,9 +3650,7 @@
   body[data-theme="flightbull"] .ueber { font-family: var(--fb-body) !important; font-size: 14px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; color: var(--leise) !important; line-height: 1.35; }
   body[data-theme="flightbull"] .fb-label { font-family: var(--fb-body) !important; font-size: 14px !important; font-weight: 600 !important; letter-spacing: 0 !important; text-transform: none !important; }
   body[data-theme="flightbull"] .verlauf-filter > .fb-label,
-  body[data-theme="flightbull"] .stat-filter-kopf .fb-label,
-  body[data-theme="flightbull"] .wett-duell-karte > .fb-label,
-  body[data-theme="flightbull"] .wett-verlauf-karte > .fb-label { display: none !important; }
+  body[data-theme="flightbull"] .stat-filter-kopf .fb-label { display: none !important; }
   body[data-theme="flightbull"] .legende-klein { font-size: 14px; line-height: 1.45; color: #9a9ca2; }
 
   /* ---- Startseite ---- */
@@ -4186,8 +4093,6 @@
   body[data-theme="flightbull"] .sieger-score { white-space: nowrap; }
   body[data-theme="flightbull"] .verlauf-zeile .sieger { gap: 8px; }
   body[data-theme="flightbull"] .verlauf-zeile .sieger-text { font-size: 13.5px; }
-  body[data-theme="flightbull"] .wv-betrag { white-space: nowrap; }
-  body[data-theme="flightbull"] .wett-v-ergebnis { max-width: 44%; text-wrap: balance; }
   body[data-theme="flightbull"] .kamera-status { flex-wrap: nowrap; align-items: flex-start; }
   body[data-theme="flightbull"] .kamera-status .led { margin-top: 5px; }
   body[data-theme="flightbull"] .set-knoepfe { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; width: 100%; }
@@ -4347,7 +4252,7 @@
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.5</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.6</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>
@@ -4377,10 +4282,6 @@
   <button type="button" data-aktion="tab" data-wert="statistik">
     <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><path d="M7 20v-6M12 20V6M17 20v-9"/></svg></span>
     <span class="tab-text">Statistik</span>
-  </button>
-  <button type="button" data-aktion="tab" data-wert="wetten">
-    <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><path d="M12 9.5v5M9.8 12h4.4"/></svg></span>
-    <span class="tab-text">Wetten</span>
   </button>
   <button type="button" data-aktion="tab" data-wert="einstellungen">
     <span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.2a6.5 6.5 0 0 1 11 0"/></svg></span>

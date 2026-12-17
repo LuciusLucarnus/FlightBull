@@ -7,7 +7,7 @@ Stand: 16. Dezember 2026 · Last updated: 16 December 2026
 **Kurz gesagt:** FlightBull speichert deine Daten lokal auf deinem Gerät. Die App hat keine Konten, keine Werbung, kein Tracking und sendet keine Daten an uns oder Dritte.
 
 **Lokale Daten**
-Spiele, Spielernamen, Statistiken, Coins, Fortschritt, Einstellungen und Backups werden standardmäßig nur lokal gespeichert: in der Handy-App im App-Speicher, in der PC-App im Ordner `daten` bzw. im Browser-Speicher. Backups speicherst du selbst als JSON-Datei auf deinem Gerät oder in deinen Downloads. Wir haben keinen Zugriff darauf.
+Spiele, Spielernamen, Statistiken, Fortschritt, Einstellungen und Backups werden standardmäßig nur lokal gespeichert: in der Handy-App im App-Speicher, in der PC-App im Ordner `daten` bzw. im Browser-Speicher. Backups speicherst du selbst als JSON-Datei auf deinem Gerät oder in deinen Downloads. Wir haben keinen Zugriff darauf.
 
 **Keine Konten, Werbung oder Tracking**
 Es gibt keine Registrierung, keine Anmeldung, keine Werbe- oder Analyse-SDKs, keine Crash-Berichte und keine externen Schriftarten oder CDNs. Die App lädt keine Inhalte von uns.
@@ -38,7 +38,7 @@ Fragen zur App kannst du über die Entwickler-E-Mail im Google-Play-Eintrag stel
 **In short:** FlightBull stores your data locally on your device. The app has no accounts, no ads, no tracking and does not send data to us or to third parties.
 
 **Local data**
-Matches, player names, statistics, coins, progress, settings and backups are stored locally by default: in the app storage on the phone, in the `daten` folder of the PC app or in browser storage. You save backups yourself as a JSON file on your device or in your downloads. We cannot access this data.
+Matches, player names, statistics, progress, settings and backups are stored locally by default: in the app storage on the phone, in the `daten` folder of the PC app or in browser storage. You save backups yourself as a JSON file on your device or in your downloads. We cannot access this data.
 
 **No accounts, ads or tracking**
 There is no registration, no sign-in, no advertising or analytics SDKs, no crash reports and no external fonts or CDNs. The app does not load any content from us.

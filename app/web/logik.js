@@ -3538,118 +3538,6 @@
     return { typ: u.typ || "unbekannt", bestanden: false, anzahl: 0, geschafft: 0, quote: 0 };
   }
 
-  /* ---------- Coins und Wetten (nur Spielgeld) ---------- */
-
-  const WETT_START_COINS = 100;
-  const WETT_BONUS = 25;
-
-  function normalisiereWetten(w) {
-    const roh = w && typeof w === "object" ? w : {};
-    let coins = Number(roh.coins);
-    if (!Number.isFinite(coins)) coins = WETT_START_COINS;
-    coins = Math.max(0, Math.floor(coins));
-    return {
-      coins: coins,
-      verlauf: Array.isArray(roh.verlauf) ? roh.verlauf.filter(function (x) { return x && typeof x === "object"; }).slice(0, 200) : [],
-      letzterBonus: typeof roh.letzterBonus === "string" ? roh.letzterBonus : null
-    };
-  }
-
-  /** Faire Dezimalquote für Spieler A gegen B aus der Elo-Erwartung. */
-  function wettQuote(eloA, eloB) {
-    const p = eloErwartung(Number(eloA) || 1000, Number(eloB) || 1000);
-    const roh = 1 / Math.max(0.02, Math.min(0.98, p));
-    return Math.round(Math.max(1.05, Math.min(12, roh)) * 100) / 100;
-  }
-
-  /** Quoten für eine Gruppe (2 bis 8 Spieler) aus einer Stärke (Elo). */
-  function wettQuoten(teilnehmer) {
-    const liste = (teilnehmer || []).map(function (t) {
-      const name = typeof t === "string" ? t : String(t.name || "");
-      const elo = typeof t === "object" && t ? Number(t.elo) : 1200;
-      return { name: name, elo: Number.isFinite(elo) ? elo : 1200 };
-    }).filter(function (t) { return t.name; });
-    if (!liste.length) return [];
-    const summe = liste.reduce(function (s, t) { return s + Math.pow(10, t.elo / 400); }, 0);
-    return liste.map(function (t) {
-      const chance = Math.pow(10, t.elo / 400) / summe;
-      const quote = Math.round(Math.max(1.05, Math.min(25, 1 / chance)) * 100) / 100;
-      return { name: t.name, elo: t.elo, chance: chance, quote: quote };
-    });
-  }
-
-  function wettEinsatzGueltig(einsatz, coins) {
-    const e = Number(einsatz);
-    const c = Number(coins);
-    return Number.isFinite(e) && Math.floor(e) === e && e >= 1 && Number.isFinite(c) && e <= Math.floor(c);
-  }
-
-  /** Zieht den Einsatz ab und legt eine offene Wette an. */
-  function wettPlatzieren(wetten, wette) {
-    const z = normalisiereWetten(wetten);
-    const w = wette && typeof wette === "object" ? wette : {};
-    const einsatz = Math.floor(Number(w.einsatz));
-    if (!wettEinsatzGueltig(einsatz, z.coins)) {
-      const fehler = !Number.isFinite(einsatz) || einsatz < 1
-        ? "Der Einsatz muss mindestens 1 Coin sein."
-        : "Nicht genug Coins: Du kannst höchstens " + z.coins + " Coins setzen.";
-      return { ok: false, fehler: fehler, wetten: z, wette: null };
-    }
-    const quote = Math.round(Number(w.quote) * 100) / 100;
-    if (!Number.isFinite(quote) || quote < 1.01 || quote > 25) {
-      return { ok: false, fehler: "Ungültige Quote.", wetten: z, wette: null };
-    }
-    const spieler = String(w.spieler || "").trim();
-    if (!spieler) return { ok: false, fehler: "Bitte einen Spieler wählen.", wetten: z, wette: null };
-    z.coins -= einsatz;
-    const neu = {
-      id: w.id || neueId("w"),
-      datum: w.datum || jetzt(),
-      spieler: spieler,
-      gegner: String(w.gegner || ""),
-      modus: String(w.modus || ""),
-      einsatz: einsatz,
-      quote: quote,
-      potenzial: Math.round(einsatz * quote),
-      status: "offen",
-      gewonnen: null,
-      auszahlung: null,
-      netto: null,
-      abgerechnet: null
-    };
-    z.verlauf.unshift(neu);
-    if (z.verlauf.length > 200) z.verlauf.length = 200;
-    return { ok: true, fehler: "", wetten: z, wette: neu };
-  }
-
-  /** Rechnet eine offene Wette nach dem Spiel ab (Gewinn: Auszahlung Einsatz × Quote). */
-  function wettAbrechnen(wetten, wetteId, gewonnen, datum) {
-    const z = normalisiereWetten(wetten);
-    const idx = z.verlauf.findIndex(function (x) { return x && x.id === wetteId && x.status === "offen"; });
-    if (idx < 0) return { ok: false, fehler: "Offene Wette nicht gefunden.", wetten: z, wette: null, auszahlung: 0 };
-    const w = klon(z.verlauf[idx]);
-    const auszahlung = gewonnen ? Math.round(w.einsatz * w.quote) : 0;
-    w.gewonnen = !!gewonnen;
-    w.status = gewonnen ? "gewonnen" : "verloren";
-    w.auszahlung = auszahlung;
-    w.netto = auszahlung - w.einsatz;
-    w.abgerechnet = datum || jetzt();
-    z.verlauf[idx] = w;
-    z.coins += auszahlung;
-    return { ok: true, fehler: "", wetten: z, wette: w, auszahlung: auszahlung };
-  }
-
-  /** Täglicher kleiner Bonus, wenn der Coin-Stand bei 0 liegt. */
-  function wettBonusPruefen(wetten, heute) {
-    const z = normalisiereWetten(wetten);
-    const tag = heute || tagDatum(new Date());
-    if (z.coins > 0) return { ok: false, bonus: 0, wetten: z, fehler: "Der Bonus gibt es nur bei 0 Coins.", tag: tag };
-    if (z.letzterBonus === tag) return { ok: false, bonus: 0, wetten: z, fehler: "Der heutige Bonus wurde schon abgeholt.", tag: tag };
-    z.coins += WETT_BONUS;
-    z.letzterBonus = tag;
-    return { ok: true, bonus: WETT_BONUS, wetten: z, fehler: "", tag: tag };
-  }
-
   /* ---------- Daily Checkout ---------- */
 
   const DAILY_STUFEN = [
@@ -3930,21 +3818,11 @@
     return !!(tag && ((Number(tag.aufnahmen) || 0) > 0 || (Number(tag.lektionen) || 0) > 0));
   }
 
-  function normalisiereStreakFreeze(f) {
-    const roh = f && typeof f === "object" ? f : {};
-    return {
-      woche: typeof roh.woche === "string" ? roh.woche : "",
-      tage: Array.isArray(roh.tage) ? roh.tage.filter(function (x) { return typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x); }).slice(-30) : []
-    };
-  }
-
-  function streakBerechnen(aktivitaet, name, heute, opt) {
+  function streakBerechnen(aktivitaet, name, heute) {
     const a = normalisiereAktivitaet(aktivitaet);
     const tage = (a[name] && a[name].tage) || {};
-    const freezes = {};
-    ((opt && opt.freezes) || []).forEach(function (d) { freezes[d] = true; });
     const heuteD = typeof heute === "string" ? heute : tagDatum(heute == null ? new Date() : heute);
-    function aktiv(datum) { return tagAktiv(tage[datum]) || !!freezes[datum]; }
+    function aktiv(datum) { return tagAktiv(tage[datum]); }
     let cursor = parseDatum(heuteD);
     if (!aktiv(heuteD)) cursor = addTage(cursor, -1);
     let aktuell = 0;
@@ -3963,7 +3841,6 @@
       if (prev) {
         const diff = Math.round((cur - prev) / 86400000);
         if (diff === 1) lauf += 1;
-        else if (diff === 2 && freezes[tagDatum(addTage(prev, 1))]) lauf += 1;
         else lauf = 1;
       } else lauf = 1;
       if (lauf > best) best = lauf;
@@ -3975,38 +3852,6 @@
       heuteAktiv: tagAktiv(tage[heuteD]),
       letzterTag: aktiveTage.length ? aktiveTage[aktiveTage.length - 1] : null
     };
-  }
-
-  const STREAK_FREEZE_KOSTEN = 30;
-
-  function streakFreezeMoeglich(daten, name, heute) {
-    const d = daten && typeof daten === "object" ? daten : {};
-    const heuteD = typeof heute === "string" ? heute : tagDatum(heute == null ? new Date() : heute);
-    const gestern = tagDatum(addTage(parseDatum(heuteD), -1));
-    const vorgestern = tagDatum(addTage(parseDatum(heuteD), -2));
-    const a = normalisiereAktivitaet(d.aktivitaet);
-    const tage = (a[name] && a[name].tage) || {};
-    const f = normalisiereStreakFreeze(d.streakFreeze);
-    const kosten = STREAK_FREEZE_KOSTEN;
-    const coins = d.wetten && Number.isFinite(Number(d.wetten.coins)) ? Number(d.wetten.coins) : 0;
-    if (f.tage.indexOf(gestern) >= 0) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Für gestern ist der Freeze schon aktiv." };
-    if (tagAktiv(tage[gestern])) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Gestern war schon ein aktiver Tag." };
-    if (!tagAktiv(tage[vorgestern]) && f.tage.indexOf(vorgestern) < 0) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Kein aktiver Tag davor, der geschützt werden müsste." };
-    if (f.woche === isoWoche(heuteD)) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Der Freeze wurde diese Woche schon genutzt." };
-    if (coins < kosten) return { moeglich: false, tag: gestern, kosten: kosten, grund: "Nicht genug Coins – du brauchst " + kosten + " Coins." };
-    return { moeglich: true, tag: gestern, kosten: kosten, grund: "" };
-  }
-
-  function streakFreezeAnwenden(daten, name, heute) {
-    const pruef = streakFreezeMoeglich(daten, name, heute);
-    if (!pruef.moeglich) return { ok: false, daten: daten, kosten: pruef.kosten, tag: pruef.tag, grund: pruef.grund };
-    const neu = klon(daten || {});
-    neu.wetten = normalisiereWetten(neu.wetten);
-    neu.wetten.coins = Math.max(0, neu.wetten.coins - pruef.kosten);
-    neu.streakFreeze = normalisiereStreakFreeze(neu.streakFreeze);
-    neu.streakFreeze.tage.push(pruef.tag);
-    neu.streakFreeze.woche = isoWoche(heute == null ? new Date() : heute);
-    return { ok: true, daten: neu, kosten: pruef.kosten, tag: pruef.tag, grund: "" };
   }
 
   const TAGESZIEL_ARTEN = [
@@ -4848,8 +4693,7 @@
     return folien.slice(0, 8);
   }
 
-  function jahresrueckblick(verlauf, aktivitaet, jahr, opt) {
-    opt = opt || {};
+  function jahresrueckblick(verlauf, aktivitaet, jahr) {
     const j = Number(jahr) || new Date().getFullYear();
     const spiele = (Array.isArray(verlauf) ? verlauf : []).filter(function (g) {
       if (!g || typeof g !== "object") return false;
@@ -4912,7 +4756,7 @@
     const a = normalisiereAktivitaet(aktivitaet);
     let laengste = null;
     Object.keys(a).forEach(function (name) {
-      const s = streakBerechnen(a, name, j + "-12-31", { freezes: opt.freezes || [] });
+      const s = streakBerechnen(a, name, j + "-12-31");
       if (!laengste || s.best > laengste.tage) laengste = { name: name, tage: s.best };
     });
     const r = {
@@ -5248,8 +5092,7 @@
     return {
       ok: true, daten: klon(daten),
       info: {
-        format: format, exportiert: exportiert, spiele: daten.verlauf.length, spieler: daten.namen.length,
-        coins: daten.wetten && typeof daten.wetten.coins === "number" ? daten.wetten.coins : null
+        format: format, exportiert: exportiert, spiele: daten.verlauf.length, spieler: daten.namen.length
       }
     };
   }
@@ -5531,15 +5374,6 @@
     coachLektion: coachLektion,
     coachLektionFrei: coachLektionFrei,
     coachUebungAuswerten: coachUebungAuswerten,
-    WETT_START_COINS: WETT_START_COINS,
-    WETT_BONUS: WETT_BONUS,
-    normalisiereWetten: normalisiereWetten,
-    wettQuote: wettQuote,
-    wettQuoten: wettQuoten,
-    wettEinsatzGueltig: wettEinsatzGueltig,
-    wettPlatzieren: wettPlatzieren,
-    wettAbrechnen: wettAbrechnen,
-    wettBonusPruefen: wettBonusPruefen,
     DAILY_STUFEN: DAILY_STUFEN,
     DAILY_POOLS: DAILY_POOLS,
     parseDatum: parseDatum,
@@ -5559,11 +5393,7 @@
     aktivitaetErfassen: aktivitaetErfassen,
     aktivitaetAusArchiv: aktivitaetAusArchiv,
     tagAktiv: tagAktiv,
-    normalisiereStreakFreeze: normalisiereStreakFreeze,
     streakBerechnen: streakBerechnen,
-    STREAK_FREEZE_KOSTEN: STREAK_FREEZE_KOSTEN,
-    streakFreezeMoeglich: streakFreezeMoeglich,
-    streakFreezeAnwenden: streakFreezeAnwenden,
     TAGESZIEL_ARTEN: TAGESZIEL_ARTEN,
     normalisiereTagesziel: normalisiereTagesziel,
     tageszielFortschritt: tageszielFortschritt,
