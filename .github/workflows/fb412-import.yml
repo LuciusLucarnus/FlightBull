@@ -1,0 +1,40 @@
+name: fb412-import
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Download-Seite mit fb412.zip"
+        required: true
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bundle laden
+        env:
+          DL_PAGE: ${{ inputs.url }}
+        run: |
+          set -euo pipefail
+          curl -fsSL -m 60 "$DL_PAGE" -o /tmp/page.html
+          LINK="$(grep -oE 'https://tmpfiles.org/dl/[^" ]+/fb412\.zip' /tmp/page.html | head -1)"
+          echo "LINK=$LINK"
+          test -n "$LINK"
+          curl -fsSL -m 280 "$LINK" -o /tmp/fb412.zip
+          ls -l /tmp/fb412.zip
+          unzip -o /tmp/fb412.zip -d /tmp/b
+      - name: Einspielen
+        run: |
+          set -euo pipefail
+          git config user.name "FlightBull Import"
+          git config user.email "actions@users.noreply.github.com"
+          git fetch origin main
+          git fetch /tmp/b/fb412.bundle main:fb412-import
+          git checkout -B import fb412-import
+          git rebase origin/main
+          git log --oneline -3
+          git push origin HEAD:main
+          git push origin --delete fb412-import || true
