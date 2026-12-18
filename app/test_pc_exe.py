@@ -1,13 +1,18 @@
-"""Selbsttest für pc/FlightBull.exe (Windows-EXE). Aufruf: python3 test_pc_exe.py"""
+"""Selbsttest für die PC-Pakete (Windows-EXE, Linux-tar.gz, macOS-Bauweg).
+Aufruf: python3 test_pc_exe.py
+"""
 from __future__ import annotations
 
 import hashlib
+import re
 import struct
 import sys
+import tarfile
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
 EXE = APP / "pc" / "FlightBull.exe"
+LINUX_TAR = APP / "pc" / "FlightBull-linux-x86_64.tar.gz"
 FEHLER = 0
 ANZAHL = 0
 
@@ -66,7 +71,7 @@ def app_pfade():
     s = (APP / "app.py").read_text(encoding="utf-8")
     for muster in ["FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "def main()"]:
         assert muster in s, "app.py fehlt: " + muster
-    assert 'VERSION = "4.9"' in s, "app.py Version unerwartet geändert"
+    assert re.search(r'VERSION = "4\.\d+"', s), "app.py Version fehlt oder unerwartet"
 
 
 def doku():
@@ -74,10 +79,61 @@ def doku():
     for muster in ["pc/FlightBull.exe", "Keine Installation", "Port 3012"]:
         assert muster in an, "ANLEITUNG.md erwähnt nicht: " + muster
     readme = (APP / "pc" / "README.md").read_text(encoding="utf-8")
-    for muster in ["FlightBull.exe", "Port 3012", "%LOCALAPPDATA%", "bash pc/build_windows_exe.sh"]:
+    for muster in [
+        "FlightBull.exe", "Port 3012", "%LOCALAPPDATA%", "bash pc/build_windows_exe.sh",
+        "FlightBull-linux-x86_64.tar.gz", "da556ef5f13c018853d7a19eb4a7ab9c362ece1edd051ca130f132c4e382d0f4",
+        "build_macos.command", "NSCameraUsageDescription", "Datenschutz & Sicherheit", "Gatekeeper",
+        "FB_ARCH=x86_64", "Ungetestet",
+    ]:
         assert muster in readme, "pc/README.md erwähnt nicht: " + muster
     build = (APP / "pc" / "build_windows_exe.sh").read_text(encoding="utf-8")
     assert "GOOS=windows GOARCH=amd64" in build, "Build-Skript ist kein Windows-Cross-Build"
+    handoff = (APP / "HANDOFF.md").read_text(encoding="utf-8")
+    for muster in ["## Runde 4.12", "FlightBull-linux-x86_64.tar.gz", "build_macos.command"]:
+        assert muster in handoff, "HANDOFF.md erwähnt nicht: " + muster
+
+
+def linux_paket():
+    assert LINUX_TAR.is_file(), "pc/FlightBull-linux-x86_64.tar.gz fehlt"
+    groesse = LINUX_TAR.stat().st_size
+    assert 50_000_000 < groesse < 100_000_000, "Linux-Paket unerwartete Größe: %d" % groesse
+    with tarfile.open(LINUX_TAR, "r:gz") as tf:
+        namen = set(tf.getnames())
+        basis = "FlightBull-linux-x86_64"
+        for name in [basis + "/FlightBull", basis + "/FlightBull.sh", basis + "/FlightBull.desktop"]:
+            assert name in namen, "fehlt im Linux-Paket: " + name
+            assert tf.getmember(name).mode & 0o111, "nicht ausführbar: " + name
+        launcher = tf.extractfile(basis + "/FlightBull").read()
+        sh = tf.extractfile(basis + "/FlightBull.sh").read().decode("utf-8")
+        desktop = tf.extractfile(basis + "/FlightBull.desktop").read().decode("utf-8")
+    assert launcher[:4] == b"\x7fELF", "FlightBull ist keine ELF-Datei"
+    for marker in [b"runtime-4.12-", b"--app=", b"FLIGHTBULL_BASIS", b"FLIGHTBULL_NO_BROWSER", b"xdg-open", b"--server", b"--port"]:
+        assert marker in launcher, "Marker fehlt im Linux-Launcher: %r" % marker
+    assert "exec ./FlightBull" in sh, "FlightBull.sh startet FlightBull nicht"
+    assert "Terminal=false" in desktop and "%k" in desktop and "FlightBull" in desktop, "FlightBull.desktop unvollständig"
+
+
+def linux_quelle():
+    s = (APP / "pc" / "launcher" / "linux" / "main.go").read_text(encoding="utf-8")
+    for muster in ["//go:build linux", "defaultPort = 3012", "runtime-4.12-", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "archive/tar", "Setsid", "xdg-open", "//go:embed payload.tar.gz"]:
+        assert muster in s, "Linux-Launcher fehlt: " + muster
+
+
+def macos_bau():
+    cmd = (APP / "pc" / "build_macos.command").read_text(encoding="utf-8")
+    for muster in [
+        "aarch64-apple-darwin", "x86_64-apple-darwin", "install_only_stripped.tar.gz",
+        "python-build-standalone", "macosx_11_0_arm64", "macosx_12_0_x86_64",
+        "GOOS=darwin", "NSCameraUsageDescription", "CFBundleExecutable",
+        "de.dartabend.flightbull.pc", 'APP_VERSION="4.12"', "codesign", "ditto",
+        "FlightBull.app", "FlightBull-macOS-arm64.zip", "FlightBull-macOS-intel.zip",
+        "FB_ARCH",
+    ]:
+        assert muster in cmd, "build_macos.command fehlt: " + muster
+    assert "UNGEPR" in cmd.upper() or "ungepr" in cmd, "build_macos.command kennzeichnet sich nicht als ungeprüft"
+    s = (APP / "pc" / "launcher" / "macos" / "main.go").read_text(encoding="utf-8")
+    for muster in ["//go:build darwin", "defaultPort = 3012", "runtime-4.12-", "Application Support", ".app", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "osascript", "//go:embed payload.tar.gz"]:
+        assert muster in s, "macOS-Launcher fehlt: " + muster
 
 
 test("pc/FlightBull.exe liegt bereit und passt unter GitHubs 100-MB-Grenze", exe_da)
@@ -85,11 +141,17 @@ test("EXE ist eine 64-bit-Windows-GUI-Anwendung ohne Konsole", pe_header)
 test("EXE enthält Startprogramm, App-Marker und eingebettete Laufzeit", inhalte)
 test("Go-Launcher startet Server, öffnet App-Fenster und nutzt Test-Port-Hook", launcher_quelle)
 test("app.py nutzt FLIGHTBULL_BASIS und FLIGHTBULL_WEB für die EXE", app_pfade)
-test("Anleitung, pc/README und Build-Skript sind vorhanden", doku)
+test("Anleitung, pc/README, HANDOFF und Build-Skript sind vorhanden", doku)
+test("Linux-Paket liegt bereit, passt unter 100 MB und enthält Launcher, Starter und .desktop", linux_paket)
+test("Linux-Launcher enthält Server-, Browser- und Laufzeit-Marker", linux_quelle)
+test("macOS-Bauweg und -Launcher sind vollständig (ungeprüft, braucht Mac)", macos_bau)
 
 if EXE.is_file():
-    print("info Größe: %d Bytes" % EXE.stat().st_size)
-    print("info SHA-256: " + hashlib.sha256(EXE.read_bytes()).hexdigest())
+    print("info Windows-EXE Größe: %d Bytes" % EXE.stat().st_size)
+    print("info Windows-EXE SHA-256: " + hashlib.sha256(EXE.read_bytes()).hexdigest())
+if LINUX_TAR.is_file():
+    print("info Linux-Paket Größe: %d Bytes" % LINUX_TAR.stat().st_size)
+    print("info Linux-Paket SHA-256: " + hashlib.sha256(LINUX_TAR.read_bytes()).hexdigest())
 
 if FEHLER:
     print("\n%d Test(s) fehlgeschlagen, %d grün." % (FEHLER, ANZAHL))
