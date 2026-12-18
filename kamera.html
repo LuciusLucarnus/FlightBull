@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlightBull: Kamera-Scorer</title>
+  <meta name="description" content="Kamera wählen, Board kalibrieren, werfen. FlightBull trägt sichere Treffer automatisch ein. Die Handeingabe bleibt.">
+  <meta name="theme-color" content="#0c0d0f">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:site_name" content="FlightBull">
+  <meta property="og:title" content="FlightBull: Kamera-Scorer">
+  <meta property="og:description" content="Drei Schritte. Dann zählt die Kamera. Handy-Kamera oder Webcam.">
+  <meta property="og:image" content="app/store/feature-grafik.png">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="FlightBull Feature-Grafik: Score, Train, Play. Offline. Ohne Werbung.">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/flightbull-app-icon.svg">
+  <link rel="preload" href="assets/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="app/store/screenshots/03-statistik-heatmap.png" fetchpriority="high">
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="app.js?v=2" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header">
+    <div class="shell header-bar">
+      <a class="brand" href="index.html" aria-label="FlightBull, zur Startseite">
+        <img src="assets/brand/flightbull-mark-white.svg" width="1470" height="1530" alt="">
+        <span class="brand-name">FlightBull</span>
+      </a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <a href="index.html">Start</a>
+        <a href="funktionen.html">So funktioniert's</a>
+        <a href="kamera.html" aria-current="page">Kamera</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="pro.html">Pro</a>
+        <a href="download.html">Download</a>
+      </nav>
+      <button class="menu-button" type="button" aria-haspopup="dialog" aria-controls="menu">Menü <span class="menu-bars" aria-hidden="true"></span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="camera" aria-labelledby="camera-title">
+      <div class="shell camera-layout">
+        <div class="camera-copy">
+          <h1 id="camera-title">Kamera-Scorer</h1>
+          <p class="camera-lead">Drei Schritte. Dann zählt die Kamera.</p>
+
+          <div class="step-tiles" role="tablist" aria-label="Kamera-Scorer in drei Schritten">
+            <button class="step-tile" type="button" role="tab" id="step-tab-0" aria-selected="true" aria-controls="step-panel" tabindex="0" data-step="0">
+              <span class="step-num" aria-hidden="true">1</span>
+              <span class="step-title">Kamera wählen</span>
+            </button>
+            <button class="step-tile" type="button" role="tab" id="step-tab-1" aria-selected="false" aria-controls="step-panel" tabindex="-1" data-step="1">
+              <span class="step-num" aria-hidden="true">2</span>
+              <span class="step-title">Kalibrieren</span>
+            </button>
+            <button class="step-tile" type="button" role="tab" id="step-tab-2" aria-selected="false" aria-controls="step-panel" tabindex="-1" data-step="2">
+              <span class="step-num" aria-hidden="true">3</span>
+              <span class="step-title">Werfen</span>
+            </button>
+          </div>
+          <p class="step-line" id="step-panel" role="tabpanel" aria-labelledby="step-tab-0" aria-live="polite">Handy-Kamera oder Webcam.</p>
+        </div>
+
+        <figure class="camera-figure">
+          <a class="shot-link" href="app/store/screenshots/03-statistik-heatmap.png" data-shot="2" aria-label="Wurfbild groß öffnen">
+            <img src="app/store/screenshots/03-statistik-heatmap.png" width="1080" height="1920" alt="Wurfbild von FlightBull 4.11: Dartscheibe mit Trefferzahlen, Doppeln und Triples sowie den stärksten und schwächsten Zahlen." loading="lazy" decoding="async">
+          </a>
+          <figcaption>Wurfbild</figcaption>
+        </figure>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-top">
+        <img class="footer-logo" src="assets/brand/flightbull-logo-white.svg" width="906" height="960" alt="FlightBull">
+        <div>
+          <p class="footer-lines"><span>Keine Werbung.</span><span>Keine Konten.</span><span>Alles bleibt bei dir.</span></p>
+          <div class="footer-actions">
+            <a class="footer-link" href="app/FlightBull.apk" download>APK holen</a>
+            <a class="footer-link" href="app/pc/FlightBull.exe" download>Windows holen</a>
+            <a class="footer-link" href="app/pc/FlightBull-linux-x86_64.tar.gz" download>Linux holen</a>
+            <a class="footer-link" href="https://github.com/LuciusLucarnus/FlightBull" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-meta">
+        <p>Android 4.11 · Windows 4.10 · Linux 4.12 · kein Play Store</p>
+        <p>Profi-Bots: Näherungswerte, keine Verbindung zu den Spielern.</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="menu-dialog" id="menu" aria-labelledby="menu-title">
+    <div class="menu-head">
+      <span class="menu-brand">
+        <img src="assets/brand/flightbull-logo-black.svg" width="906" height="960" alt="FlightBull">
+      </span>
+      <button class="menu-close" type="button" data-menu-close>Schließen</button>
+    </div>
+    <h2 class="visually-hidden" id="menu-title">Menü</h2>
+    <nav class="menu-nav" aria-label="Mobiles Menü">
+      <a href="index.html">Start</a>
+      <a href="funktionen.html">So funktioniert's</a>
+      <a href="kamera.html" aria-current="page">Kamera</a>
+      <a href="screenshots.html">Screenshots</a>
+      <a href="pro.html">Pro</a>
+      <a href="download.html">Download</a>
+    </nav>
+    <p class="menu-foot">Android 4.11 · Windows 4.10 · Linux 4.12</p>
+  </dialog>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <header class="lightbox-bar">
+        <h2 class="lightbox-title" id="lightbox-title">Start</h2>
+        <div class="lightbox-tools">
+          <p class="lightbox-count" id="lightbox-count">1 / 7</p>
+          <button class="lightbox-close" type="button" data-lightbox-close>Schließen</button>
+        </div>
+      </header>
+      <div class="lightbox-stage">
+        <img class="lightbox-img" id="lightbox-img" src="app/store/screenshots/01-start.png" width="1080" height="1920" alt="Startbildschirm von FlightBull 4.11 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen.">
+      </div>
+      <footer class="lightbox-foot">
+        <button class="lightbox-nav" type="button" data-lightbox-prev>Zurück</button>
+        <button class="lightbox-nav" type="button" data-lightbox-next>Weiter</button>
+      </footer>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,6 +1,20 @@
 (() => {
   "use strict";
 
+  /* Old one-page anchors move to their pages */
+  const movedAnchors = {
+    "#so-gehts": "funktionen.html",
+    "#kamera": "kamera.html",
+    "#galerie": "screenshots.html",
+    "#pro": "pro.html",
+    "#download": "download.html"
+  };
+  const movedTo = movedAnchors[window.location.hash];
+  if (movedTo) {
+    window.location.replace(movedTo);
+    return;
+  }
+
   const shots = [
     {
       src: "app/store/screenshots/01-start.png",

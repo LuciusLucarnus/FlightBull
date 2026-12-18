@@ -6,18 +6,24 @@ FlightBull is a dart scoring app for casual games with friends. It replaces the 
 
 ## Landing page
 
-The static landing page for FlightBull is in the repository root:
+The static landing page for FlightBull is in the repository root. Each topic has its own page:
 
-- `index.html`, `styles.css`, `app.js`
+- `index.html`: start page with the hero and the APK button
+- `funktionen.html`: So funktioniert's (X01, Cricket, Trainingsspiele, Gruppenspiele, Online, Bots und Karten)
+- `kamera.html`: Kamera-Scorer in drei Schritten
+- `screenshots.html`: screenshot gallery with seven images
+- `pro.html`: Kostenlos und Pro
+- `download.html`: downloads for Windows, Android and Linux, plus the macOS build path
+- `styles.css`, `app.js`: shared styles and scripts for all pages
 - `assets/brand/`: the five official SVG logos, unaltered, including their c2pa metadata
 - `assets/fonts/`: local Barlow Condensed files
 - `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px, plus round 2 at 390 and 1440 px (`runde2-390.jpg`, `runde2-1440.jpg`)
-- The page shows the current store screenshots from `app/store/screenshots/` and uses `app/store/feature-grafik.png` as its social preview image. Both stay unchanged.
-- The Download section (`#download`) links to the install files for Windows, Android and Linux in this repository and points to the macOS build script.
+- The pages show the current store screenshots from `app/store/screenshots/` and use `app/store/feature-grafik.png` as their social preview image. Both stay unchanged.
+- The Download page (`download.html`) links to the install files for Windows, Android and Linux in this repository and points to the macOS build script.
 
 ## Downloads
 
-The landing page Download section (`#download`) links to the install files in this repository:
+The Download page (`download.html`) links to the install files in this repository:
 
 - `app/FlightBull.apk`: the Android app, Version 4.11 (`versionCode 33`, about 0.5 MB)
 - `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.10 (64-bit, about 68 MB). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
