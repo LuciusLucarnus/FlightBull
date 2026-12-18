@@ -1,0 +1,26 @@
+name: Import 4.13
+on:
+  workflow_dispatch:
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Import bundle
+        run: |
+          set -e
+          git config user.name "FlightBull Import"
+          git config user.email "actions@users.noreply.github.com"
+          curl -fL -o /tmp/x.zip https://tmpfiles.org/dl/weAKGHpzaOSY/fb413.zip
+          unzip -o /tmp/x.zip -d /tmp
+          git fetch /tmp/fb413.bundle main:import413
+          git rebase import413
+          git push origin main
+          echo "NEW_COMMIT=$(git rev-parse HEAD)"
+          git rm .github/workflows/import-413.yml
+          git commit -m "Temp: Import-Workflow 4.13 entfernen"
+          git push origin main
