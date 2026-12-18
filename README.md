@@ -13,7 +13,7 @@ The static landing page for FlightBull is in the repository root:
 - `assets/fonts/`: local Barlow Condensed files
 - `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px, plus round 2 at 390 and 1440 px (`runde2-390.jpg`, `runde2-1440.jpg`)
 - The page shows the current store screenshots from `app/store/screenshots/` and uses `app/store/feature-grafik.png` as its social preview image. Both stay unchanged.
-- The Download section (`#download`) links to both install files in this repository.
+- The Download section (`#download`) links to the install files for Windows, Android and Linux in this repository and points to the macOS build script.
 
 ## Downloads
 
@@ -21,6 +21,8 @@ The landing page Download section (`#download`) links to the install files in th
 
 - `app/FlightBull.apk`: the Android app, Version 4.11 (`versionCode 33`, about 0.5 MB)
 - `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.10 (64-bit, about 68 MB). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
+- `app/pc/FlightBull-linux-x86_64.tar.gz`: the Linux desktop app, Version 4.12 (x86_64, about 79 MB, glibc 2.17 or newer). No installation, no Python and no FUSE needed. Unpack it, then open `FlightBull.sh` or `FlightBull.desktop`. Details are in `app/pc/README.md`.
+- macOS: no finished package yet. On a Mac, double-click `app/pc/build_macos.command` to build `FlightBull.app` (Apple Silicon or Intel); the guide in `app/pc/README.md` covers the steps and the Gatekeeper hint.
 
 No framework, no build step, no external resources. To preview locally, serve the repository root (this also makes the download links work):
 
@@ -41,6 +43,8 @@ The FlightBull app source lives in `app/`. It is the same web app for desktop an
 - `app/ANLEITUNG.md`, `app/HANDOFF.md`, `app/store/store-checkliste.md`: usage, development notes and release checklist
 - `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 4.11 packages
 - `app/pc/FlightBull.exe`: built Windows desktop app, Version 4.10
+- `app/pc/FlightBull-linux-x86_64.tar.gz`: built Linux desktop app, Version 4.12
+- `app/pc/build_macos.command`: macOS build script (builds `FlightBull.app` on a Mac, not tested yet)
 - `app/test_logik.cjs`, `app/test_lokal.cjs`, `app/test_live.py`, `app/test_vision.py`, `app/scorer/test_*.py`: tests
 
 Run the tests from `app/` with Node.js and Python 3 (see `app/requirements.txt`, `app/ANLEITUNG.md`):
