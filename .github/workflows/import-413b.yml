@@ -1,0 +1,28 @@
+name: Temp Import 4.13b
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bundle holen und einspielen
+        run: |
+          set -euo pipefail
+          git config user.name "FlightBull Import"
+          git config user.email "actions@users.noreply.github.com"
+          curl -fsSL -o /tmp/fb413b.zip "https://tmpfiles.org/dl/1797606137.1b8298ce32c38585/wXAABLnapaNb/fb413b.zip"
+          unzip -o /tmp/fb413b.zip -d /tmp/fbbundle
+          git fetch /tmp/fbbundle/fb413b.bundle main:import413b
+          git checkout import413b
+          git rebase origin/main
+          git checkout main
+          git merge --ff-only import413b
+          git push origin main
+          git rm .github/workflows/import-413b.yml
+          git commit -m "Temp: Import-Workflow 4.13b entfernen"
+          git push origin main
