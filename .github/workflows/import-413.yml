@@ -20,7 +20,10 @@ jobs:
           curl -fL -o /tmp/x.zip "$URL"
           unzip -o /tmp/x.zip -d /tmp
           git fetch /tmp/fb413.bundle main:import413
-          git rebase import413
+          git checkout import413
+          git rebase main
+          git checkout main
+          git merge --ff-only import413
           git push origin main
           echo "NEW_COMMIT=$(git rev-parse HEAD)"
           git rm .github/workflows/import-413.yml
