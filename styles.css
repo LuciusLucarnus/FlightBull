@@ -369,6 +369,16 @@ h3 {
   border-color: var(--red);
   color: var(--black);
 }
+.button--line {
+  background: transparent;
+  border-color: var(--on-white);
+  color: var(--on-white);
+}
+.button--line:hover {
+  background: var(--on-white);
+  border-color: var(--on-white);
+  color: var(--white);
+}
 
 .hero-more {
   display: inline-flex;
@@ -995,6 +1005,18 @@ h3 {
   text-transform: uppercase;
 }
 
+.download-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.download-card--soon {
+  border-style: dashed;
+  border-color: var(--on-white-muted);
+}
+
 .download-kind {
   margin-top: 10px;
   color: var(--on-white-muted);
@@ -1039,6 +1061,27 @@ h3 {
   color: var(--on-white-muted);
   font-size: 0.94rem;
   line-height: 1.45;
+}
+
+.download-more {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  min-height: 44px;
+  color: var(--on-white);
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: 1.04rem;
+  line-height: 1;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.download-more:hover {
+  text-decoration-color: var(--red);
+  text-decoration-thickness: 2px;
 }
 
 /* ---------- Footer ---------- */
