@@ -6,15 +6,23 @@ FlightBull is a dart scoring app for casual games with friends. It replaces the 
 
 ## Landing page
 
-The static landing page for FlightBull 4.6 is in the repository root:
+The static landing page for FlightBull is in the repository root:
 
 - `index.html`, `styles.css`, `app.js`
 - `assets/brand/`: the five official SVG logos, unaltered, including their c2pa metadata
 - `assets/fonts/`: local Barlow Condensed files
 - `assets/landing-vergleich/`: before and after screenshots of the redesign at 1440, 1280, 820, 390 and 360 px, plus round 2 at 390 and 1440 px (`runde2-390.jpg`, `runde2-1440.jpg`)
 - The page shows the current store screenshots from `app/store/screenshots/` and uses `app/store/feature-grafik.png` as its social preview image. Both stay unchanged.
+- The Download section (`#download`) links to both install files in this repository.
 
-No framework, no build step, no external resources. To preview locally, serve the repository root:
+## Downloads
+
+The landing page Download section (`#download`) links to the install files in this repository:
+
+- `app/FlightBull.apk`: the Android app, Version 4.11 (`versionCode 33`, about 0.5 MB)
+- `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.10 (64-bit, about 68 MB). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
+
+No framework, no build step, no external resources. To preview locally, serve the repository root (this also makes the download links work):
 
 ```bash
 python3 -m http.server 8080
@@ -24,14 +32,15 @@ Then open `http://localhost:8080` (or open `index.html` directly). To host the p
 
 ## App
 
-The FlightBull app source lives in `app/`. It is the same web app for desktop and Android, with the local server, camera scorer, Android shell, docs, store material, tests and the built packages for Version 3.0 (`versionCode 22`).
+The FlightBull app source lives in `app/`. It is the same web app for desktop and Android, with the local server, camera scorer, Android shell, docs, store material, tests and the built packages for Version 4.11 (`versionCode 33`).
 
 - `app/web/`: HTML, CSS, JavaScript, local fonts and logo SVGs
 - `app/app.py`, `app/vision.py`, `app/scorer/`: local server and camera scorer
 - `app/handy-app/`: Android manifest, Java sources, resources, icon builder and `bauen.sh`
 - `app/designs/`, `app/store/`: screenshot gallery, brand files, store texts and screenshots
 - `app/ANLEITUNG.md`, `app/HANDOFF.md`, `app/store/store-checkliste.md`: usage, development notes and release checklist
-- `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 3.0 packages
+- `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 4.11 packages
+- `app/pc/FlightBull.exe`: built Windows desktop app, Version 4.10
 - `app/test_logik.cjs`, `app/test_lokal.cjs`, `app/test_live.py`, `app/test_vision.py`, `app/scorer/test_*.py`: tests
 
 Run the tests from `app/` with Node.js and Python 3 (see `app/requirements.txt`, `app/ANLEITUNG.md`):
@@ -63,6 +72,6 @@ Current state: software only. The camera scorer passes its tests on synthetic vi
 
 See [`hardware/README.md`](hardware/README.md) for setup, commands and limits.
 
-## Status (Version 3.0, December 2026)
+## Status (Version 4.11, December 2026)
 
-FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 3.0 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players.
+FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 4.11 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players.

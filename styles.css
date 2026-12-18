@@ -359,6 +359,16 @@ h3 {
   border-color: var(--red);
   color: var(--black);
 }
+.button--dark {
+  background: var(--on-white);
+  border-color: var(--on-white);
+  color: var(--white);
+}
+.button--dark:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--black);
+}
 
 .hero-more {
   display: inline-flex;
@@ -953,6 +963,84 @@ h3 {
   border-color: var(--line-strong);
 }
 
+/* ---------- Downloads ---------- */
+
+.downloads {
+  padding: clamp(60px, 7.5vw, 104px) 0;
+  background: var(--white);
+  color: var(--on-white);
+}
+
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 1.6vw, 20px);
+}
+
+.download-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: clamp(24px, 3.8vw, 48px);
+  border: 1px solid var(--on-white);
+  border-radius: 2px;
+}
+
+.download-card h3 {
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(2rem, 3.4vw, 3rem);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.download-kind {
+  margin-top: 10px;
+  color: var(--on-white-muted);
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.download-line {
+  max-width: 23ch;
+  margin-top: clamp(20px, 2.8vw, 30px);
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: clamp(1.55rem, 2.5vw, 2.25rem);
+  line-height: 1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.download-card .pro-chips {
+  margin-top: 20px;
+}
+
+.download-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: clamp(24px, 3.2vw, 36px);
+}
+
+.download-action .button {
+  min-width: min(250px, 100%);
+}
+
+.download-note {
+  max-width: 40ch;
+  color: var(--on-white-muted);
+  font-size: 0.94rem;
+  line-height: 1.45;
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {
@@ -1374,6 +1462,9 @@ h3 {
   .price-card {
     grid-template-columns: 1fr;
   }
+  .download-grid {
+    grid-template-columns: 1fr;
+  }
   .price-col--pro {
     border-top: 1px solid var(--white);
     border-left: 0;
@@ -1442,7 +1533,8 @@ h3 {
   .modes,
   .camera,
   .gallery,
-  .pro {
+  .pro,
+  .downloads {
     padding: 56px 0;
   }
   .section-top {
@@ -1551,6 +1643,19 @@ h3 {
   }
   .price-line {
     font-size: clamp(1.5rem, 6.2vw, 2rem);
+  }
+
+  .download-card {
+    padding: 26px 20px;
+  }
+  .download-card h3 {
+    font-size: clamp(2rem, 8.6vw, 2.7rem);
+  }
+  .download-line {
+    font-size: clamp(1.5rem, 6.2vw, 2rem);
+  }
+  .download-action {
+    align-items: stretch;
   }
   .tag {
     min-height: 30px;
