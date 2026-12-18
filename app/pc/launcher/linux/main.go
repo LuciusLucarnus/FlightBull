@@ -31,7 +31,7 @@ import (
 const (
 	defaultPort = 3012
 	portCount   = 20
-	runtimeName = "runtime-4.12-"
+	runtimeName = "runtime-4.13-"
 )
 
 //go:embed payload.tar.gz
@@ -82,7 +82,7 @@ func firstPort() int {
 }
 
 // ensureRuntime entpackt payload.tar.gz einmalig nach
-// ~/.local/share/FlightBull/runtime-4.12-<hash> (bzw. $XDG_DATA_HOME).
+// ~/.local/share/FlightBull/runtime-4.13-<hash> (bzw. $XDG_DATA_HOME).
 func ensureRuntime() (string, error) {
 	sum := sha256.Sum256(payload)
 	hash := hex.EncodeToString(sum[:])
