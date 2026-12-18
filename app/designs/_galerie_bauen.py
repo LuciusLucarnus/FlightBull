@@ -1,27 +1,27 @@
 """Baut die HTML-Galerie aller Design-Screenshots (app/designs/index.html).
 
-Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.11).
+Ein einziges Design: FlightBull (Schwarz / Weiß / Rot, ruhiges redaktionelles Design, Version 4.13).
 """
 from html import escape
 from pathlib import Path
 
-from PIL import Image
+import struct
 
 HIER = Path(__file__).resolve().parent
 DESIGN = "flightbull"
 
 SEITEN = [
-    ("start", "Startseite", "Startseite 4.11: Kopf mit Logo, FLIGHTBULL und „Dart Scorer · Version 4.11“; Hauptziel „Spiel starten“ mit vier Modus-Kacheln (X01, Cricket, Training, Gruppenspiele) ohne verschachtelte Icon-Kästen. Darunter „Weitere Modi“ als ruhige Liste mit „Online spielen“ (Beta), Fortschritt mit Serie und Tagesziel nebeneinander und Wochenliga als eigene Zeile, Tages-Checkout mit „Spielen →“ in eigener Zeile, Wrapped und der dezente Live-Scanner-Link. Tab-Leiste in normaler Schreibweise bei 13 px."),
+    ("start", "Startseite", "Startseite 4.13: Kopf mit Logo, FLIGHTBULL und „Dart Scorer · Version 4.13“; Hauptziel „Spiel starten“ mit vier Modus-Kacheln (X01, Cricket, Training, Gruppenspiele) ohne verschachtelte Icon-Kästen. Darunter „Weitere Modi“ als ruhige Liste mit „Online spielen“ (Beta), Fortschritt mit Serie und Tagesziel nebeneinander und Wochenliga als eigene Zeile, Tages-Checkout mit „Spielen →“ in eigener Zeile, Wrapped und der dezente Live-Scanner-Link. Tab-Leiste in normaler Schreibweise bei 13 px."),
     ("logo", "Logo 3.3: Brand-Dateien", "Die gelieferten Originaldateien unverändert: App-Icon, Android-Foreground für das adaptive Icon, weißes Zeichen, Logo auf transparentem und auf dunklem Hintergrund – inklusive c2pa-Metadaten. Verwendet in App-Icon, Startbildschirm, Kopfzeile, Splash und Galerie."),
     ("daily", "Tages-Checkout: Übersicht", "Genau eine Aufgabe pro Tag und Stufe (leicht, mittel, schwer), aus dem Datum erzeugt – für alle gleich und ohne Server reproduzierbar. Mit Tages-Serie und Bestwert."),
     ("daily-aufgabe", "Tages-Checkout: Aufgabe", "Checkout aus realistischem Rest mit 2 oder 3 Darts: Dart-Eingabe über das Pad, Restanzeige, Stufenwahl und Erklärung, warum die Route funktioniert."),
     ("daily-training", "Tages-Checkout: Trainingsmodus", "Die Tagesaufgabe im Trainingsmodus mit offizieller Scheibe in Schwarz/Weiß/Rot, Wurfmarkierung und Umschalten zurück zur Eingabe."),
     ("daily-ergebnis", "Tages-Checkout: Ergebnis", "Gelöst oder nicht gelöst, beste gefundene Route, Erklärung der Route und Fortschritt der Tages-Serie."),
-    ("auto-scoring", "Live-Scanner: Kamera einrichten", "Live-Scanner-Seite 4.9: nur noch der eine klare Weg – kurze Anleitung in drei Schritten (Kamera wählen, einmal „Neu ausrichten“ mit 20 oben, 6 rechts, 3 unten, 11 links und leerem Board, loslegen), „Live-Scanner starten“ als Hauptknopf und Foto-/Würfe-Scannen als Rückfallebene. Keine Server-Adresse, kein Python-Dienst, kein Kalibrierblatt."),
+    ("auto-scoring", "Live-Scanner: Kamera einrichten", "Live-Scanner-Seite 4.13: nur noch der eine klare Weg – kurze Anleitung in drei Schritten (Kamera wählen, einmal „Neu ausrichten“ mit 20 oben, 6 rechts, 3 unten, 11 links und leerem Board, loslegen), „Live-Scanner starten“ als Hauptknopf und Foto-/Würfe-Scannen als Rückfallebene. Keine Server-Adresse, kein Python-Dienst, kein Kalibrierblatt."),
     ("live-scanner", "Live-Scanner: Dart erkannt", "Live-Scanner 4.8 auf dem Handy: Sind mehrere Kameras vorhanden, wählt man sie oben im Scanner mit Namen (hier ist die Rückkamera gewählt); die zuletzt gewählte Kamera wird gemerkt. Die Kamera läuft direkt in der App, das Bild bleibt auf dem Gerät und wird nicht gespeichert. Das große Live-Bild zeigt das Board mit Overlay, oben links das rote „Live“-Badge, darunter der letzte erkannte Dart (S20 · eingetragen) und die klare Statuszeile. Große Knöpfe: Pause, Neu ausrichten, Kamera aus; Handeingabe bleibt jederzeit möglich."),
     ("live-scanner-pruefen", "Live-Scanner: Bitte prüfen", "Live-Scanner 4.8 mit Kamera-Auswahl oben: Unsichere Treffer (nah an einer Feldgrenze, Clock oder instabile Feldzuordnung) werden nicht direkt eingetragen. Das Prüfpanel zeigt Dart und Punkte (S1 · 1 Punkt) mit „Verwerfen“ und „Eintragen“. Der Live-Streifen pausiert, bis entschieden ist; nichts wird ohne Bestätigung eingetragen."),
     ("live-scanner-ausrichten", "Live-Scanner: Neu ausrichten", "Live-Scanner 4.8: Einmal je Kameraposition ausrichten. Das Kamerabild friert ein, die Kamera bleibt an; die Kamera-Auswahl bleibt oben sichtbar. Vier Punkte antippen (20 oben, 6 rechts, 3 unten, 11 links), Kalibrierung speichern, danach das leere Board aufnehmen. Die gesetzten Marken sind nummeriert, der nächste Punkt wird in der Statuszeile genannt; die Einrichtung wird pro Kamera gespeichert."),
-    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.11: nur noch der Live-Scanner mit kurzer Anleitung, „Live-Scanner starten“ als Hauptknopf und „Foto scannen“ als Rückfallebene. Das Bild bleibt auf dem Gerät, die Einrichtung wird je Kamera gespeichert; alte Kamera-Knöpfe und Server-Adressen sind entfernt."),
+    ("handy-kamera", "Einstellungen am Handy: Kamera", "Kamera-Karte in den Handy-Einstellungen 4.13: nur noch der Live-Scanner mit kurzer Anleitung, „Live-Scanner starten“ als Hauptknopf und „Foto scannen“ als Rückfallebene. Das Bild bleibt auf dem Gerät, die Einrichtung wird je Kamera gespeichert; alte Kamera-Knöpfe und Server-Adressen sind entfernt."),
     ("kategorie-training", "Trainingsspiele", "121, Around the Clock, Bob's 27, Catch 40, Shanghai und der Aufwärm-Timer – allein, mit Bots oder Freunden."),
     ("kategorie-gruppe", "Gruppenspiele", "Elimination, Killer, Shanghai und X01 Teams – eigene Partyspiele für mehrere Spieler."),
     ("setup", "Spiel vorbereiten", "X01 mit Anna und Bot Mittel: kompaktere Spielerzeilen mit Avatar, Name, Wurfreihenfolge und großer Zahl rechts (501/BOT), einklappbarer Bot-Katalog („Anzeigen“), Regeln mit ruhigen weißen Schaltern (AN/AUS), Wurfbild-Aufzeichnung, Elo, Dart-Set, Geist-Leg und großem rotem Spiel-starten-Knopf. Bot-Box und unnötige Rahmen sind entfernt, die Innenabstände auf eine klare Skala gebracht; Handicap-Felder stehen auf dem Handy untereinander in voller Breite."),
@@ -29,47 +29,47 @@ SEITEN = [
     ("setup-handicap", "Spiel vorbereiten: Handicap & Wurfbild", "X01 mit Anna und Bot Mittel: Startrest 401 für Anna im Handicap-Block, Elo-Schalter springt auf Aus (ohne Elo), dazu Wurfbild-Aufzeichnung, Dart-Set, Geist-Leg und roter Start-Knopf."),
     ("setup-handicap-auto", "Spiel vorbereiten: Automatisches Handicap aus Elo", "X01 mit Anna und Ben: Die App rechnet aus dem Elo-Unterschied die Vorgabe und den Startrest sichtbar aus („Elo-Unterschied → Vorgabe“), mit Schalter zum Aus- und Einschalten; ohne Elo-Daten bleibt das Feld leer. Handicap-Spiele sind immer ohne Elo. Kopfzeile V 4.6."),
     ("erklaerung", "Erklärung: Trainingsspiele", "Erklärungsfenster als Bottom-Sheet von unten: Griff oben (48 px hoch, volle Breite), abgerundete Oberkante, maximal 88 % der Höhe, innen scrollbar und mit Safe-Area unten – der Inhalt startet immer ganz oben (kein abgeschnittener Titel mehr), Schließen geht über den ruhigen Sekundärknopf, den X-Knopf oben rechts (48 × 48 px), den Griff oben, die Zurück-Taste oder Tippen daneben."),
-    ("spiel-x01", "Spiel: 501/301", "Spiel 4.11: kompakter Spielbildschirm ohne Scrollen – oben weiße Leiste mit Leg/Runde, großem Modus (501) und Single In / Double Out, Cast und Zahnrad; darunter dunkler Spielerstreifen mit aktivem Spieler in Teal (Initiale, Name, großer Rest, aktuelle Aufnahme, Average, drei Dart-Symbole) und weiteren Spielern; darunter helle Werkzeugzeile (Mini-Ansicht, Korrektur, Mehr) und das komplette Eingabefeld 1–20 in 4×5 mit Zurück-Pfeil, 0/25/50 und DOUBLE/TRIPLE. Alles passt bei 390×844 und 360×640 ohne vertikales Scrollen; der Streifen scrollt bei vielen Spielern seitlich."),
-    ("checkout-persoenlich", "Spiel: Persönlicher Checkout", "Spiel 4.11: Persönlicher Checkout-Weg als ruhige Zeile über dem Pad („FINISH D16 D12“), ohne doppelte Restanzeige; die aktive Teal-Karte zeigt Rest, Average und Darts."),
-    ("ghost-spiel", "Geist-Leg im Spiel", "Spiel 4.11: Geist-Leg im kompakten Spielbildschirm; Geist-Panel und Fortschritt liegen im „Mehr“-Blatt, die Eingabe bleibt vollständig sichtbar."),
-    ("sprache", "Sprach-Eingabe", "Sprach-Eingabe im laufenden Spiel: Ansage-Knopf, Gehört-Anzeige und Korrigieren-Knopf unter den beiden Score-Karten, dazu das 4-Spalten-Eingaberaster und die Board-Ansicht."),
-    ("spiel-cricket", "Spiel: Cricket", "Spiel 4.11: Cricket im kompakten Spielbildschirm – aktive Teal-Karte mit Rest/Punkten, Marken-Tabelle und Fortschritt im „Mehr“-Blatt, komplettes Pad mit DOUBLE/TRIPLE ohne Scrollen."),
+    ("spiel-x01", "Spiel: 501/301", "Spiel 4.13 im alten dunklen Schwarz/Weiß/Rot-Design, kompakt ohne Scrollen: Kopf mit 501/301, Lokal-Status und vier Icon-Knöpfen (Mini, Große Anzeige, Einstellungen, Mehr); flache Spielerleiste mit „am Zug“ in Rot, Rest und Legs; Aufnahme mit Finish-Zeile, Dart-Fächern und Korrektur-Stift; 4-spaltiges Eingaberaster mit 48-px-Tasten (1–20, Zurück, 0, 25, 50) und DOPPEL/DREIFACH; Tab-Leiste unten. Kein Teal, kein Papierweiß."),
+    ("checkout-persoenlich", "Spiel: Persönlicher Checkout", "Finishtipp aus den eigenen Doppel-Stats: Bei 56 Punkten schlägt FlightBull statt D20 D8 den persönlichen Weg D16 D12 vor – mit der Trefferquote des bevorzugten Doppels („Dein Weg · D12 1/1 · 100,0 %“). Fällt kein eigener Weg besser aus, bleibt der Standardweg."),
+    ("ghost-spiel", "Geist-Leg im Spiel", "Der Geist läuft parallel mit: nach jedem Dart zeigt das Panel Geist-Rest, eigenen Rest, Vorsprung oder Rückstand und den letzten Geist-Dart."),
+    ("sprache", "Sprach-Eingabe im Mehr-Blatt", "Sprach-Eingabe 4.13 über das Mehr-Blatt im Spiel: Ansage-Knopf, Sprachwahl DE/EN und Hinweis; das kompakte Spiel bleibt im alten dunklen Design darunter erhalten."),
+    ("spiel-cricket", "Spiel: Cricket", "Cricket 4.13 kompakt im alten Design: Marken, Punkte, Zielzahl, Wurfeingabe und Tabellen im Mehr-Blatt."),
     ("cricket-variante", "Cricket-Variante", "Standard oder Cut Throat wählen – mit Erklärung und im eigenen Design."),
-    ("spiel-cutthroat", "Spiel: Cricket · Cut Throat", "Spiel 4.11: Cut Throat mit Strafpunkten; Tabelle und Hinweis im „Mehr“-Blatt, Eingabe und Modus-Tasten vollständig sichtbar."),
-    ("spiel-clock", "Spiel: Around the Clock", "Spiel 4.11: Around the Clock – aktuelles Ziel markiert, Uhrliste im „Mehr“-Blatt, komplettes Pad ohne Scrollen."),
-    ("spiel-doppel", "Spiel: Doppel-Training", "Spiel 4.11: Doppel-Training – nur Doppel zählen, DOUBLE ist aktiv markiert, 25 gesperrt, Uhrliste im „Mehr“-Blatt."),
+    ("spiel-cutthroat", "Spiel: Cricket · Cut Throat", "Strafpunkte statt Punkte: Treffer auf offene Gegnerfelder, die wenigsten Punkte gewinnen. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-clock", "Spiel: Around the Clock", "Aktuelles Ziel markiert, Wurfeingabe, Fortschritt beider Spieler. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-doppel", "Spiel: Doppel-Training", "Nur Doppel zählen: D1 bis D20, am Ende D-Bull – 25 ist gesperrt. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
     ("setup-121", "Spiel vorbereiten: 121", "Checkout-Training mit 9 Darts, 10 Versuchen, der Wahl „Zurückfallen“ oder „Bleiben“ und Wurfbild-Aufzeichnung."),
-    ("spiel-121", "Spiel: 121", "Spiel 4.11: 121 mit Ziel, bestem Versuch und Fortschritt im „Mehr“-Blatt; komplettes Pad ohne Scrollen."),
-    ("spiel-bobs27", "Spiel: Bob's 27", "Spiel 4.11: Bob's 27 mit aktuellem Doppel, Punkten und Fortschritt im „Mehr“-Blatt."),
-    ("spiel-catch40", "Spiel: Catch 40", "Spiel 4.11: Catch 40 mit Ziel, Punkten und Fortschritt im „Mehr“-Blatt."),
-    ("spiel-shanghai", "Spiel: Shanghai", "Spiel 4.11: Shanghai mit markiertem Ziel pro Runde und Fortschritt im „Mehr“-Blatt."),
-    ("spiel-killer", "Spiel: Killer", "Spiel 4.11: Killer mit eigener Zahl, Killer-Status und Leben im „Mehr“-Blatt; aktive Teal-Karte und komplettes Pad."),
-    ("spiel-elimination", "Spiel: Elimination", "Spiel 4.11: Elimination mit Restständen im Spielerstreifen (bei vielen Spielern seitlich scrollbar) und komplettem Pad ohne Scrollen."),
-    ("spiel-teams", "Spiel: X01 Teams", "Spiel 4.11: X01 Teams mit kompakten Team-Karten (aktives Team in Teal), geteiltem Punktestand und komplettem Pad ohne Scrollen."),
-    ("einstellungen-spiel", "Spiel: Einstellungen", "Zahnrad im Spiel: Elo-Schalter, Board, Spielerbilder, Wurfbild erfassen, Kamera-Hilfe, Caller, Zuschauer-Anzeige mit Link und QR-Code, Regeln, Fortsetzen oder Beenden."),
-    ("sieg", "Spielende", "Sieg-Modal mit Elo-Vorschau oder „ohne Elo“, Revanche-Knopf für gleiche Spieler und Einstellungen, neuen Zahlen und Abzeichen-Vorschau."),
+    ("spiel-121", "Spiel: 121", "Aktuelles Ziel, Bestes und Versuch, Finish-Vorschlag und Fortschritt aller Spieler. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-bobs27", "Spiel: Bob's 27", "D1 bis D20 und Bull: aktuelles Doppel, Punkte und Fortschritt. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-catch40", "Spiel: Catch 40", "Checkouts 61 bis 100 mit Double-Out, Punkten und Fortschritt. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-shanghai", "Spiel: Shanghai", "20 Runden, ein markiertes Ziel pro Runde und Fortschritt. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-killer", "Spiel: Killer", "Eigene Zahl, Killer-Status, Leben der Spieler und Wurfeingabe. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-elimination", "Spiel: Elimination", "501 für 3 bis 8 Spieler: Reststände im Blick, um Gegner zurückzuwerfen. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("spiel-teams", "Spiel: X01 Teams", "Zwei Teams mit geteiltem Punktestand, Legs und wer gerade wirft. Kompakte 4.13-Ansicht im alten Schwarz/Weiß/Rot-Design."),
+    ("einstellungen-spiel", "Spiel: Einstellungen", "Zahnrad im Spiel (4.13): Elo-Schalter, Board, Spielerbilder, Wurfbild erfassen, Kamera-Hilfe, Caller, Zuschauer-Anzeige mit Link und QR-Code, Regeln, Fortsetzen oder Beenden im alten dunklen Design."),
+    ("sieg", "Spielende", "Sieg-Modal 4.13 im alten dunklen Design: Gewinner, Elo-Vorschau oder „ohne Elo“, Revanche-Knopf für gleiche Spieler und Einstellungen sowie neue Zahlen."),
     ("ergebnis-teilen", "Spielende: Teilen-Knopf", "Sieg-Modal mit „Teilen“-Knopf am Spielende (auch am Leg-Ende und nach Abbruch): erzeugt die Ergebnis-Karte als PNG für das Teilen-Menü des Android-Geräts oder die Bild-Vorschau."),
     ("ergebnis-karte-vorschau", "Ergebnis-Karte: Teilen als Bild", "Fallback ohne Web Share: Die erzeugte PNG-Karte (1080 × 1080) wird in der App als Bild angezeigt und lässt sich speichern, kopieren oder über „Zurück“ wieder zum Ergebnis führen – hier mit Handicap-Hinweis, Avg, Checkout-Quote, bester Aufnahme und besten Darts."),
     ("ergebnis-karte-sieg", "Ergebnis-Karte: Sieg mit Handicap", "Die teilbare PNG-Karte im Schwarz/Weiß/Rot-Stil mit FlightBull-Schrift: Spieler, Ergebnis, Avg, Checkout-Quote, beste Aufnahme, beste Darts, Modus, Datum und Elo-Handicap-Vorgabe."),
     ("ergebnis-karte-abbruch", "Ergebnis-Karte: Abbruch", "Auch ein abgebrochenes Spiel lässt sich als Karte teilen: Stand, Rest, Statistik und „Abgebrochen“ – ohne dass das Spiel im Verlauf landet."),
-    ("zugende", "Zug-Ende", "Zug-Ende 4.11: dunkles Vollbild mit kompaktem Spielstand-Kopf, großer Summe, BUST/Kein Double und WEITER-Balken mit 4-Sekunden-Ring."),
+    ("zugende", "Zug-Ende", "Zug-Ende 4.6: dunkles Vollbild statt roter Fläche – oben der Spielstand-Kopf, in der Mitte die Summe des Zuges riesig in Weiß mit rotem „GEWORFEN“-Label, unten der helle WEITER-Balken mit rotem 4-Sekunden-Ring, der von selbst zum nächsten Spieler wechselt. Rot bleibt sparsamer Akzent unter 10 %."),
     ("zugende-bust", "Zug-Ende: Bust", "Bust 4.6: „BUST“ groß in Weiß auf Dunkel, darunter der Grund („Überworfen“ oder „Kein Double“) in hellem Rot und die geworfene Summe klein – die Eingabe ist gesperrt, der helle WEITER-Balken springt sofort zum nächsten Spieler."),
     ("zugende-daily", "Tages-Checkout: Zug-Ende gelöst", "Gelöst in Weiß auf Schwarz: „GELÖST“ mit Grund, Darts und geworfener Summe in der Zug-Ende-Anzeige von Tages-Checkout; danach sind die Felder leer und Ergebnis, Route und Erklärung erscheinen wie bisher."),
     ("zugende-daily-nicht", "Tages-Checkout: Zug-Ende nicht gelöst", "Nicht gelöst auf Dunkel mit rotem Label: „NICHT GELÖST“ mit Grund, Darts und geworfener Summe; die Aufgabe bleibt bestehen und die Erklärung zur Route steht danach wie bisher bereit."),
     ("ghost-ergebnis", "Geist-Leg: Ergebnis", "„Geist geschlagen“ oder um wie viele Darts verloren – mit Vergleich pro Aufnahme: Geist-Aufnahme, Rest, eigene Aufnahme, eigener Rest und Differenz."),
-    ("mini-ansicht", "Mini-Ansicht", "Kleines Panel mit dem letzten Stand des laufenden Spiels – bleibt beim Reiterwechsel sichtbar und lässt sich kopieren oder teilen."),
+    ("mini-ansicht", "Mini-Ansicht", "Kleines dunkles Panel 4.13 mit dem letzten Stand des laufenden Spiels – bleibt beim Reiterwechsel sichtbar und lässt sich kopieren oder teilen; 48-px-Schließen-Knopf."),
     ("weiter-spielen", "Weiterspielen: Hinweis nach Neuladen", "Startseite nach einem Neuladen mitten im Leg: Die Karte „Weiterspielen“ steht oben mit Modus (501 · Single-In · Double-Out · Handicap · ohne Elo), Am Zug, letzten Würfen, Handicap (Elo-Unterschied 10 → Vorgabe 5, Start 496 für Bot Mittel), Rest, Legs und Statistik beider Spieler – mit „Weiterspielen“ (stellt alles wieder her) und „Verwerfen“. Kopfzeile V 4.6."),
     ("weiter-online", "Weiterspielen: Online-Spiel", "Online-Spiel im Raum JJSXR nach dem Neuladen: Der Hinweis erscheint nur, solange der Raum auf dem Server noch existiert – mit rotem Badge „Online · JJSXR“, Spielern, Rest, Darts und „Weiterspielen“ (tritt dem Raum wieder bei) oder „Verwerfen“. Kopfzeile V 4.6."),
     ("weiter-online-weg", "Weiterspielen: Online-Raum beendet", "Der Raum existiert nicht mehr: klarer roter Hinweis „Der Online-Raum XY447 existiert nicht mehr. Du kannst das Spiel lokal weiterspielen oder verwerfen.“ – mit „Lokal weiterspielen“ und „Verwerfen“; kein automatisches Weiterspielen gegen einen toten Raum. Kopfzeile V 4.6."),
     ("aufwaermen", "Aufwärm-Timer", "Kurze Routine mit 20 Darts auf die 20, Doppel- und Bull-Training, Countdown, Trefferquote und kleinem Bericht am Ende."),
     ("grossanzeige", "Große Anzeige", "Vollbild-Modus mit sehr großen Zahlen für Rest und letzte Aufnahme – lesbar aus 2 Metern. Ein Tipp schließt die Anzeige."),
-    ("korrektur", "Aufnahme korrigieren", "Falsch eingegebene Aufnahme im Verlauf auswählen und mit dem Mini-Ziffernblock neu eingeben – ohne das Leg neu zu starten."),
+    ("korrektur", "Aufnahme korrigieren", "Aufnahme korrigieren 4.13 im alten dunklen Design: falsch eingegebene Aufnahme in kompakter Liste (48-px-Zeilen) auswählen und mit dem Ziffernblock neu eingeben – ohne das Leg neu zu starten."),
     ("turnier-neu", "Turnier: Neues Turnier", "K.O., Doppel-K.O. oder Jeder gegen jeden, Spielform, Elo-Schalter, Spieler und Bots – mit Turnier-Code laden und Team-Generator."),
     ("turnier", "Turnier: Turnierbaum", "Halbfinale, Finale und Ergebnisse – mit Turnier teilen und Teams mischen."),
     ("turnier-doppelko", "Turnier: Doppel-K.O.", "Gewinnerrunde, Verliererrunde und großes Finale mit Entscheidungsspiel."),
     ("team-generator", "Team-Generator", "Teams fair per Zufall oder nach Elo-Stärke mischen – mit Elo-Summe, Durchschnitt und Differenz."),
     ("turnier-teilen", "Turnier teilen", "Turnierstand als Link oder Code teilen – Mitspieler sehen den Stand auf ihrem Gerät, ganz ohne Server."),
-    ("online-start", "Online: Start", "Online-Seite 4.9: ruhiger Hinweis „Server noch nicht online“ mit dem Satz, dass Online-Spiele kommen, sobald der Server läuft, und Offline-Spielen normal weitergeht. Kein Server-Adressfeld und keine Server-Zeile mehr; Name, Raum erstellen, Beitreten und Live-Lobby sind deaktiviert. Die Online-Logik bleibt für den späteren Server erhalten."),
+    ("online-start", "Online: Start", "Online-Seite 4.13: ruhiger Hinweis „Server noch nicht online“ mit dem Satz, dass Online-Spiele kommen, sobald der Server läuft, und Offline-Spielen normal weitergeht. Kein Server-Adressfeld und keine Server-Zeile mehr; Name, Raum erstellen, Beitreten und Live-Lobby sind deaktiviert. Die Online-Logik bleibt für den späteren Server erhalten."),
     ("botkarten", "Bots: Kartensammlung", "Spielerkarten für alle 27 Bots in ruhiger Liste: 12 Profi-Bots (Luke Littler 96, Luke Humphries 94 …), 12 Hausmarken und 3 Trainings-Bots, Fortschritt 5/27 und Filter als 2×2-Raster ohne abgeschnittene Chips. Gesperrte Karten sind kompakt (ohne leere Werte), freigespielte zeigen ihre Werte; Rot nur als Akzent auf freien Karten."),
     ("botkarte", "Bots: Spielerkarte groß", "Großansicht der Karte von Luke Littler: Rating 96, Profi #1, England · The Nuke, sechs Werte (Average 101,0 · 180-Rate 0,445/Leg · Checkout-Quote 43,9 % · Highest Turn 180 · Doppel-Quote 67 % · Konstanz 87), Elo 1880 und Quelle OcheData 2025/2026. Eine Karte wird frei, wenn man den Bot in einem Leg schlägt."),
     ("online-lobby", "Online: Wartebereich", "Raumcode mit Kopier-Knopf, Spielerliste, Handicap für X01 (Startrest und Extra-Darts, automatisch ohne Elo), Online-Liga und Spielstart durch den Gastgeber."),
@@ -100,7 +100,7 @@ SEITEN = [
     ("coach-ergebnis", "Coach: Ergebnis", "Auswertung der Übung mit Quote, Treffern, Bestehen und Speichern des Fortschritts."),
     ("coach-paywall", "Coach: Pro-Paywall", "Eigener Bildschirm mit klarer Liste, was Pro freischaltet, Freischalt-Knopf und ehrlichem Hinweis: lokales Pro-Kennzeichen, Zahlung später über den Store."),
     ("coach-pro", "Coach: Pro lokal freigeschaltet", "Alle 15 Lektionen freigeschaltet, Pro-Kennzeichen auf dem Gerät gespeichert."),
-    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Einstellungen 4.11: Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Live-Scanner als einziger Kamera-Weg mit „Live-Scanner starten“ und Foto-/Würfe-Scannen, „Am Handy spielen (optional)“ unverändert, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige, Profilkarte für den aktiven Spieler (Name ändern, Pro-Schalter, Zurücksetzen mit Bestätigung), Backup, Daten und Über (Version 4.11)."),
+    ("ich", "Ich: Design, Dart-Sets & Abzeichen", "Einstellungen 4.13: Ein Design (FlightBull), Ton-Schalter standardmäßig Aus, Live-Scanner als einziger Kamera-Weg mit „Live-Scanner starten“ und Foto-/Würfe-Scannen, „Am Handy spielen (optional)“ unverändert, eigene und geliehene Dart-Sets, Sitzungs-Abzeichen, Zuschauer-Anzeige, Profilkarte für den aktiven Spieler (Name ändern, Pro-Schalter, Zurücksetzen mit Bestätigung), Backup, Daten und Über (Version 4.13)."),
     ("ton", "Einstellungen: Ton für 180 und bestes Leg", "Optionaler Ton für eine 180 und ein neues bestes Leg mit Schalter in den Einstellungen – standardmäßig AUS. Eingeschaltet ertönt bei einer 180 ein kurzer Dreiklang und beim neuen besten Leg eine aufsteigende Tonfolge."),
     ("zuschauer-link", "Zuschauer-Anzeige: Link & QR-Code", "Zuschauer-Link für TV oder Laptop mit QR-Code in den Einstellungen (und im Zahnrad-Menü im Spiel): Der Link zeigt das laufende Spiel nur an, ohne Eingabe, über den lokalen Server auf Port 3012 – im gleichen WLAN auch ohne Internet."),
     ("zuschauer-tv", "Zuschauer-Anzeige auf dem TV", "Große Zuschauer-Anzeige (1280 × 800, hier auf Galeriebreite verkleinert): Live-Status, Modus, Leg 2 von 3, große Rest-Karten mit aktivem Spieler, Leg-Punkte, letzte Aufnahme mit 180!-Markierung – nur lesen, aktualisiert sich jede Sekunde automatisch."),
@@ -115,8 +115,9 @@ BREIT = {"logo"}
 
 def bild_masse(seite: str):
     datei = HIER / DESIGN / (seite + ".png")
-    with Image.open(datei) as im:
-        return im.size
+    with open(datei, "rb") as f:
+        kopf = f.read(24)
+    return struct.unpack(">II", kopf[16:24])
 
 
 def main() -> None:
@@ -237,7 +238,7 @@ def main() -> None:
     </div>
     <div class="meta">
       <a class="pill" href="vergleich-4-1/index.html" style="text-decoration:none;color:inherit">Vorher/Nachher 4.0 → 4.1</a>
-      <span class="pill">FlightBull · Version 4.11</span>
+      <span class="pill">FlightBull · Version 4.13</span>
       <span class="pill">{seiten_anzahl} Screenshots</span>
     </div>
   </div>
@@ -259,7 +260,7 @@ def main() -> None:
 
   <div class="tabs-wrap">
     <div class="tabs" role="tablist" aria-label="Design wählen">
-      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.11</em></button>
+      <button type="button" class="tab" role="tab" aria-selected="true"><span class="tab-punkt"></span>FlightBull <em>Version 4.13</em></button>
     </div>
   </div>
 
@@ -267,7 +268,7 @@ def main() -> None:
     <article class="panel" id="panel-{DESIGN}">
       <div class="panel-kopf">
         <div>
-          <p class="ueber">FlightBull · Version 4.11</p>
+          <p class="ueber">FlightBull · Version 4.13</p>
           <h2>FlightBull <span>Schwarz / Weiß / Rot</span></h2>
           <p class="panel-text">Ruhiges, redaktionelles Design in Schwarz / Weiß / Rot: flache, dünn umrandete Karten, kaum Rundung, viel Weißraum, klare Abschnitte und normale Überschriften. Fließtext ab 16 px, nichts unter 13 px, keine winzigen gesperrten Großbuchstaben-Labels; große Zahlen bleiben kondensiert und fett. Jeder Knopf und jede Zeile ist mindestens 48 px hoch, die untere Tab-Leiste ist groß und gut tippbar. Die Startseite führt mit dem Hauptziel „Spiel starten“ und vier großen Modus-Kacheln; Fortschritt, Tages-Checkout und Wrapped sind ruhig gruppiert, Kamera bleibt als einfacher Live-Scanner erreichbar: Laptop-Webcam, USB-Webcam oder Handy-Kamera mit Kamera-Auswahl und Einrichtung je Kamera, ohne Server-Adresse, Python-Dienst oder Kalibrierblatt. Auf dem Handy läuft der Live-Scanner direkt in der App mit automatischer Eintragung ruhiger Darts und Prüfpanel für unsichere Treffer. Online zeigt einen ruhigen Hinweis „Server noch nicht online“; die Online-Logik bleibt für den späteren Server erhalten.</p>
         </div>

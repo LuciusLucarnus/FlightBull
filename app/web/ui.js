@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.11";
+  const VERSION = "4.13";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -85,6 +85,7 @@
     eloSpieler: "",
     korrektur: null,
     grossAnzeige: false,
+    mehrOffen: false,
     zugende: null,
     zugTimer: null,
     heatSpieler: null,
@@ -489,6 +490,32 @@
   /* ---------- 4.1: kurze Haptik, Ansichtswechsel, Zahlen-Tick, Tabellen ---------- */
   let fbAnsichtTimer = null;
   const fbWertSnap = { schluessel: "" };
+  const spSpielSnap = { schluessel: "", aktiv: -1 };
+  function spSpielAnimieren(wurzel, laufend) {
+    if (!wurzel || !laufend || !wurzel.querySelector(".spiel.sp-kompakt")) { spSpielSnap.schluessel = ""; spSpielSnap.aktiv = -1; return; }
+    const leiste = wurzel.querySelector(".spiel.sp-kompakt .spieler-leiste, .spiel.sp-kompakt .team-leiste");
+    if (!leiste) return;
+    const schluessel = String(laufend.id || "") + "|" + String(laufend.leg || 1);
+    const aktiv = Number(laufend.aktiv) || 0;
+    const neu = schluessel !== spSpielSnap.schluessel;
+    const wechsel = !neu && aktiv !== spSpielSnap.aktiv;
+    const chips = Array.prototype.slice.call(leiste.querySelectorAll(".spieler-chip, .team-karte"));
+    const ruhig = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!ruhig && neu) {
+      leiste.classList.add("sp-ein");
+      chips.forEach(function (c, i) { c.style.setProperty("--sp-i", String(i)); });
+    } else if (!ruhig && wechsel) {
+      leiste.classList.add("sp-wechsel");
+      leiste.style.setProperty("--sp-von", aktiv > spSpielSnap.aktiv ? "-18px" : "18px");
+    }
+    const aktivChip = leiste.querySelector(".spieler-chip.aktiv, .team-karte.aktiv");
+    if (aktivChip && leiste.scrollWidth > leiste.clientWidth + 1) {
+      const ziel = Math.max(0, aktivChip.offsetLeft - (leiste.clientWidth - aktivChip.offsetWidth) / 2);
+      try { leiste.scrollTo({ left: ziel, behavior: ruhig ? "auto" : "smooth" }); } catch (e) { leiste.scrollLeft = ziel; }
+    }
+    spSpielSnap.schluessel = schluessel;
+    spSpielSnap.aktiv = aktiv;
+  }
 
   function androidBruecke() {
     try { return window.FlightBullAndroid || null; } catch (e) { return null; }
@@ -3522,7 +3549,7 @@
     document.body.classList.toggle("gross-aktiv", grossAktiv);
     const spielAktiv = !liveAktiv && !S.aufwaermAktiv && !grossAktiv && S.tab === "spiel" && (imOnline ? (S.online.ansicht === "spiel" && !!laufend) : lokalSichtbar);
     document.body.classList.toggle("spiel-aktiv", spielAktiv);
-    if (!laufend) S.fbMehrOffen = false;
+    if (!laufend) S.mehrOffen = false;
     renderNav();
     let html = "";
     if (liveAktiv) html = liveHtml();
@@ -3555,6 +3582,7 @@
       if (neuesGross && altGross && neuesGross.textContent !== altGross.textContent) neuesGross.classList.add("fb-tick");
     }
     fbWertSnap.schluessel = laufend ? snapSchluessel : "";
+    spSpielAnimieren(alterInhalt, laufend);
     setStatus(S.status, S.statusZustand);
     $("#fussStatus").textContent = S.info && S.info.pfad ? "Daten: " + S.info.pfad : (S.api ? "" : "Browser-Speicher");
     planeBot();
@@ -3570,7 +3598,7 @@
       }
     }
     if (tab === "spiel") S.tabVerlauf = [];
-    S.fbMehrOffen = false;
+    S.mehrOffen = false;
     versteckeZugende();
     wrappedSchliessen();
     if (S.live) liveBeendenLokal();
@@ -5390,133 +5418,111 @@
         '<button type="button" class="schalter ' + (S.doubleIn ? "an" : "") + '" data-aktion="double-in" aria-pressed="' + S.doubleIn + '"><span class="punkt"></span>' + (S.doubleIn ? "An" : "Aus") + "</button></div>";
   }
 
-  function fbAktuellerAvg(p) {
-    const s = (p && p.stats) || {};
-    const darts = Number(s.darts) || 0;
-    const punkte = Number(s.punkte) || 0;
-    const avg = darts > 0 ? (punkte * 3 / darts) : 0;
-    return fmtZahl(avg, 1);
+  function spielHtml() {
+    const spiel = aktivesSpiel();
+    const p = spiel.spieler[spiel.aktiv];
+    const imOnline = onlineAktiv();
+    const onlineBadge = imOnline ? '<span class="badge online-badge">Online · ' + esc(S.online.code) + "</span>" : "";
+    const ohneElo = !!(spiel.einstellungen && spiel.einstellungen.elo === false);
+    const turnierBadge = spiel.turnier ? '<span class="badge gold">' + esc(spiel.turnier.name) + "</span>" : "";
+    const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · ohne Elo", "");
+    const badges = turnierBadge + onlineBadge +
+      (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
+      (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "");
+    const mehrIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
+    return '<section class="spiel sp-kompakt">' +
+      '<div class="spiel-kopf"><div class="spiel-kopf-text">' +
+        '<div class="spiel-titel-zeile"><h1>' + esc(L.modusName(spiel)) + '</h1>' +
+        '<span class="spiel-status' + (imOnline ? " online" : "") + '"><i aria-hidden="true"></i>' + (imOnline ? "Online" : "Lokal") + '</span></div>' +
+        '<p class="spiel-info">' + esc(kopfInfo) + '</p>' +
+        '<div class="badges">' + badges + '</div>' +
+      '</div><div class="spiel-kopf-knoepfe">' +
+        '<button type="button" class="icon-knopf' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="12.5" y="9" width="5" height="6" fill="currentColor" stroke="none"/></svg></button>' +
+        '<button type="button" class="icon-knopf" data-aktion="gross-auf" aria-label="Große Anzeige öffnen" title="Große Anzeige">' + ICONS.gross + "</button>" +
+        '<button type="button" class="icon-knopf" data-aktion="spiel-einstellungen" aria-label="Einstellungen im Spiel" title="Einstellungen">' + ICONS.zahnrad + "</button>" +
+        '<button type="button" class="icon-knopf sp-mehr-knopf' + (S.mehrOffen ? " aktiv" : "") + '" data-aktion="spiel-mehr" aria-label="Mehr zum Spiel" title="Mehr">' + mehrIcon + "</button>" +
+      "</div></div>" +
+      (istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + "</div>") +
+      '<div class="spiel-layout ohne-seite"><div class="aufnahme-karte">' + aufnahmeHtml(spiel, p) + "</div></div>" +
+      spMehrHtml(spiel, kopfInfo, badges) +
+    "</section>";
   }
 
-  function fbKurzInfo(spiel, p) {
-    const e = spiel.einstellungen || {};
-    if (!p) return "";
-    if (spiel.modus === "x01" || spiel.modus === "x01-teams") return "";
-    if (spiel.modus === "cricket") return cricketInfo(spiel, p);
-    if (spiel.modus === "clock") {
-      const ziel = L.UHR_ZIELE[p.ziel];
-      return ziel == null ? "Fertig" : "Ziel " + (ziel === 25 ? "Bull" : ziel);
-    }
-    if (spiel.modus === "killer") return "Zahl " + p.zahl + (p.killer ? " · Killer" : "");
-    if (spiel.modus === "elimination") return "Gegner auf " + (e.start || 501) + " zurücksetzen";
-    if (spiel.modus === "shanghai") return p.fertig ? "Alle Runden gespielt" : "Ziel " + p.ziel;
-    if (spiel.modus === "bobs27") return p.fertig ? "Alle Ziele gespielt" : "Ziel " + (p.ziel <= 19 ? "D" + (p.ziel + 1) : "Bull");
-    if (spiel.modus === "catch40") return p.fertig ? "Alle Werte gespielt" : "Ziel " + p.ziel + " · " + (p.gesamt || 0) + " P.";
-    if (spiel.modus === "training121") return p.fertig ? "Alle Versuche gespielt" : "Ziel " + p.ziel + " · Bestes " + (p.hoechstes || "–");
-    return "";
-  }
-
-  function fbAvatarHtml(p, i) {
-    if (!spielOption("bilder")) return "";
-    const buchstabe = String((p && p.name) || "").trim().charAt(0).toUpperCase() || "?";
-    return '<span class="avatar av-' + (i % 4) + '" aria-hidden="true">' + esc(buchstabe) + '</span>';
-  }
-
-  function fbDartIcon() {
-    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l11-11"/><path d="M13 4l7 7"/><path d="M15 2l7 7-4 4-7-7 4-4Z"/><path d="M4 20l2.5-.6M4 20l.6-2.5"/></svg>';
-  }
-
-  function fbModusKopf(spiel) {
-    const e = spiel.einstellungen || {};
-    const modus = spiel.modus;
-    let titel = L.modusName(spiel);
-    let unter = "";
-    let art = "fb-top-wort";
-    if (modus === "x01") {
-      titel = String(e.start || 501);
-      unter = (e.doubleIn ? "Double In" : "Single In") + " / " + (e.doubleOut === false ? "Single Out" : "Double Out");
-      art = "fb-top-zahl";
-    } else if (modus === "x01-teams") {
-      titel = String(e.start || 501);
-      unter = "Teams · " + (e.doubleOut === false ? "Single Out" : "Double Out");
-      art = "fb-top-zahl";
-    } else if (modus === "elimination") {
-      titel = String(e.start || 501);
-      unter = "Elimination · " + (e.doubleOut === false ? "Single Out" : "Double Out");
-      art = "fb-top-zahl";
-    } else if (modus === "cricket") {
-      titel = "Cricket";
-      unter = e.variante === "cutthroat" ? "Cut Throat" : "Standard";
-    } else if (modus === "clock") {
-      titel = e.nurDoppel ? "Doppel" : "Clock";
-      unter = e.nurDoppel ? "Nur Doppel" : "1 bis 20";
-    } else if (modus === "killer") {
-      titel = "Killer"; unter = "5 Leben";
-    } else if (modus === "bobs27") {
-      titel = "Bob's 27"; unter = "D1 bis D20";
-    } else if (modus === "catch40") {
-      titel = "Catch 40"; unter = "61 bis 100";
-    } else if (modus === "training121") {
-      titel = "121"; unter = "9 Darts · 10 Versuche"; art = "fb-top-zahl";
-    } else if (modus === "shanghai") {
-      titel = "Shanghai"; unter = "20 Runden";
-    }
-    if (String(titel).length > 4) art = "fb-top-wort";
-    return { titel: titel, unter: unter, art: art };
-  }
-
-  function fbMehrHtml(spiel) {
-    if (!S.fbMehrOffen) return "";
+  function spMehrHtml(spiel, kopfInfo, badges) {
+    if (!S.mehrOffen) return "";
     const p = spiel.spieler[spiel.aktiv];
     const imOnline = onlineAktiv();
     let extra = "";
+    if (imOnline) extra += onlinePauseHtml();
+    extra += geistPanelHtml(spiel);
     if (spiel.modus === "cricket") extra += cricketTabelle(spiel);
     else if (spiel.modus === "clock") extra += uhrListe(spiel);
     else if (spiel.modus === "killer") extra += killerListe(spiel);
     else if (L.istFesterModus(spiel.modus)) extra += fortschrittListe(spiel);
-    extra += geistPanelHtml(spiel);
+    const info = aufnahmeInfoText(spiel, p);
     const sprach = (!imOnline && p && !p.bot) ? sprachPanelHtml(spiel) : "";
-    const scan = spielOption("kamera") && !imOnline ? '<div class="fb-sheet-aktionen">' + (HANDY
+    const scan = spielOption("kamera") && !imOnline ? '<div class="aktionen sp-mehr-aktionen">' + (HANDY
       ? '<button type="button" class="knopf gold" data-aktion="live-scannen" ' + (p.bot ? "disabled" : "") + '>Live scannen</button>' +
         '<button type="button" class="knopf leise" data-aktion="scannen" ' + (p.bot ? "disabled" : "") + '>Foto scannen</button>'
       : '<button type="button" class="knopf gold" data-aktion="scannen" ' + (p.bot ? "disabled" : "") + '>Würfe scannen</button>') + '</div>' : "";
-    const board = spielOption("board") ? '<div class="fb-sheet-board">' + boardKarte(spiel) + '</div>' : "";
-    const info = fbKurzInfo(spiel, p);
-    return '<div class="fb-sheet" data-aktion="fb-mehr-zu">' +
-      '<div class="fb-sheet-box" data-aktion="fb-mehr-stop" role="dialog" aria-modal="true" aria-label="Mehr zum Spiel">' +
-        '<div class="fb-sheet-kopf"><h2>Mehr</h2><button type="button" class="fb-sheet-zu" data-aktion="fb-mehr-zu" aria-label="Schließen" title="Schließen">×</button></div>' +
-        (extra ? '<div class="fb-sheet-extra">' + extra + '</div>' : "") +
-        (info && spiel.modus !== "x01" && spiel.modus !== "x01-teams" ? '<p class="fb-sheet-info">' + esc(info) + '</p>' : "") +
-        (sprach ? '<div class="fb-sheet-block">' + sprach + '</div>' : "") +
+    const board = spielOption("board") ? boardKarte(spiel) : "";
+    return '<div class="sp-sheet" data-aktion="spiel-mehr-zu">' +
+      '<div class="sp-sheet-box" data-aktion="spiel-mehr-stop" role="dialog" aria-modal="true" aria-label="Mehr zum Spiel">' +
+        '<div class="sp-sheet-kopf"><h2>Mehr</h2><button type="button" class="knopf leise sp-sheet-zu" data-aktion="spiel-mehr-zu" aria-label="Schließen" title="Schließen">×</button></div>' +
+        '<p class="sp-sheet-info">' + esc(kopfInfo) + '</p>' +
+        (badges ? '<div class="badges sp-sheet-badges">' + badges + '</div>' : "") +
+        (info ? '<p class="sp-sheet-info sp-sheet-detail">' + esc(info) + '</p>' : "") +
+        (extra ? '<div class="sp-sheet-extra">' + extra + '</div>' : "") +
+        (sprach ? '<div class="sp-sheet-block">' + sprach + '</div>' : "") +
         scan + board +
+        '<div class="knopfreihe sp-sheet-knoepfe">' +
+          '<button type="button" class="knopf" data-aktion="spiel-einstellungen">Einstellungen</button>' +
+          '<button type="button" class="knopf rot" data-aktion="spiel-beenden">Spiel beenden</button>' +
+        '</div>' +
       '</div></div>';
   }
 
-  function spielHtml() {
-    const spiel = aktivesSpiel();
-    const p = spiel.spieler[spiel.aktiv];
+  function aufnahmeInfoText(spiel, p) {
+    if (!p) return "";
     const e = spiel.einstellungen || {};
-    const kopf = fbModusKopf(spiel);
-    const legNr = spiel.leg || 1;
-    const legsText = e.legs > 1 ? "Leg " + legNr + "/" + e.legs : "Leg " + legNr;
-    const runde = Math.max(1, Math.floor(((spiel.aufnahmenLog && spiel.aufnahmenLog.length) || 0) / Math.max(1, spiel.spieler.length)) + 1);
-    const spielerHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste fb-spieler">' + spielerLeiste(spiel) + '</div>';
-    return '<section class="spiel fb-sp">' +
-      '<header class="spiel-kopf fb-top">' +
-        '<div class="fb-top-links"><span class="fb-top-leg">' + esc(legsText) + '</span><span class="fb-top-runde">Runde ' + runde + '</span></div>' +
-        '<div class="fb-top-mitte"><h1 class="fb-top-titel ' + kopf.art + '">' + esc(kopf.titel) + '</h1>' +
-          '<p class="fb-top-regel">' + esc(kopf.unter) + '</p></div>' +
-        '<div class="fb-top-tools">' +
-          '<button type="button" class="fb-top-tool" data-aktion="gross-auf" aria-label="Große Anzeige öffnen" title="Große Anzeige"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14"/><path d="M3 12a7 7 0 0 1 7 7M3 15.5a3.5 3.5 0 0 1 3.5 3.5"/><circle cx="3.4" cy="18.6" r="1.1" fill="currentColor" stroke="none"/></svg></button>' +
-          '<button type="button" class="fb-top-tool" data-aktion="spiel-einstellungen" aria-label="Einstellungen im Spiel" title="Einstellungen">' + ICONS.zahnrad + '</button>' +
-        '</div>' +
-      '</header>' +
-      '<div class="fb-mitte">' + spielerHtml + aufnahmeHtml(spiel, p) + '</div>' +
-      wurfPad(spiel) +
-    '</section>';
+    let info = "";
+    if (spiel.modus === "cricket") {
+      info = cricketInfo(spiel, p);
+    } else if (spiel.modus === "clock") {
+      info = e.nurDoppel
+        ? "Nur Doppel zählen: D1 bis D20, am Ende D-Bull."
+        : "Jeder Ring zählt: 1 bis 20 der Reihe nach, am Ende Bull.";
+    } else if (spiel.modus === "killer") {
+      if (p.killer) {
+        const opfer = spiel.spieler.filter(function (q, i) { return i !== spiel.aktiv && q.leben > 0; })
+          .map(function (q) { return q.zahl + " (" + q.name + ")"; }).join(", ");
+        info = opfer ? "Killer! Gegner: " + opfer + ". Einfach 1, Doppel 2, Dreifach 3 Leben." : "Killer!";
+      } else {
+        info = "Deine Zahl ist " + p.zahl + ". Triff sie, um Killer zu werden.";
+      }
+    } else if (spiel.modus === "elimination") {
+      info = "Triff genau den Rest eines Gegners, um ihn auf " + (e.start || 501) + " zurückzusetzen.";
+    } else if (istTeamModus(spiel)) {
+      info = "Geteilter Punktestand · " + teamName(p.team) + " ist am Zug.";
+    } else if (spiel.modus === "shanghai") {
+      info = p.fertig ? "Alle 20 Runden gespielt." : "Ziel: " + p.ziel + " · Single, Doppel und Triple in einer Aufnahme = Shanghai!";
+    } else if (spiel.modus === "bobs27") {
+      info = p.fertig ? "Alle Ziele gespielt." : "Ziel: " + (p.ziel <= 19 ? "D" + (p.ziel + 1) : "Bull") + " · 3 Darts, Treffer auf das Doppel zählen.";
+    } else if (spiel.modus === "catch40") {
+      info = p.fertig ? "Alle Werte gespielt." : "Ziel " + p.ziel + " · " + (p.gesamt || 0) + " Punkte · bis zu 6 Darts (2 Aufnahmen).";
+    } else if (spiel.modus === "training121") {
+      info = p.fertig ? "Alle 10 Versuche gespielt." : "Ziel " + p.ziel + " mit 9 Darts auf ein Doppel · Bestes " + (p.hoechstes || "–") + " · Versuch " + Math.min(10, (p.versuche || 0) + 1) + "/10.";
+    }
+    if (spiel.modus === "x01" && e.handicap) {
+      const hc = [];
+      if (p.extraDarts) hc.push((3 + p.extraDarts) + " Darts pro Aufnahme");
+      if (p.startPunkte && p.startPunkte !== e.start) hc.push("Start " + p.startPunkte);
+      if (hc.length) info = (info ? info + " · " : "") + "Handicap: " + hc.join(" · ");
+    }
+    return info;
   }
 
-  function spielerLeiste(spiel, ohneRest) {
+  function spielerLeiste(spiel) {
     const imOnline = onlineAktiv();
     return spiel.spieler.map(function (p, i) {
       let wert;
@@ -5525,25 +5531,14 @@
       else if (spiel.modus === "training121") wert = p.fertig ? "✓" : p.ziel;
       else if (spiel.modus === "catch40") wert = p.gesamt || 0;
       else wert = p.punkte;
+      const legs = spiel.einstellungen.legs > 1 ? "●".repeat(p.legs) + "○".repeat(Math.max(0, spiel.einstellungen.legs - p.legs)) : "";
       const raus = (spiel.modus === "killer" && p.leben <= 0) || !!p.fertig;
-      const aktiv = i === spiel.aktiv;
-      const nameInhalt = esc(p.name) + (imOnline && i === S.online.ich ? ' <span class="du-tag">Du</span>' : "") + (p.bot ? ' <span class="bot-tag">Bot</span>' : "");
-      if (aktiv) {
-        const summe = (spiel.aufnahme || []).reduce(function (a, d) { return a + L.dartWert(d); }, 0);
-        return '<div class="spieler-chip aktiv fb-pcard' + (raus ? " raus" : "") + (p.bot ? " ist-bot" : "") + '">' +
-          '<div class="aufnahme-kopf fb-pkopf">' + fbAvatarHtml(p, i) +
-            '<div class="fb-pinfo"><h2 class="name">' + nameInhalt + '</h2>' +
-              '<span class="fb-avg">Ø ' + fbAktuellerAvg(p) + '</span></div>' +
-          '</div>' +
-          '<div class="wert fb-wert"><span class="' + (ohneRest ? "ze-rest" : "rest-zahl") + '">' + wert + '</span><span class="fb-jetzt">| ' + summe + '</span></div>' +
-          '<div class="fb-pfuss">' + wurfSlots(spiel) + '</div>' +
-        '</div>';
-      }
-      const legs = spiel.einstellungen.legs > 1 ? "●".repeat(p.legs || 0) + "○".repeat(Math.max(0, (spiel.einstellungen.legs || 1) - (p.legs || 0))) : "";
-      return '<div class="spieler-chip fb-pcard' + (raus ? " raus" : "") + (p.bot ? " ist-bot" : "") + '">' +
-        '<span class="chip-kopf">' + fbAvatarHtml(p, i) + '<span class="name">' + nameInhalt + '</span></span>' +
-        '<span class="wert">' + wert + '</span>' +
-        '<span class="legs" aria-label="' + (p.legs || 0) + ' Legs">' + legs + '</span></div>';
+      const letzteDarts = spiel.letzteAufnahme && spiel.letzteAufnahme.spieler === i && Array.isArray(spiel.letzteAufnahme.darts) && spiel.letzteAufnahme.darts.length
+        ? spiel.letzteAufnahme.darts.map(function (d) { return L.dartLabel(d); }).join(" · ") : "";
+      return '<div class="spieler-chip ' + (i === spiel.aktiv ? "aktiv" : "") + (raus ? " raus" : "") + (p.bot ? " ist-bot" : "") + '">' +
+        '<span class="chip-kopf">' + avatarHtml(p, i) + '<span class="name">' + esc(p.name) + (imOnline && i === S.online.ich ? ' <span class="du-tag">Du</span>' : "") + (p.bot ? ' <span class="bot-tag">Bot</span>' : "") + '</span></span><span class="wert">' + wert + '</span>' +
+        '<span class="chip-letzte">' + (letzteDarts ? "Zuletzt " + esc(letzteDarts) : "Noch kein Wurf") + '</span>' +
+        '<span class="legs" aria-label="' + p.legs + ' Legs">' + legs + "</span></div>";
     }).join("");
   }
 
@@ -5552,17 +5547,14 @@
   }
 
   function teamLeiste(spiel) {
-    return '<div class="team-leiste fb-team-leiste">' + [0, 1].map(function (team) {
+    return '<div class="team-leiste">' + [0, 1].map(function (team) {
       const leute = spiel.spieler.filter(function (p, i) { return i % 2 === team; });
       const punkte = leute.length ? leute[0].punkte : 0;
       const legs = teamLegs(spiel, team);
       const zielLegs = spiel.einstellungen.legs || 1;
       const aktiv = spiel.aktiv % 2 === team;
-      const werfer = spiel.spieler[spiel.aktiv];
       return '<div class="team-karte ' + (aktiv ? "aktiv" : "") + '">' +
-        '<div class="team-kopf"><strong>' + teamName(team) + '</strong>' +
-        (aktiv ? '<span class="aufnahme-kopf fb-team-aktuell"><h2 class="name">' + esc(werfer ? werfer.name : "") + '</h2></span>' : "") +
-        '<span class="team-legs">' + (zielLegs > 1 ? "●".repeat(Math.min(legs, zielLegs)) + "○".repeat(Math.max(0, zielLegs - legs)) : "") + '</span></div>' +
+        '<div class="team-kopf"><strong>' + teamName(team) + '</strong><span class="team-legs">' + "●".repeat(Math.min(legs, zielLegs)) + "○".repeat(Math.max(0, zielLegs - legs)) + '</span></div>' +
         '<div class="team-punkte">' + punkte + '</div>' +
         '<div class="team-mitglieder">' + leute.map(function (p) {
           const dran = spiel.spieler[spiel.aktiv] === p;
@@ -5628,36 +5620,41 @@
         ? "Du bist dran – trage deine Würfe ein."
         : "Du bist " + esc(meinName) + " · " + esc(p.name) + " ist am Zug.") + "</div>"
       : "";
-    const checkout = checkoutHtml(spiel, p);
-    const kurz = fbKurzInfo(spiel, p);
-    const doubleInHinweis = ((spiel.modus === "x01" || istTeamModus(spiel)) && (spiel.einstellungen || {}).doubleIn && !p.eingestiegen)
-      ? '<p class="hinweis fb-doublein">Double-In: Erst ein Doppel treffen.</p>' : "";
-    const botHinweis = p.bot ? '<div class="bot-hinweis fb-bothinweis"><span class="bot-puls"></span>Bot wirft automatisch …</div>' : "";
-    let links = "";
-    if (imOnline) links += onlineHinweis;
-    else if (botHinweis) links += botHinweis;
-    if (!imOnline) {
-      if (checkout) links += checkout;
-      else if (kurz) links += '<p class="fb-hinweis-kurz">' + esc(kurz) + '</p>';
-      if (doubleInHinweis) links += doubleInHinweis;
+    let gross = p.punkte;
+    let label = "Rest";
+    let zielKlasse = "";
+    const e = spiel.einstellungen || {};
+    const info = aufnahmeInfoText(spiel, p);
+    if (spiel.modus === "cricket") {
+      label = e.variante === "cutthroat" ? "Strafpunkte" : "Punkte";
+    } else if (spiel.modus === "clock") {
+      gross = L.UHR_ZIELE[p.ziel] != null ? L.UHR_ZIELE[p.ziel] : "✓";
+      label = "Ziel";
+      zielKlasse = " rest-ziel";
+    } else if (spiel.modus === "killer") {
+      gross = p.leben;
+      label = "Leben";
+      zielKlasse = " rest-ziel";
+    } else if (istTeamModus(spiel)) {
+      label = teamName(p.team);
+    } else if (spiel.modus === "shanghai" || spiel.modus === "bobs27") {
+      label = "Punkte";
     }
-    const extraPanel = (spiel.modus === "cricket" || spiel.modus === "clock" || spiel.modus === "killer" || L.istFesterModus(spiel.modus) || !!(spiel && spiel.geist));
+    const teamBadge = istTeamModus(spiel) ? ' <span class="badge">' + teamName(p.team) + "</span>" : "";
     const korrektur = (!imOnline && Array.isArray(spiel.aufnahmenLog) && spiel.aufnahmenLog.length && !p.bot)
-      ? '<button type="button" class="fb-tool-btn" data-aktion="aufnahme-korrektur" aria-label="Aufnahme korrigieren" title="Aufnahme korrigieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6-3.2-3.2L5 15.8 4 20Z"/><path d="M13.8 6.9l3.2 3.2"/></svg></button>'
+      ? '<button type="button" class="icon-knopf sp-korrektur" data-aktion="aufnahme-korrektur" aria-label="Aufnahme korrigieren" title="Aufnahme korrigieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6-3.2-3.2L5 15.8 4 20Z"/><path d="M13.8 6.9l3.2 3.2"/></svg></button>'
       : "";
-    const mehrIcon = extraPanel
-      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h14"/></svg>'
-      : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>';
-    return '<div class="fb-extras">' +
-      (links ? '<div class="fb-extras-links">' + links + '</div>' : '') +
-      '<div class="fb-extras-tools">' +
-        '<button type="button" class="fb-mini-btn fb-tool-btn' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="12.5" y="9" width="5" height="6" fill="currentColor" stroke="none"/></svg></button>' +
-        korrektur +
-        '<button type="button" class="fb-tool-btn" data-aktion="fb-mehr" aria-label="Mehr: Stand, Ansage, Board und Kamera" title="Mehr">' + mehrIcon + '</button>' +
-      '</div>' +
-    '</div>' +
-    (imOnline ? onlinePauseHtml() : "") +
-    fbMehrHtml(spiel);
+    return '<div class="aufnahme-kopf"><div class="sp-auf-kopf"><p class="ueber">Jetzt dran</p><h2>' + esc(p.name) +
+      (p.bot ? ' <span class="badge bot-badge">Bot</span>' : "") + teamBadge + "</h2>" +
+      (info ? '<p class="hinweis">' + esc(info) + "</p>" : "") + "</div>" +
+      '<div class="rest"><span class="rest-zahl' + zielKlasse + '">' + gross + '</span><span class="rest-label">' + label + "</span></div></div>" +
+      onlineHinweis +
+      checkoutHtml(spiel, p) +
+      (p.bot ? '<div class="bot-hinweis"><span class="bot-puls"></span>Bot wirft automatisch …</div>' : "") +
+      '<div class="sp-wurf-zeile">' + wurfSlots(spiel) + korrektur + '</div>' +
+      ((spiel.modus === "x01" || istTeamModus(spiel)) && e.doubleIn && !p.eingestiegen
+        ? '<p class="hinweis sp-doublein">Double-In: Erst ein Doppel treffen. Bis dahin zählt der Wurf nicht.</p>' : "") +
+      wurfPad(spiel);
   }
 
   let doppelStatsCache = { schluessel: "", liste: [] };
@@ -5693,17 +5690,30 @@
   }
 
   function wurfSlots(spiel) {
+    const cricket = spiel.modus === "cricket";
+    const killer = spiel.modus === "killer";
     const maxDarts = L.dartsProAufnahme(spiel, spiel.spieler[spiel.aktiv]);
     const slots = [];
     for (let i = 0; i < maxDarts; i++) slots.push(i);
     const slotsHtml = slots.map(function (i) {
       const d = spiel.aufnahme[i];
-      if (!d) return '<span class="wurf-fach"><span class="wurf-chip leer" aria-label="Dart ' + (i + 1) + ' leer" title="Dart ' + (i + 1) + ' leer">' + fbDartIcon() + '</span></span>';
-      const label = L.dartLabel(d);
-      const wert = L.dartWert(d);
-      return '<span class="wurf-fach"><span class="wurf-chip' + (d.daneben ? " daneben" : "") + '" aria-label="Dart ' + (i + 1) + ': ' + esc(label) + '" title="' + esc(label) + (d.daneben ? "" : " · " + wert) + '">' + fbDartIcon() + '</span></span>';
+      let chip;
+      if (!d) chip = '<span class="wurf-chip leer">–</span>';
+      else {
+        let klein = "";
+        if (cricket) {
+          if (!d.daneben && L.CRICKET_ZAHLEN.indexOf(d.segment) >= 0) klein = d.mult + " Tr.";
+        } else if (killer) {
+          klein = d.daneben ? "" : d.mult + "×";
+        } else {
+          klein = String(L.dartWert(d));
+        }
+        chip = '<span class="wurf-chip ' + (d.daneben ? "daneben" : "") + '">' + L.dartLabel(d) + (klein ? "<small>" + klein + "</small>" : "") + "</span>";
+      }
+      return '<span class="wurf-fach"><small>Dart ' + (i + 1) + "</small>" + chip + "</span>";
     }).join("");
-    return '<div class="wurf-slots fb-darts" aria-label="Darts dieser Aufnahme">' + slotsHtml + '</div>';
+    const summe = spiel.aufnahme.reduce(function (a, d) { return a + L.dartWert(d); }, 0);
+    return '<div class="wurf-slots">' + slotsHtml + (spiel.modus === "x01" && spiel.aufnahme.length ? '<span class="wurf-summe">= ' + summe + "</span>" : "") + "</div>";
   }
 
   function wurfPad(spiel) {
@@ -5718,64 +5728,77 @@
     let zahlenHtml = "";
     for (let n = 1; n <= 20; n++) {
       let klasse = "pad-zahl";
+      let klein = "";
       let titel = "";
       if (modus === "clock") {
-        if (uhrZiel === n) klasse += " ziel";
+        if (uhrZiel === n) { klasse += " ziel"; klein = "Ziel"; }
       } else if (modus === "cricket") {
-        if (L.CRICKET_ZAHLEN.indexOf(n) < 0) { klasse += " aus"; titel = ' title="Zählt bei Cricket nicht"'; }
+        if (L.CRICKET_ZAHLEN.indexOf(n) >= 0) klein = S.mult + " Treffer";
+        else { klasse += " aus"; titel = ' title="Zählt bei Cricket nicht"'; }
       } else if (modus === "killer") {
         if (L.KILLER_ZAHLEN.indexOf(n) >= 0) {
           const istZiel = (!p.killer && n === p.zahl) || (p.killer && spiel.spieler.some(function (q, i) {
             return i !== spiel.aktiv && q.leben > 0 && q.zahl === n;
           }));
-          if (istZiel) klasse += " ziel";
+          if (istZiel) { klasse += " ziel"; klein = "Ziel"; }
           else klasse += " aus";
         } else {
           klasse += " aus";
           titel = ' title="Zählt bei Killer nicht"';
         }
       } else if (modus === "shanghai") {
-        if (n === p.ziel) klasse += " ziel";
+        if (n === p.ziel) { klasse += " ziel"; klein = "Ziel"; }
         else { klasse += " aus"; titel = ' title="Zählt bei Shanghai nicht"'; }
       } else if (modus === "bobs27") {
-        if (p.ziel <= 19 && n === p.ziel + 1) klasse += " ziel";
+        if (p.ziel <= 19 && n === p.ziel + 1) {
+          klasse += " ziel";
+          klein = S.mult === 2 ? "Ziel" : "Doppel";
+        }
+      } else if (S.mult !== 1) {
+        klein = String(n * S.mult);
       }
       const zeile = Math.floor((n - 1) / 4) + 1;
       const spalte = ((n - 1) % 4) + 1;
-      zahlenHtml += '<button type="button" class="' + klasse + '" style="grid-row:' + zeile + ";grid-column:" + spalte + '" data-aktion="wurf" data-seg="' + n + '" data-mult="' + mult + '"' + titel + dis + ' aria-label="' + n + '">' + n + '</button>';
+      zahlenHtml += '<button type="button" class="' + klasse + '" style="grid-row:' + zeile + ";grid-column:" + spalte + '" data-aktion="wurf" data-seg="' + n + '" data-mult="' + mult + '"' + titel + dis + ">" +
+        n + (klein ? "<small>" + klein + "</small>" : "") + "</button>";
     }
     const undoOk = !onlineAktiv() && S.undo.length;
-    const undoBtn = '<button type="button" class="pad-key pad-undo" data-aktion="undo" aria-label="Letzten Dart zurücknehmen" title="Letzten Dart zurücknehmen"' + (undoOk ? "" : " disabled") + '>' + ICONS.zurueck + '</button>';
-    const nullBtn = '<button type="button" class="pad-key pad-sonder-0" data-aktion="daneben" aria-label="Daneben"' + dis + '>0</button>';
+    const undoBtn = '<button type="button" class="pad-key pad-undo" data-aktion="undo" aria-label="Letzten Dart zurücknehmen" title="Letzten Dart zurücknehmen"' + (undoOk ? "" : " disabled") + ">" + ICONS.zurueck + "<small>Zurück</small></button>";
+    const nullBtn = '<button type="button" class="pad-key pad-sonder-0" data-aktion="daneben"' + dis + ">0<small>Daneben</small></button>";
     let k25 = "pad-key pad-sonder-25";
+    let klein25 = "Bull";
     if (modus === "clock") {
-      if (uhrZiel === 25 && !doppelOnly) k25 += " ziel";
+      if (uhrZiel === 25 && !doppelOnly) { k25 += " ziel"; klein25 = "Ziel"; }
       if (doppelOnly) k25 += " aus";
     } else if (modus === "killer" || modus === "shanghai") {
       k25 += " aus";
     } else if (modus === "bobs27" && p.ziel === 20) {
       k25 += " ziel";
     }
-    const b25 = '<button type="button" class="' + k25 + '" data-aktion="wurf" data-seg="25" data-mult="1" aria-label="25 Bull"' + (doppelOnly ? " disabled" : dis) + '>25</button>';
+    const b25 = '<button type="button" class="' + k25 + '" data-aktion="wurf" data-seg="25" data-mult="1"' + (doppelOnly ? " disabled" : dis) + ">25<small>" + klein25 + "</small></button>";
     let k50 = "pad-key pad-sonder-50";
+    let klein50 = "D-Bull";
     if (modus === "clock") {
-      if (uhrZiel === 25) k50 += " ziel";
+      if (uhrZiel === 25) { k50 += " ziel"; klein50 = "Ziel"; }
     } else if (modus === "killer" || modus === "shanghai") {
       k50 += " aus";
     } else if (modus === "bobs27" && p.ziel === 20) {
       k50 += " ziel";
+      klein50 = "Ziel";
     }
-    const b50 = '<button type="button" class="' + k50 + '" data-aktion="wurf" data-seg="25" data-mult="2" aria-label="50 Doppel-Bull"' + dis + '>50</button>';
-    const modis = '<div class="pad-modis">' +
-      '<button type="button" class="pad-modus ' + ((modus === "clock" ? doppelOnly : S.mult === 2) ? "aktiv" : "") + '" data-aktion="mult" data-wert="2" aria-pressed="' + ((modus === "clock" ? doppelOnly : S.mult === 2) ? "true" : "false") + '"' + (modus === "clock" ? " disabled" : dis) + '>DOUBLE</button>' +
-      '<button type="button" class="pad-modus ' + ((modus !== "clock" && S.mult === 3) ? "aktiv" : "") + '" data-aktion="mult" data-wert="3" aria-pressed="' + ((modus !== "clock" && S.mult === 3) ? "true" : "false") + '"' + (modus === "clock" ? " disabled" : dis) + '>TRIPLE</button>' +
-    '</div>';
+    const b50 = '<button type="button" class="' + k50 + '" data-aktion="wurf" data-seg="25" data-mult="2"' + dis + ">50<small>" + klein50 + "</small></button>";
+    let modis = "";
+    if (modus !== "clock") {
+      const klein2 = modus === "cricket" ? "2 Treffer" : modus === "killer" ? "2 Leben" : "×2 Punkte";
+      const klein3 = modus === "cricket" ? "3 Treffer" : modus === "killer" ? "3 Leben" : "×3 Punkte";
+      modis = '<div class="pad-modis">' +
+        '<button type="button" class="pad-modus ' + (S.mult === 2 ? "aktiv" : "") + '" data-aktion="mult" data-wert="2" aria-pressed="' + (S.mult === 2) + '"' + dis + ">Doppel<small>" + klein2 + "</small></button>" +
+        '<button type="button" class="pad-modus ' + (S.mult === 3 ? "aktiv" : "") + '" data-aktion="mult" data-wert="3" aria-pressed="' + (S.mult === 3) + '"' + dis + ">Dreifach<small>" + klein3 + "</small></button>" +
+      "</div>";
+    }
     const aktMult = modus === "clock" ? (doppelOnly ? 2 : 1) : S.mult;
     const multText = aktMult === 3 ? "Dreifach aktiv" : aktMult === 2 ? "Doppel aktiv" : "Einfach";
-    return '<div class="pad">' +
-      '<div class="pad-kopf"><span class="pad-titel">3-DART-EINGABE</span><span class="pad-kopf-modus' + (aktMult === 1 ? " einfach" : "") + '">' + multText + '</span></div>' +
-      '<div class="pad-raster">' + undoBtn + nullBtn + b25 + b50 + zahlenHtml + '</div>' +
-      modis + '</div>';
+    return '<div class="pad"><div class="pad-kopf"><span class="pad-titel">3-DART-EINGABE</span><span class="pad-kopf-modus' + (aktMult === 1 ? " einfach" : "") + '">' + multText + '</span></div><div class="pad-raster">' + undoBtn + nullBtn + b25 + b50 + zahlenHtml + "</div>" + modis + "</div>";
   }
 
   function cricketTabelle(spiel) {
@@ -6720,7 +6743,7 @@
     if (!info) return false;
     let kopfHtml = "";
     try {
-      kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel, true) + '</div>';
+      kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + '</div>';
     } catch (e) { kopfHtml = ""; }
     zeigeZugende({ art: "spiel", info: info, kopfHtml: kopfHtml, modusName: L.modusName(spiel) });
     return true;
@@ -6732,7 +6755,7 @@
     if (!info) return false;
     let kopfHtml = "";
     try {
-      kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel, true) + '</div>';
+      kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + '</div>';
     } catch (e) { kopfHtml = ""; }
     zeigeZugende({ art: "spiel", info: info, kopfHtml: kopfHtml, modusName: L.modusName(spiel) });
     return true;
@@ -10817,10 +10840,10 @@
     if (a === "weiter-lokal") { weiterLokalAusOnline(); return; }
     if (a === "weiter-online-pruefen") { await onlineWiederherstellen(); return; }
     if (a === "spiel-abbrechen") { spielAbbrechen(); return; }
-    if (a === "spiel-einstellungen") { S.fbMehrOffen = false; zeigeSpielEinstellungen(); return; }
-    if (a === "fb-mehr") { S.fbMehrOffen = true; render(); return; }
-    if (a === "fb-mehr-zu") { S.fbMehrOffen = false; render(); return; }
-    if (a === "fb-mehr-stop") { return; }
+    if (a === "spiel-einstellungen") { if (S.mehrOffen) { S.mehrOffen = false; render(); } zeigeSpielEinstellungen(); return; }
+    if (a === "spiel-mehr") { S.mehrOffen = true; render(); return; }
+    if (a === "spiel-mehr-zu") { S.mehrOffen = false; render(); return; }
+    if (a === "spiel-mehr-stop") { return; }
     if (a === "hc-auto") {
       S.hcAuto = S.hcAuto !== false ? false : true;
       render();
@@ -10829,7 +10852,7 @@
     }
     if (a === "spiel-option") { spielOptionUmschalten(el.dataset.wert); return; }
     if (a === "spiel-wurfbild") { spielWurfbildUmschalten(); return; }
-    if (a === "spiel-beenden") { schliesseModal(); spielAbbrechen(); return; }
+    if (a === "spiel-beenden") { if (S.mehrOffen) { S.mehrOffen = false; render(); } schliesseModal(); spielAbbrechen(); return; }
     if (a === "info") { zeigeInfo(el.dataset.wert); return; }
     if (a === "mult") {
       if (onlineAktiv() && onlinePausiert()) { toast("Pausiert – Verbindung unterbrochen. Das Spiel geht automatisch weiter."); return; }
@@ -10969,8 +10992,8 @@
     if (a === "heat-spieler") { S.heatSpieler = el.dataset.wert; render(); return; }
     if (a === "elo-spieler") { S.eloSpieler = el.dataset.wert; render(); return; }
     if (a === "leg-match") { S.legMatch = el.dataset.wert; render(); return; }
-    if (a === "scannen") { S.fbMehrOffen = false; await scannen(); return; }
-    if (a === "live-scannen") { S.fbMehrOffen = false; await liveStarten(); return; }
+    if (a === "scannen") { if (S.mehrOffen) { S.mehrOffen = false; render(); } await scannen(); return; }
+    if (a === "live-scannen") { if (S.mehrOffen) { S.mehrOffen = false; render(); } await liveStarten(); return; }
     if (a === "live-foto") { schliesseModal(); await scannen(); return; }
     if (a === "live-pause") { livePauseUmschalten(); return; }
     if (a === "live-ausrichten") { liveAusrichtenStarten(); return; }

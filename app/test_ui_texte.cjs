@@ -1,6 +1,6 @@
 "use strict";
 
-/* Selbsttest der 4.11-Oberflächentexte. Aufruf: node test_ui_texte.cjs */
+/* Selbsttest der 4.13-Oberflächentexte. Aufruf: node test_ui_texte.cjs */
 const assert = require("assert");
 const fs = require("fs");
 const path = require("path");
@@ -45,13 +45,13 @@ function mit(text, muster, label) {
   assert.ok(text.includes(muster), (label || "Text") + " fehlt: " + muster);
 }
 
-test("Version 4.11 und versionCode 33 sind überall gesetzt", function () {
-  mit(ui, 'const VERSION = "4.11";', "ui.js");
-  mit(lokal, 'const VERSION = "4.11";', "lokal.js");
-  mit(index, 'id="markeVersion">V 4.11<', "index.html");
-  mit(sw, 'const CACHE = "flightbull-shell-4.11.0";', "sw.js");
-  mit(appPy, 'VERSION = "4.11"', "app.py");
-  mit(bauen, 'VERSION_NAME="4.11"\nVERSION_CODE=33', "bauen.sh");
+test("Version 4.13 und versionCode 34 sind überall gesetzt", function () {
+  mit(ui, 'const VERSION = "4.13";', "ui.js");
+  mit(lokal, 'const VERSION = "4.13";', "lokal.js");
+  mit(index, 'id="markeVersion">V 4.13<', "index.html");
+  mit(sw, 'const CACHE = "flightbull-shell-4.13.0";', "sw.js");
+  mit(appPy, 'VERSION = "4.13"', "app.py");
+  mit(bauen, 'VERSION_NAME="4.13"\nVERSION_CODE=34', "bauen.sh");
 });
 
 test("Online-Server wird nur über die zentrale Adresse gesteuert", function () {

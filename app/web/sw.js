@@ -1,5 +1,5 @@
 /* FlightBull Service Worker – App-Shell offline, API network-first mit ehrlichem Offline-Hinweis. */
-const CACHE = "flightbull-shell-4.11.0";
+const CACHE = "flightbull-shell-4.13.0";
 const SHELL = [
   "./",
   "index.html",
