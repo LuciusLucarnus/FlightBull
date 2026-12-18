@@ -19,37 +19,37 @@
     {
       src: "app/store/screenshots/01-start.png",
       title: "Start",
-      alt: "Startbildschirm von FlightBull 4.11 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen."
+      alt: "Startbildschirm von FlightBull 4.13 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen."
     },
     {
       src: "app/store/screenshots/02-spiel.png",
       title: "Spiel",
-      alt: "Spielansicht von FlightBull 4.11: Anna ist am Zug und hat 241, Ben hat 296. Darunter das Zahlenfeld mit Double und Triple."
+      alt: "Spielansicht von FlightBull 4.13: Anna ist am Zug und hat 148, Bot Mittel hat 256. Darunter das Zahlenfeld mit Doppel und Dreifach."
     },
     {
       src: "app/store/screenshots/03-statistik-heatmap.png",
       title: "Wurfbild",
-      alt: "Wurfbild von FlightBull 4.11: Dartscheibe mit Trefferzahlen, Doppeln und Triples sowie den stärksten und schwächsten Zahlen."
+      alt: "Wurfbild von FlightBull 4.13: Dartscheibe mit Heatmap, Treffern, Doppeln und Triples sowie den schwächsten und stärksten Zahlen."
     },
     {
       src: "app/store/screenshots/04-coach-trainingsplan.png",
       title: "Trainingsplan",
-      alt: "Trainingsplan von FlightBull 4.11: Dein Plan aus deinen Stats, schwache Doppel D3, D7 und D8, Training starten."
+      alt: "Trainingsplan von FlightBull 4.13: Dein Plan aus deinen Stats, schwache Doppel D3, D7 und D8, Training starten."
     },
     {
       src: "app/store/screenshots/05-rekorde.png",
       title: "Rekorde",
-      alt: "Rekorde von FlightBull 4.11: Persönliche Bestleistungen mit Spielerauswahl, bestem Leg und Verlauf der letzten fünf Werte."
+      alt: "Rekorde von FlightBull 4.13: Persönliche Bestleistungen mit Spielerauswahl Anna, bestem Leg mit 9 Darts und Verlauf der letzten fünf Werte."
     },
     {
       src: "app/store/screenshots/06-botkarten.png",
       title: "Botkarten",
-      alt: "Botkarten von FlightBull 4.11: Kartensammlung mit Filtern und der Karte von Luke Littler, Profi Nummer 1."
+      alt: "Botkarten von FlightBull 4.13: Kartensammlung mit Filtern, 4 von 27 Karten freigeschaltet und der Karte von Luke Littler, Profi Nummer 1."
     },
     {
       src: "app/store/screenshots/07-wrapped.png",
       title: "Wrapped",
-      alt: "Wrapped-Jahresrückblick 2026 von FlightBull 4.11, Folie 8 von 8 mit dem Jahresmotto Konstanz schlägt Glück und dem besten Leg."
+      alt: "Wrapped-Jahresrückblick 2026 von FlightBull 4.13, Folie 8 von 8 mit dem Jahresmotto Konstanz schlägt Glück und dem besten Leg."
     }
   ];
 
