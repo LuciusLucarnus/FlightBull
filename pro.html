@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlightBull: Kostenlos oder Pro</title>
+  <meta name="description" content="FlightBull ist kostenlos. FlightBull Pro kommt einmalig ohne Abo: 10 Coach-Lektionen, keine Werbung, kein Tracking. Noch nicht kaufbar.">
+  <meta name="theme-color" content="#0c0d0f">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="de_DE">
+  <meta property="og:site_name" content="FlightBull">
+  <meta property="og:title" content="FlightBull: Kostenlos oder Pro">
+  <meta property="og:description" content="Kostenlos spielen. Pro kommt einmalig ohne Abo. Noch nicht kaufbar.">
+  <meta property="og:image" content="app/store/feature-grafik.png">
+  <meta property="og:image:width" content="1024">
+  <meta property="og:image:height" content="500">
+  <meta property="og:image:alt" content="FlightBull Feature-Grafik: Score, Train, Play. Offline. Ohne Werbung.">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/flightbull-app-icon.svg">
+  <link rel="preload" href="assets/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=2">
+  <script src="app.js?v=2" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Zum Inhalt springen</a>
+
+  <header class="site-header">
+    <div class="shell header-bar">
+      <a class="brand" href="index.html" aria-label="FlightBull, zur Startseite">
+        <img src="assets/brand/flightbull-mark-white.svg" width="1470" height="1530" alt="">
+        <span class="brand-name">FlightBull</span>
+      </a>
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <a href="index.html">Start</a>
+        <a href="funktionen.html">So funktioniert's</a>
+        <a href="kamera.html">Kamera</a>
+        <a href="screenshots.html">Screenshots</a>
+        <a href="pro.html" aria-current="page">Pro</a>
+        <a href="download.html">Download</a>
+      </nav>
+      <button class="menu-button" type="button" aria-haspopup="dialog" aria-controls="menu">Menü <span class="menu-bars" aria-hidden="true"></span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="pro" aria-labelledby="pro-title">
+      <div class="shell">
+        <h1 id="pro-title">Kostenlos. Oder Pro.</h1>
+
+        <div class="price-card">
+          <div class="price-col">
+            <h2>Kostenlos</h2>
+            <p class="price-state">Jetzt spielbar</p>
+            <p class="price-line">Spielen, trainieren, auswerten.</p>
+            <ul class="pro-chips" aria-label="In Kostenlos enthalten">
+              <li>Windows</li>
+              <li>Android</li>
+              <li>Linux</li>
+            </ul>
+          </div>
+
+          <div class="price-col price-col--pro">
+            <div class="price-head">
+              <h2>FlightBull Pro</h2>
+              <span class="tag">Noch nicht kaufbar</span>
+            </div>
+            <p class="price-line">Einmalig. Kein Abo.</p>
+            <ul class="pro-chips" aria-label="In Pro enthalten">
+              <li>10 Coach-Lektionen</li>
+              <li>Keine Werbung</li>
+              <li>Kein Tracking</li>
+            </ul>
+            <p class="price-note">In 4.11 lokales Testkennzeichen. Keine Bezahlung, kein Preis.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell">
+      <div class="footer-top">
+        <img class="footer-logo" src="assets/brand/flightbull-logo-white.svg" width="906" height="960" alt="FlightBull">
+        <div>
+          <p class="footer-lines"><span>Keine Werbung.</span><span>Keine Konten.</span><span>Alles bleibt bei dir.</span></p>
+          <div class="footer-actions">
+            <a class="footer-link" href="app/FlightBull.apk" download>APK holen</a>
+            <a class="footer-link" href="app/pc/FlightBull.exe" download>Windows holen</a>
+            <a class="footer-link" href="app/pc/FlightBull-linux-x86_64.tar.gz" download>Linux holen</a>
+            <a class="footer-link" href="https://github.com/LuciusLucarnus/FlightBull" target="_blank" rel="noopener">GitHub</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-meta">
+        <p>Android 4.11 · Windows 4.10 · Linux 4.12 · kein Play Store</p>
+        <p>Profi-Bots: Näherungswerte, keine Verbindung zu den Spielern.</p>
+      </div>
+    </div>
+  </footer>
+
+  <dialog class="menu-dialog" id="menu" aria-labelledby="menu-title">
+    <div class="menu-head">
+      <span class="menu-brand">
+        <img src="assets/brand/flightbull-logo-black.svg" width="906" height="960" alt="FlightBull">
+      </span>
+      <button class="menu-close" type="button" data-menu-close>Schließen</button>
+    </div>
+    <h2 class="visually-hidden" id="menu-title">Menü</h2>
+    <nav class="menu-nav" aria-label="Mobiles Menü">
+      <a href="index.html">Start</a>
+      <a href="funktionen.html">So funktioniert's</a>
+      <a href="kamera.html">Kamera</a>
+      <a href="screenshots.html">Screenshots</a>
+      <a href="pro.html" aria-current="page">Pro</a>
+      <a href="download.html">Download</a>
+    </nav>
+    <p class="menu-foot">Android 4.11 · Windows 4.10 · Linux 4.12</p>
+  </dialog>
+</body>
+</html>
