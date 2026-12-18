@@ -15,7 +15,9 @@ jobs:
           set -e
           git config user.name "FlightBull Import"
           git config user.email "actions@users.noreply.github.com"
-          curl -fL -o /tmp/x.zip https://tmpfiles.org/dl/weAKGHpzaOSY/fb413.zip
+          URL=$(curl -sL https://tmpfiles.org/weAKGHpzaOSY/fb413.zip | grep -oE 'https://tmpfiles.org/dl/[^"]*/weAKGHpzaOSY/fb413.zip' | head -1)
+          echo "URL=$URL"
+          curl -fL -o /tmp/x.zip "$URL"
           unzip -o /tmp/x.zip -d /tmp
           git fetch /tmp/fb413.bundle main:import413
           git rebase import413
