@@ -16,7 +16,10 @@ jobs:
           git config user.name "FlightBull Import"
           git config user.email "actions@users.noreply.github.com"
           git fetch origin main
-          curl -fsSL -o /tmp/fb413b.zip "https://tmpfiles.org/dl/1797606137.1b8298ce32c38585/wXAABLnapaNb/fb413b.zip"
+          PAGE=$(curl -fsSL "https://tmpfiles.org/wXAABLnapaNb/fb413b.zip")
+          LINK=$(printf '%s' "$PAGE" | grep -oE 'https://tmpfiles[.]org/dl/[^" ]*fb413b[.]zip' | head -1)
+          echo "Download-Link: $LINK"
+          curl -fsSL -o /tmp/fb413b.zip "$LINK"
           unzip -o /tmp/fb413b.zip -d /tmp/fbbundle
           git fetch /tmp/fbbundle/fb413b.bundle main:import413b
           git checkout -B split import413b
