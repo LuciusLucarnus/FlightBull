@@ -26,8 +26,8 @@ The static landing page for FlightBull is in the repository root. Each topic has
 The Download page (`download.html`) links to the install files in this repository:
 
 - `app/FlightBull.apk`: the Android app, Version 4.13 (`versionCode 34`, about 0.5 MB, SHA-256 `726a4df500bf6bc57032d2c90cbdf1907efcb8c05a55b96ad0715f17c2202e95`)
-- `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.10 (64-bit, about 68 MB). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. It still contains the older web state 4.10 and will be rebuilt later. Details are in `app/pc/README.md`.
-- `app/pc/FlightBull-linux-x86_64.tar.gz`: the Linux desktop app, Version 4.12 (x86_64, about 79 MB, glibc 2.17 or newer). No installation, no Python and no FUSE needed. Unpack it, then open `FlightBull.sh` or `FlightBull.desktop`. It still contains the older web state 4.12 and will be rebuilt later. Details are in `app/pc/README.md`.
+- `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.13 (64-bit, 71,083,520 bytes, about 68 MB, SHA-256 `4d8f52fefb98c49b5b75d7e44de238bb0c8b11a61868a1291206777bf0e72149`). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
+- `app/pc/FlightBull-linux-x86_64.tar.gz`: the Linux desktop app, Version 4.13 (x86_64, 83,197,310 bytes, about 79 MB, glibc 2.17 or newer, SHA-256 `7ae9b9bd51306f75f24f01a25ed92e1f51f18d0da5cf8880dd79333e81d03f08`). No installation, no Python and no FUSE needed. Unpack it, then open `FlightBull.sh` or `FlightBull.desktop`. Details are in `app/pc/README.md`.
 - macOS: no finished package yet. On a Mac, double-click `app/pc/build_macos.command` to build `FlightBull.app` (Apple Silicon or Intel); the guide in `app/pc/README.md` covers the steps and the Gatekeeper hint.
 
 No framework, no build step, no external resources. To preview locally, serve the repository root (this also makes the download links work):
@@ -48,8 +48,8 @@ The FlightBull app source lives in `app/`. It is the same web app for desktop an
 - `app/designs/`, `app/store/`: screenshot gallery, brand files, store texts and screenshots
 - `app/ANLEITUNG.md`, `app/HANDOFF.md`, `app/store/store-checkliste.md`: usage, development notes and release checklist
 - `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 4.13 packages
-- `app/pc/FlightBull.exe`: built Windows desktop app, Version 4.10
-- `app/pc/FlightBull-linux-x86_64.tar.gz`: built Linux desktop app, Version 4.12
+- `app/pc/FlightBull.exe`: built Windows desktop app, Version 4.13
+- `app/pc/FlightBull-linux-x86_64.tar.gz`: built Linux desktop app, Version 4.13
 - `app/pc/build_macos.command`: macOS build script (builds `FlightBull.app` on a Mac, not tested yet)
 - `app/test_logik.cjs`, `app/test_lokal.cjs`, `app/test_live.py`, `app/test_vision.py`, `app/scorer/test_*.py`: tests
 
