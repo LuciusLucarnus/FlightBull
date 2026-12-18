@@ -25,7 +25,7 @@ PBS_TAG="20250409"
 NUMPY_VERSION="1.26.4"
 OPENCV_VERSION="4.10.0.84"
 GO_VERSION="${GO_VERSION:-1.27.5}"
-APP_VERSION="4.12"
+APP_VERSION="4.13"
 
 if [ "$(uname -s)" != "Darwin" ]; then
   echo "Dieses Skript baut die macOS-App und läuft nur auf einem Mac." >&2

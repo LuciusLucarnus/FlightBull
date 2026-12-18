@@ -4,10 +4,13 @@ Aufruf: python3 test_pc_exe.py
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 import struct
 import sys
 import tarfile
+import zipfile
+import zlib
 from pathlib import Path
 
 APP = Path(__file__).resolve().parent
@@ -56,13 +59,15 @@ def pe_header():
 
 def inhalte():
     roh = EXE.read_bytes()
-    for marker in [b"--app=", b"--window-size=1280,900", b"runtime-4.10-", b"pythonw.exe", b"FLIGHTBULL_BASIS", b"FLIGHTBULL_WEB", b"python312._pth", b"web/index.html", b"vision.py"]:
+    for marker in [b"--app=", b"--window-size=1280,900", b"runtime-4.13-", b"pythonw.exe", b"FLIGHTBULL_BASIS", b"FLIGHTBULL_WEB", b"python312._pth", b"web/index.html", b"vision.py", b"4.13.0.0"]:
         assert marker in roh, "Marker fehlt in der EXE: %r" % marker
+    assert b"runtime-4.10-" not in roh, "alte 4.10-Laufzeit in der EXE"
+    assert b"runtime-4.12-" not in roh, "alte 4.12-Laufzeit in der EXE"
 
 
 def launcher_quelle():
     s = (APP / "pc" / "launcher" / "main.go").read_text(encoding="utf-8")
-    for muster in ['defaultPort = 3012', '"--server"', '"--port"', 'pythonw.exe', '0x08000000', '--app=', 'FileProtocolHandler', 'FLIGHTBULL_BASIS', 'FLIGHTBULL_WEB', 'runtime-4.10-']:
+    for muster in ['defaultPort = 3012', '"--server"', '"--port"', 'pythonw.exe', '0x08000000', '--app=', 'FileProtocolHandler', 'FLIGHTBULL_BASIS', 'FLIGHTBULL_WEB', 'runtime-4.13-']:
         assert muster in s, "Launcher-Quelle fehlt: " + muster
     assert "payload.zip" in s and "//go:embed payload.zip" in s, "Payload ist nicht eingebettet"
 
@@ -81,7 +86,7 @@ def doku():
     readme = (APP / "pc" / "README.md").read_text(encoding="utf-8")
     for muster in [
         "FlightBull.exe", "Port 3012", "%LOCALAPPDATA%", "bash pc/build_windows_exe.sh",
-        "FlightBull-linux-x86_64.tar.gz", "da556ef5f13c018853d7a19eb4a7ab9c362ece1edd051ca130f132c4e382d0f4",
+        "FlightBull-linux-x86_64.tar.gz", "7ae9b9bd51306f75f24f01a25ed92e1f51f18d0da5cf8880dd79333e81d03f08",
         "build_macos.command", "NSCameraUsageDescription", "Datenschutz & Sicherheit", "Gatekeeper",
         "FB_ARCH=x86_64", "Ungetestet",
     ]:
@@ -107,15 +112,16 @@ def linux_paket():
         sh = tf.extractfile(basis + "/FlightBull.sh").read().decode("utf-8")
         desktop = tf.extractfile(basis + "/FlightBull.desktop").read().decode("utf-8")
     assert launcher[:4] == b"\x7fELF", "FlightBull ist keine ELF-Datei"
-    for marker in [b"runtime-4.12-", b"--app=", b"FLIGHTBULL_BASIS", b"FLIGHTBULL_NO_BROWSER", b"xdg-open", b"--server", b"--port"]:
+    for marker in [b"runtime-4.13-", b"--app=", b"FLIGHTBULL_BASIS", b"FLIGHTBULL_NO_BROWSER", b"xdg-open", b"--server", b"--port"]:
         assert marker in launcher, "Marker fehlt im Linux-Launcher: %r" % marker
+    assert b"runtime-4.12-" not in launcher, "alte 4.12-Laufzeit im Linux-Launcher"
     assert "exec ./FlightBull" in sh, "FlightBull.sh startet FlightBull nicht"
     assert "Terminal=false" in desktop and "%k" in desktop and "FlightBull" in desktop, "FlightBull.desktop unvollständig"
 
 
 def linux_quelle():
     s = (APP / "pc" / "launcher" / "linux" / "main.go").read_text(encoding="utf-8")
-    for muster in ["//go:build linux", "defaultPort = 3012", "runtime-4.12-", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "archive/tar", "Setsid", "xdg-open", "//go:embed payload.tar.gz"]:
+    for muster in ["//go:build linux", "defaultPort = 3012", "runtime-4.13-", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "archive/tar", "Setsid", "xdg-open", "//go:embed payload.tar.gz"]:
         assert muster in s, "Linux-Launcher fehlt: " + muster
 
 
@@ -125,15 +131,54 @@ def macos_bau():
         "aarch64-apple-darwin", "x86_64-apple-darwin", "install_only_stripped.tar.gz",
         "python-build-standalone", "macosx_11_0_arm64", "macosx_12_0_x86_64",
         "GOOS=darwin", "NSCameraUsageDescription", "CFBundleExecutable",
-        "de.dartabend.flightbull.pc", 'APP_VERSION="4.12"', "codesign", "ditto",
+        "de.dartabend.flightbull.pc", 'APP_VERSION="4.13"', "codesign", "ditto",
         "FlightBull.app", "FlightBull-macOS-arm64.zip", "FlightBull-macOS-intel.zip",
         "FB_ARCH",
     ]:
         assert muster in cmd, "build_macos.command fehlt: " + muster
     assert "UNGEPR" in cmd.upper() or "ungepr" in cmd, "build_macos.command kennzeichnet sich nicht als ungeprüft"
     s = (APP / "pc" / "launcher" / "macos" / "main.go").read_text(encoding="utf-8")
-    for muster in ["//go:build darwin", "defaultPort = 3012", "runtime-4.12-", "Application Support", ".app", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "osascript", "//go:embed payload.tar.gz"]:
+    for muster in ["//go:build darwin", "defaultPort = 3012", "runtime-4.13-", "Application Support", ".app", "--app=", "FLIGHTBULL_BASIS", "FLIGHTBULL_WEB", "FLIGHTBULL_NO_BROWSER", "osascript", "//go:embed payload.tar.gz"]:
         assert muster in s, "macOS-Launcher fehlt: " + muster
+
+
+def web_stand():
+    # Windows-EXE: eingebettetes payload.zip auslesen und Web-Stand prüfen.
+    roh = EXE.read_bytes()
+    idx = roh.rfind(b"PK\x05\x06")
+    assert idx > 0, "kein ZIP-Ende in der EXE"
+    _, _, _, _, cd_size, cd_off, comment_len = struct.unpack("<HHHHIIH", roh[idx + 4:idx + 22])
+    zip_start = idx - cd_size - cd_off
+    z = zipfile.ZipFile(io.BytesIO(roh[zip_start:idx + 22 + comment_len]))
+    for name in ["web/index.html", "web/ui.js", "web/sw.js", "web/lokal.js", "app.py"]:
+        assert name in z.namelist(), "fehlt in der EXE-Laufzeit: " + name
+    html = z.read("web/index.html")
+    assert b"V 4.13" in html and b"flightbull-4-13" in html, "EXE-Web ist nicht 4.13"
+    assert b"V 4.10" not in html and b"V 4.12" not in html, "alter Web-Stand in der EXE"
+    assert b'VERSION = "4.13"' in z.read("web/ui.js"), "EXE-ui.js ist nicht 4.13"
+    assert b"flightbull-shell-4.13.0" in z.read("web/sw.js"), "EXE-sw.js ist nicht 4.13"
+    assert b'VERSION = "4.13"' in z.read("app.py"), "EXE-app.py ist nicht 4.13"
+    # Linux-Paket: eingebettetes payload.tar.gz aus dem Launcher auslesen.
+    with tarfile.open(LINUX_TAR, "r:gz") as tf:
+        launcher = tf.extractfile("FlightBull-linux-x86_64/FlightBull").read()
+    gefunden = False
+    for m in re.finditer(re.escape(b"\x1f\x8b\x08"), launcher):
+        try:
+            raw = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(launcher[m.start():])
+            tf = tarfile.open(fileobj=io.BytesIO(raw), mode="r:")
+            if "./web/index.html" not in tf.getnames():
+                continue
+            html = tf.extractfile("./web/index.html").read()
+            assert b"V 4.13" in html and b"flightbull-4-13" in html, "Linux-Web ist nicht 4.13"
+            assert b"V 4.10" not in html and b"V 4.12" not in html, "alter Web-Stand im Linux-Paket"
+            assert b'VERSION = "4.13"' in tf.extractfile("./web/ui.js").read(), "Linux-ui.js ist nicht 4.13"
+            assert b"flightbull-shell-4.13.0" in tf.extractfile("./web/sw.js").read(), "Linux-sw.js ist nicht 4.13"
+            assert b'VERSION = "4.13"' in tf.extractfile("./app.py").read(), "Linux-app.py ist nicht 4.13"
+            gefunden = True
+            break
+        except Exception:
+            continue
+    assert gefunden, "Linux-Payload mit Web-Stand nicht gefunden"
 
 
 test("pc/FlightBull.exe liegt bereit und passt unter GitHubs 100-MB-Grenze", exe_da)
@@ -145,6 +190,7 @@ test("Anleitung, pc/README, HANDOFF und Build-Skript sind vorhanden", doku)
 test("Linux-Paket liegt bereit, passt unter 100 MB und enthält Launcher, Starter und .desktop", linux_paket)
 test("Linux-Launcher enthält Server-, Browser- und Laufzeit-Marker", linux_quelle)
 test("macOS-Bauweg und -Launcher sind vollständig (ungeprüft, braucht Mac)", macos_bau)
+test("Windows-EXE und Linux-Paket enthalten den Web-Stand 4.13 (kein 4.10/4.12-Rest)", web_stand)
 
 if EXE.is_file():
     print("info Windows-EXE Größe: %d Bytes" % EXE.stat().st_size)

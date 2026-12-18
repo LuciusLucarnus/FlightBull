@@ -6,18 +6,18 @@ Daten in `daten/` neben der App. Keine Installation, kein Python nötig.
 
 | System | Download | Stand |
 | --- | --- | --- |
-| Windows 64-bit | [`pc/FlightBull.exe`](FlightBull.exe) (ca. 68 MB) | 4.10, unverändert |
-| Linux x86_64 | [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz) (83.191.137 Bytes, 79,3 MiB) | 4.12, gebaut und getestet |
-| macOS arm64 (Apple Silicon) | noch kein Download im Repo; auf einem Mac bauen mit [`pc/build_macos.command`](build_macos.command) → `pc/FlightBull-macOS-arm64.zip` | 4.12, Bauweg ungeprüft (braucht Mac) |
-| macOS x86_64 (Intel) | wie oben; `FB_ARCH=x86_64 bash pc/build_macos.command` → `pc/FlightBull-macOS-intel.zip` | 4.12, Bauweg ungeprüft (braucht Mac) |
+| Windows 64-bit | [`pc/FlightBull.exe`](FlightBull.exe) (71.083.520 Bytes, 67,8 MiB) | 4.13, gebaut und unter Wine getestet |
+| Linux x86_64 | [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz) (83.197.310 Bytes, 79,3 MiB) | 4.13, gebaut und getestet |
+| macOS arm64 (Apple Silicon) | noch kein Download im Repo; auf einem Mac bauen mit [`pc/build_macos.command`](build_macos.command) → `pc/FlightBull-macOS-arm64.zip` | 4.13, Bauweg ungeprüft (braucht Mac) |
+| macOS x86_64 (Intel) | wie oben; `FB_ARCH=x86_64 bash pc/build_macos.command` → `pc/FlightBull-macOS-intel.zip` | 4.13, Bauweg ungeprüft (braucht Mac) |
 
 Direkte Download-Adressen im öffentlichen Repo:
 
 - Windows: <https://github.com/LuciusLucarnus/FlightBull/raw/main/app/pc/FlightBull.exe>
 - Linux: <https://github.com/LuciusLucarnus/FlightBull/raw/main/app/pc/FlightBull-linux-x86_64.tar.gz>
 
-Die PC-Pakete heißen 4.12; die gemeinsame Oberfläche und der Server in
-`app/web/` und `app.py` bleiben auf 4.11, die Windows-Exe bleibt 4.10.
+Die PC-Pakete heißen 4.13 und enthalten den Web-Stand 4.13 (Oberfläche und
+Server in `app/web/` und `app.py`).
 
 ## Windows
 
@@ -40,8 +40,8 @@ WLAN öffnen (**Einstellungen → Am Handy spielen**).
 ## Linux (x86_64)
 
 **Download:** [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz)
-– **83.191.137 Bytes** (79,3 MiB), SHA-256
-`da556ef5f13c018853d7a19eb4a7ab9c362ece1edd051ca130f132c4e382d0f4`.
+– **83.197.310 Bytes** (79,3 MiB), SHA-256
+`7ae9b9bd51306f75f24f01a25ed92e1f51f18d0da5cf8880dd79333e81d03f08`.
 
 1. Paket herunterladen und entpacken: im Dateimanager Rechtsklick → „Hier
    entpacken“ oder `tar -xzf FlightBull-linux-x86_64.tar.gz`. Es entsteht der
@@ -65,7 +65,7 @@ WLAN öffnen (**Einstellungen → Am Handy spielen**).
      oder Vivaldi (`--app=http://localhost:3012/ --window-size=1280,900`), sonst
      Standardbrowser über `xdg-open`.
    - Erster Start: eingebaute Laufzeit wird einmalig nach
-     `~/.local/share/FlightBull/runtime-4.12-<hash>` entpackt (bzw.
+     `~/.local/share/FlightBull/runtime-4.13-<hash>` entpackt (bzw.
      `$XDG_DATA_HOME/FlightBull/…`; ca. 250 MB, dauert ~2 s). Danach sofort.
    - **`daten/`** entsteht neben `FlightBull` (Spielstand, Verlauf,
      Kameraeinrichtung). Sicherung: den Ordner `daten` kopieren.
@@ -104,7 +104,7 @@ Mac per Doppelklick:
    - baut den Go-Launcher (`launcher/macos/main.go`) mit eingebettetem
      `payload.tar.gz` (Python, numpy, OpenCV, `app.py`, `vision.py`, `web/`),
    - erzeugt `FlightBull.app` mit `Info.plist`
-     (`CFBundleIdentifier de.dartabend.flightbull.pc`, Version 4.12,
+     (`CFBundleIdentifier de.dartabend.flightbull.pc`, Version 4.13,
      `CFBundleExecutable FlightBull`, `NSCameraUsageDescription`, Icon aus dem
      App-PNG falls `sips`/`iconutil` da sind) und signiert ad-hoc
      (`codesign --sign -`, kein Apple-Entwicklerkonto, keine Notarisierung),
@@ -117,7 +117,7 @@ Mac per Doppelklick:
    ersten Öffnen, siehe Gatekeeper). Verhalten wie unter Windows/Linux:
    Server auf **Port 3012** (nächster freier Port), eigenes Chrome-/Edge-/
    Brave-Fenster (`--app=…`), sonst Standardbrowser (`open`), Laufzeit
-   einmalig in `~/Library/Application Support/FlightBull/runtime-4.12-<hash>`,
+   einmalig in `~/Library/Application Support/FlightBull/runtime-4.13-<hash>`,
    **`daten/`** neben `FlightBull.app`, Live-Scanner über
    `http://localhost:3012`.
 4. **Gatekeeper-Hinweis (wichtig, da nicht notarisiert):** macOS blockiert
@@ -148,16 +148,16 @@ Kamera erlauben, oben die Kamera wählen, einmal **Neu ausrichten**
 
 ## Was steckt drin?
 
-- **Windows (`FlightBull.exe`, 4.10, unverändert):** Go-Startprogramm
+- **Windows (`FlightBull.exe`, 4.13):** Go-Startprogramm
   (`launcher/main.go`) mit eingebettetem `payload.zip`, Python 3.12.10
   (Windows, `pythonw.exe`), `app.py`, `vision.py`, `web/`, numpy 1.26.4,
   OpenCV 4.10.0.84 und Symbol/Manifest.
-- **Linux (`FlightBull-linux-x86_64.tar.gz`, 4.12):** Go-Startprogramm
+- **Linux (`FlightBull-linux-x86_64.tar.gz`, 4.13):** Go-Startprogramm
   (`launcher/linux/main.go`) mit eingebettetem `payload.tar.gz`,
   python-build-standalone CPython 3.12.10 (x86_64, glibc ≥ 2.17),
   `app.py`, `vision.py`, `web/`, numpy 1.26.4, OpenCV 4.10.0.84 (headless,
   ohne GUI-Module) sowie `FlightBull.sh` und `FlightBull.desktop`.
-- **macOS (`FlightBull.app`, 4.12, Bau auf Mac):** Go-Startprogramm
+- **macOS (`FlightBull.app`, 4.13, Bau auf Mac):** Go-Startprogramm
   (`launcher/macos/main.go`) mit eingebettetem `payload.tar.gz`,
   python-build-standalone CPython 3.12.10 (arm64 oder x86_64), `app.py`,
   `vision.py`, `web/`, numpy 1.26.4, OpenCV 4.10.0.84 (headless), `Info.plist`,
@@ -208,49 +208,52 @@ Voraussetzungen: macOS, Xcode Command Line Tools (`python3`, `curl`, `unzip`,
 
 ## Getestet
 
-**Windows (unverändert 4.10):** Unter Wine 10 (Windows-10-Umgebung) auf
-Linux: Start der EXE, Entpacken der Laufzeit, Server auf Port 3112
-(Test-Port), `index.html`, JS/CSS/SVG/Icons, `/api/state`, `/api/info`,
-`/api/kamera/status`, Speichern von `daten.json` neben der Exe, zweiter Start,
-Ausweichen auf den nächsten freien Port, Playwright-UI-Test (390×844 und
-1280×900) und die 9 `test_vision.py`-Tests mit der eingebetteten
-Windows-Python-Laufzeit. Nicht getestet: echte Windows-10/11-Installation,
-echtes Edge-/Chrome-Fenster, echte Webcam/Kamera-Berechtigung und
-Handy-Zugriff im WLAN.
+**Windows (4.13, unter Wine 10 auf Linux getestet):** Frischer Wine-Prefix,
+Start der EXE aus leerem Ordner, Entpacken der Laufzeit nach
+`%LOCALAPPDATA%\FlightBull\runtime-4.13-9e02024dfe2c`, Server auf Port 3112
+(Test-Port): `/api/info` meldet Version 4.13 und `pfad` = `…\daten` neben der
+Exe, `/` enthält `V 4.13` und `flightbull-4-13`, `/ui.js` `VERSION = "4.13"`,
+`/sw.js` `flightbull-shell-4.13.0`, `/api/state` 200, `POST /api/state`
+schreibt `daten/daten.json` (193 B), zweiter Start 0,08 s (kein zweiter
+Server), Standardlauf ohne Test-Port: fremde Server auf 3012/3013/3014
+werden ignoriert, eigener Server bindet 3015. Eingebettetes `payload.zip`
+enthält `web/` und `app.py` byte-gleich zum Stand 4.13 (kein 4.10/4.12-Rest);
+Manifest `4.13.0.0`. Die 9 `test_vision.py`-Tests mit der eingebetteten
+Windows-Python-Laufzeit unter Wine: **9/9 grün**. Nicht getestet: echte
+Windows-10/11-Installation, echtes Edge-/Chrome-Fenster, echte
+Webcam/Kamera-Berechtigung und Handy-Zugriff im WLAN.
 
-**Linux (4.12, echt in der Cloud-Linux-Umgebung getestet):** Entpackt aus
+**Linux (4.13, echt in der Cloud-Linux-Umgebung getestet):** Entpackt aus
 `FlightBull-linux-x86_64.tar.gz`, `./FlightBull` mit
 `FLIGHTBULL_NO_BROWSER=1` gestartet:
-- Erster Start mit leerem Cache: **1,7 s**, Laufzeit nach
-  `$XDG_DATA_HOME/FlightBull/runtime-4.12-c0c272328b63` entpackt (249 MB),
-  `bin/python3` ist ausführbar.
-- Server antwortet auf **Port 3012**: `/` 200 (452.651 B, `<title>FlightBull</title>`),
-  `/ui.js` 200 (630.431 B), `/lokal.js` 200, `/logik.js` 200,
-  `/manifest.webmanifest` 200, `/api/state` 200, `/api/kamera/status` 200,
-  `/api/info` 200 mit `pfad` = `…/FlightBull-linux-x86_64/daten`.
+- Laufzeit nach `$XDG_DATA_HOME/FlightBull/runtime-4.13-4ee7ebcaf7d3`
+  entpackt, `bin/python3` ist ausführbar.
+- Server antwortet auf **Port 3014** (3012/3013 waren durch fremde Server
+  belegt): `/` 200 (`<title>FlightBull</title>`, enthält `V 4.13` und
+  `flightbull-4-13`), `/ui.js` 200 (`VERSION = "4.13"`), `/sw.js` 200
+  (`flightbull-shell-4.13.0`), `/api/state` 200, `/api/info` 200 mit
+  `version` = `4.13` und `pfad` = `…/FlightBull-linux-x86_64/daten`.
 - `daten/` wird neben der App angelegt; Speichern über `POST /api/state`
   schreibt `daten/daten.json` (180 B, gültiges JSON).
 - Gebündelte Laufzeit: **Python 3.12.10, numpy 1.26.4, cv2 4.10.0**;
   `test_vision.py` mit dieser Laufzeit: **9/9 Tests bestanden** (Exit 0).
-- Zweiter Start bei laufendem Server: 0,0 s, kein zweiter Serverprozess.
-- Fallback: 3012 belegt (und 3013 durch einen fremden Vorschau-Server
-  belegt) → Server bindet **3014**, `/` 200.
-- `FlightBull.sh` aus einem anderen Verzeichnis gestartet → Server auf 3021,
-  `/` 200.
-- `FlightBull.desktop`: `Exec=`-Zeile nach Desktop-Entry-Regeln geparst und
-  ausgeführt → Server auf 3012, `/api/info` 200.
+- Eingebettetes `payload.tar.gz` enthält `web/` und `app.py` byte-gleich zum
+  Stand 4.13 (kein 4.10/4.12-Rest).
+- Zweiter Start bei laufendem Server: 0,004 s, kein zweiter Serverprozess.
+- `FlightBull.sh` aus einem anderen Verzeichnis gestartet → Server auf 3121,
+  `/api/info` 200 mit Version 4.13.
 - Größen: `FlightBull` 87.789.728 B, `FlightBull.sh` 213 B,
-  `FlightBull.desktop` 236 B; Paket 83.191.137 B.
+  `FlightBull.desktop` 236 B; Paket 83.197.310 B.
 - **Nicht getestet:** echter Dateimanager-Doppelklick (die Cloud-Umgebung hat
   keine grafische Sitzung), Browserfenster (`FLIGHTBULL_NO_BROWSER=1`),
   echte Webcam/Kamera-Berechtigung im Browser, Handy-Zugriff im WLAN,
   Firewall-Dialog, andere Distributionen/ältere glibc, ARM-Linux,
   Bildschirm mit Wayland/X11.
 
-**macOS (4.12, nicht getestet):** Kein Mac vorhanden. Geprüft nur: Go-Launcher
+**macOS (4.13, nicht getestet):** Kein Mac vorhanden. Geprüft nur: Go-Launcher
 lässt sich unter Linux für `darwin/arm64` und `darwin/amd64` übersetzen
 (Mach-O 64-bit, PIE); `bash -n pc/build_macos.command` OK; Info.plist-Vorlage
-enthält `NSCameraUsageDescription`, `CFBundleExecutable`, Version 4.12. Der
+enthält `NSCameraUsageDescription`, `CFBundleExecutable`, Version 4.13. Der
 Rest (Bau auf dem Mac, `.app`, Ad-hoc-Signatur, Gatekeeper, Start, Kamera)
 ist offen.
 
@@ -267,5 +270,7 @@ ist offen.
    (Rechtsklick → Öffnen, Start, Kamera-Scanner, `daten/` neben der App),
    ins Repo unter `app/pc/` legen und in der Landing Page verlinken. Das ZIP
    sollte unter GitHubs 100-MB-Grenze bleiben (Payload wie Linux ca. 80 MB).
-3. Windows-Exe (4.10) und Android-APK/AAB (4.11, vc33) sind unverändert;
-   `app/web/` wurde nicht geändert, deshalb kein neuer Android-Build.
+3. Android-APK/AAB (4.13, vc34) sind unverändert; `app/web/` wurde in dieser
+   Runde nicht geändert, deshalb kein neuer Android-Build. Die PC-Pakete
+   (Windows/Linux) sind auf 4.13 neu gebaut; die Landing Page nennt noch den
+alten Stand und wird im nächsten Schritt angepasst.
