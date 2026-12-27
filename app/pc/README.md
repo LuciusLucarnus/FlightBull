@@ -270,7 +270,14 @@ ist offen.
    (Rechtsklick → Öffnen, Start, Kamera-Scanner, `daten/` neben der App),
    ins Repo unter `app/pc/` legen und in der Landing Page verlinken. Das ZIP
    sollte unter GitHubs 100-MB-Grenze bleiben (Payload wie Linux ca. 80 MB).
-3. Android-APK/AAB (4.13, vc34) sind unverändert; `app/web/` wurde in dieser
-   Runde nicht geändert, deshalb kein neuer Android-Build. Die PC-Pakete
-   (Windows/Linux) sind auf 4.13 neu gebaut; die Landing Page nennt noch den
-alten Stand und wird im nächsten Schritt angepasst.
+3. Die Android-Pakete sind inzwischen 4.14 (vc35): `app/FlightBull.apk`
+   561.251 Bytes, SHA-256
+   `08516ccc24580da7ba38799c2e029589ddb3f34b1653d1941c8d4ba1a2d846d7`;
+   `app/FlightBull.aab` 549.546 Bytes, SHA-256
+   `24f8f756450cce3aea030770024f28e8e0204ea1d157acc7fef96673e541ce73`;
+   `app/FlightBull.apk.idsig` 13.746 Bytes, SHA-256
+   `7099226c7edbe5329948360a658ab7d8114f1cd8da07821da1e34185bb15f8ea`
+   (Zertifikat-SHA-256 `ba698b5989e75bcbfceb88d5ae237c44c52a7a274381a31b2faf83ba27d1ea0d`).
+   Die PC-Pakete (Windows/Linux) sind weiter 4.13 mit Web-Stand 4.13; ein
+   Neubau auf den Web-Stand 4.14 steht aus, ebenso die Anpassung der Landing
+   Page an die Android-Pakete 4.14.
