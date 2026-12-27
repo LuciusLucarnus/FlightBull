@@ -4893,13 +4893,65 @@
     body[data-theme="flightbull"] .fb-saison-tabelle-karte { padding: 10px 6px; }
   }
 </style>
-</head>
+<style id="flightbull-4-17">
+  /* ---------- Runde 4.17: K.o.-Turnier für Freunde ---------- */
+  body[data-theme="flightbull"] .fb-pokal-form-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  body[data-theme="flightbull"] .fb-pokal-form-knoepfe .knopf { min-height: 46px; }
+  body[data-theme="flightbull"] .fb-pokal-form .fb-pokal-block { margin-top: 14px; }
+  body[data-theme="flightbull"] .fb-pokal-form .fb-pokal-block > .label { display: block; margin-bottom: 2px; font-family: var(--fb-cond); font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-pokal-seg-voll { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; margin-top: 6px; min-width: 0; }
+  body[data-theme="flightbull"] .fb-pokal-seg-voll .seg { min-height: 46px; padding: 8px 4px; font-size: 16px; letter-spacing: .03em; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-pokal-seg-voll.fb-pokal-seg-zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-theme="flightbull"] .fb-pokal-form .fb-pokal-gewaehlt { margin-bottom: 10px; }
+  body[data-theme="flightbull"] .fb-pokal-form .fb-pokal-gewaehlt .chip { display: inline-flex; align-items: center; gap: 6px; }
+  body[data-theme="flightbull"] .fb-pokal-chip-bot { font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rot); }
+  body[data-theme="flightbull"] .fb-pokal .chip[disabled] { opacity: .45; cursor: not-allowed; }
+  body[data-theme="flightbull"] .fb-pokal-fragebox { display: flex; flex-direction: column; gap: 10px; margin: 0 0 12px; padding: 14px; background: #101113; border: 1px solid var(--rot); border-left: 4px solid var(--rot); }
+  body[data-theme="flightbull"] .fb-pokal-fragebox p { margin: 0; font-family: var(--fb-body); font-size: 15px; line-height: 1.4; color: var(--text); }
+  body[data-theme="flightbull"] .fb-pokal-frage-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+  body[data-theme="flightbull"] .fb-pokal-frage-knoepfe .knopf { min-height: 46px; flex: 1 1 auto; }
+  body[data-theme="flightbull"] .fb-pokal-sieger-text { margin: 6px 0 8px; font-family: var(--fb-body); font-size: 16px; color: var(--text); }
+  body[data-theme="flightbull"] .fb-pokal-sieger-text b { font-family: var(--fb-cond); font-size: 22px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-pokal-runde { margin: 0 0 16px; }
+  body[data-theme="flightbull"] .fb-pokal-runde-titel { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+  body[data-theme="flightbull"] .fb-pokal-runde-nr { font-family: var(--fb-cond); font-size: 22px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--text); }
+  body[data-theme="flightbull"] .fb-pokal-runde-anz { font-family: var(--fb-body); font-size: 13px; color: var(--leiser); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-pokal-paare { display: flex; flex-direction: column; gap: 10px; }
+  body[data-theme="flightbull"] .fb-pokal-paar { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 12px 14px; background: #101113; border: 1px solid var(--linie); border-left: 3px solid var(--linie2); border-radius: 4px; box-sizing: border-box; }
+  body[data-theme="flightbull"] .fb-pokal-paar-fertig { border-left-color: var(--rot); }
+  body[data-theme="flightbull"] .fb-pokal-paar-zeilen { display: flex; flex-direction: column; gap: 6px; }
+  body[data-theme="flightbull"] .fb-pokal-zeile { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
+  body[data-theme="flightbull"] .fb-pokal-name { display: flex; align-items: center; gap: 8px; min-width: 0; font-family: var(--fb-body); font-size: 19px; font-weight: 600; line-height: 1.25; color: #b9bbc1; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-pokal-gewinner .fb-pokal-name { color: #ffffff; font-weight: 800; }
+  body[data-theme="flightbull"] .fb-pokal-legs { flex: 0 0 auto; min-width: 28px; text-align: right; font-family: var(--fb-cond); font-size: 28px; font-weight: 800; line-height: 1; color: #8e9096; }
+  body[data-theme="flightbull"] .fb-pokal-gewinner .fb-pokal-legs { color: var(--text); }
+  body[data-theme="flightbull"] .fb-pokal-offen { color: var(--leiser); font-style: italic; font-weight: 500; font-size: 16px; }
+  body[data-theme="flightbull"] .fb-pokal-bot-tag { flex: 0 0 auto; padding: 1px 6px; font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--rot); border: 1px solid rgba(230,62,74,.55); border-radius: 3px; line-height: 1.4; }
+  body[data-theme="flightbull"] .fb-pokal-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--linie); font-family: var(--fb-body); font-size: 13px; line-height: 1.35; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-pokal-fertig .fb-pokal-weiter { font-family: var(--fb-cond); font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rot); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-pokal-wartet { color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-pokal-spielen { min-height: 46px; min-width: 128px; padding: 10px 20px; font-family: var(--fb-cond); font-size: 18px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-pokal-beste-karte h2 { margin: 0 0 4px; }
+  body[data-theme="flightbull"] .fb-pokal-beste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  body[data-theme="flightbull"] .fb-pokal-beste-kachel { padding: 10px 12px; background: #0d0e10; border: 1px solid var(--linie); min-width: 0; }
+  body[data-theme="flightbull"] .fb-pokal-beste-kachel small { display: block; font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-pokal-beste-kachel b { display: block; font-family: var(--fb-cond); font-size: 26px; font-weight: 800; line-height: 1.1; }
+  body[data-theme="flightbull"] .fb-pokal-beste-kachel span { display: block; font-family: var(--fb-body); font-size: 13px; color: var(--leise); overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-pokal-bot-liste { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; max-height: 52vh; overflow-y: auto; }
+  body[data-theme="flightbull"] .fb-pokal-bot-gruppe { margin: 6px 0 0; font-family: var(--fb-cond); font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-pokal-bot-zeile { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 56px; padding: 9px 14px; text-align: left; background: #121316; border: 1px solid var(--linie2); border-radius: 8px; color: var(--text); cursor: pointer; }
+  body[data-theme="flightbull"] .fb-pokal-bot-zeile:hover { border-color: var(--rot); background: #15161a; }
+  body[data-theme="flightbull"] .fb-pokal-bot-name { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; line-height: 1.1; }
+  body[data-theme="flightbull"] .fb-pokal-bot-sub { font-family: var(--fb-body); font-size: 13px; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-pokal-bild-vorschau { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--linie2); }
+  body[data-theme="flightbull"] .fb-pokal-bracket .fb-pokal-bracket-hinweis { margin: 0 0 12px; }
+</style>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.15</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.17</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>

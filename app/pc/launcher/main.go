@@ -95,7 +95,7 @@ func ensureRuntime() (string, error) {
 	if err := os.MkdirAll(parent, 0o755); err != nil {
 		return "", err
 	}
-	runtimeDir := filepath.Join(parent, "runtime-4.15-"+hash[:12])
+	runtimeDir := filepath.Join(parent, "runtime-4.17-"+hash[:12])
 	pyw := filepath.Join(runtimeDir, "pythonw.exe")
 	if st, err := os.Stat(pyw); err == nil && !st.IsDir() {
 		return runtimeDir, nil

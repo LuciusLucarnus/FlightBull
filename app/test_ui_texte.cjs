@@ -46,13 +46,13 @@ function mit(text, muster, label) {
   assert.ok(text.includes(muster), (label || "Text") + " fehlt: " + muster);
 }
 
-test("Version 4.15 und versionCode 36 sind überall gesetzt", function () {
-  mit(ui, 'const VERSION = "4.15";', "ui.js");
-  mit(lokal, 'const VERSION = "4.15";', "lokal.js");
-  mit(index, 'id="markeVersion">V 4.15<', "index.html");
-  mit(sw, 'const CACHE = "flightbull-shell-4.15.0";', "sw.js");
-  mit(appPy, 'VERSION = "4.15"', "app.py");
-  mit(bauen, 'VERSION_NAME="4.15"\nVERSION_CODE=36', "bauen.sh");
+test("Version 4.17 und versionCode 37 sind überall gesetzt", function () {
+  mit(ui, 'const VERSION = "4.17";', "ui.js");
+  mit(lokal, 'const VERSION = "4.17";', "lokal.js");
+  mit(index, 'id="markeVersion">V 4.17<', "index.html");
+  mit(sw, 'const CACHE = "flightbull-shell-4.17.0";', "sw.js");
+  mit(appPy, 'VERSION = "4.17"', "app.py");
+  mit(bauen, 'VERSION_NAME="4.17"\nVERSION_CODE=37', "bauen.sh");
 });
 
 test("Online-Server wird nur über die zentrale Adresse gesteuert", function () {
@@ -318,7 +318,7 @@ test("Runde 4.15: Saison-Liga – Anlegen, Tabelle, Karte, ehrlich lokal", funct
   mit(teilen, "flightbull-saison-");
   mit(teilen, "bild-speichern");
   // Kein Online-Abgleich, keine Konten, kein Wett-/Coin-Feature im Saison-Code
-  const saisonUi = ui.slice(ui.indexOf("Runde 4.15: Saison-Liga für Freunde"), ui.indexOf("Ergebnis-Karte (PNG zum Teilen)"));
+  const saisonUi = ui.slice(ui.indexOf("Runde 4.15: Saison-Liga für Freunde"), ui.indexOf("Runde 4.17: K.o.-Turnier für Freunde"));
   assert.ok(saisonUi.length > 20000, "Saison-UI-Block gefunden");
   ["fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "/api/", "supabase", "onlineRoom", "online-raum"].forEach(function (wort) {
     assert.strictEqual(saisonUi.indexOf(wort), -1, "Saison-Code enthält keinen Online-Aufruf (" + wort + ")");
@@ -339,6 +339,134 @@ test("Runde 4.15: Saison-Liga – Anlegen, Tabelle, Karte, ehrlich lokal", funct
   mit(logik, "SAISON_PUNKTE_UNENTSCHIEDEN = 1");
   mit(logik, "SAISON_ANZAHL_MAX = 20");
 });
+
+test("Runde 4.17: K.o.-Turnier – Auslosung, Bracket, Bot-Duell, Karte, ehrlich lokal", function () {
+  mit(index, '<style id="flightbull-4-17">');
+  mit(index, ".fb-pokal-paar { display: flex; flex-direction: column;");
+  mit(index, "body[data-theme=\"flightbull\"] .fb-pokal-paare { display: flex; flex-direction: column;");
+  mit(index, ".fb-pokal-spielen { min-height: 46px; min-width: 128px;");
+  mit(index, ".fb-pokal-frage-knoepfe .knopf { min-height: 46px;");
+  mit(index, ".fb-pokal-bot-zeile { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 56px;");
+  const neu = holeFunktion(ui, "pokalNeuHtml");
+  mit(neu, 'id="pokalName"');
+  mit(neu, 'id="pokalNeuerName"');
+  mit(neu, 'data-aktion="pokal-groesse"');
+  mit(neu, 'data-aktion="pokal-bestof"');
+  mit(neu, 'data-aktion="pokal-teilnehmer"');
+  mit(neu, 'data-aktion="pokal-teilnehmer-weg"');
+  mit(neu, 'data-aktion="pokal-name-add"');
+  mit(neu, 'data-aktion="pokal-bot-modal"');
+  mit(neu, "Bot hinzufügen");
+  mit(neu, 'data-aktion="pokal-anlegen"');
+  mit(neu, "Auslosen &amp; starten");
+  mit(neu, '[4, 8].map');
+  mit(neu, '[1, 3, 5].map');
+  mit(neu, "' Spieler</button>'");
+  mit(neu, "Best of ' + w + '</button>'");
+  mit(neu, "501 mit Double-Out");
+  mit(neu, "Hintergrund");
+  const botModal = holeFunktion(ui, "pokalBotModalOeffnen");
+  mit(botModal, "L.botReihe()");
+  mit(botModal, "L.proBots()");
+  mit(botModal, "Hausmarken");
+  mit(botModal, "Profi-Bots");
+  mit(botModal, "Elo ");
+  mit(botModal, 'data-aktion="pokal-bot-wahl"');
+  const detail = holeFunktion(ui, "pokalDetailHtml");
+  mit(detail, "Bracket");
+  mit(detail, "Turniersieger");
+  mit(detail, "Beste Zahlen");
+  mit(detail, 'data-aktion="pokal-karte"');
+  mit(detail, "Turnier-Karte teilen");
+  mit(detail, 'data-aktion="pokal-loeschen"');
+  mit(detail, "Turnier beendet – noch nicht gespeichert");
+  mit(detail, "Turnier speichern");
+  mit(detail, "Nicht speichern");
+  mit(detail, "kein Online-Abgleich, keine Konten, kein Wett-/Coin-Feature");
+  const paar = holeFunktion(ui, "pokalPaarHtml");
+  mit(paar, "L.pokalMatchBereit(m)");
+  mit(paar, 'data-aktion="pokal-spielen"');
+  mit(paar, "Spielen");
+  mit(paar, "Bot-Duell");
+  mit(paar, "Wartet auf Sieger");
+  mit(paar, "weiter →");
+  const bracket = holeFunktion(ui, "pokalBracketHtml");
+  mit(bracket, "L.pokalRundenName");
+  mit(bracket, "fb-pokal-paare");
+  const frage = holeFunktion(ui, "pokalSpeichernFragen");
+  mit(frage, "Soll das Turnier gespeichert werden?");
+  mit(frage, 'data-aktion="pokal-speichern"');
+  mit(frage, 'data-aktion="pokal-karte"');
+  mit(frage, 'data-aktion="pokal-verwerfen"');
+  mit(frage, "keine Konten, keine Online-Turniere, kein Wett-/Coin-Feature");
+  const bots = holeFunktion(ui, "pokalBotsSpielen");
+  mit(bots, "L.pokalOffeneBots");
+  mit(bots, "L.pokalBotMatch");
+  mit(bots, "pokalSpeichernFragen");
+  const starten = holeFunktion(ui, "pokalMatchStarten");
+  mit(starten, "L.pokalMatchSpiel");
+  mit(starten, "spiel.pokal =");
+  mit(starten, "L.pokalSpielMerken");
+  const liste = holeFunktion(ui, "pokalListeHtml");
+  mit(liste, "Alles bleibt lokal: keine Konten, keine Online-Turniere, kein Wett- oder Coin-Feature.");
+  mit(liste, 'data-aktion="pokal-neu"');
+  mit(liste, 'data-aktion="pokal-detail"');
+  mit(liste, "Neues Turnier auslosen");
+  // Karte im vorhandenen Teilen-Muster
+  const bild = holeFunktion(ui, "pokalBildZeichnen");
+  mit(bild, "c.width = 1080; c.height = 1350;");
+  mit(bild, "FLIGHTBULL K.O.-TURNIER");
+  mit(bild, "TURNIERSIEGER");
+  mit(bild, "BRACKET");
+  mit(bild, "BESTE ZAHLEN");
+  mit(bild, "Bester Schnitt");
+  mit(bild, "Meiste 180er");
+  mit(bild, "Höchstes Finish");
+  mit(bild, "Meiste Legs");
+  mit(bild, "FLIGHTBULL · DART SCORER");
+  mit(bild, "L.pokalRundenName");
+  const teilen = holeFunktion(ui, "pokalTeilen");
+  mit(teilen, "pokalBildZeichnen");
+  mit(teilen, "teileBildBlob");
+  mit(teilen, "navigator.share");
+  mit(teilen, "flightbull-pokal-");
+  mit(teilen, "bild-speichern");
+  // Kein Online-Abgleich, keine Konten, kein Wett-/Coin-Feature im Pokal-Code
+  const pokalUi = ui.slice(ui.indexOf("Runde 4.17: K.o.-Turnier für Freunde"), ui.indexOf("Ergebnis-Karte (PNG zum Teilen)"));
+  assert.ok(pokalUi.length > 20000, "Pokal-UI-Block gefunden");
+  ["fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "/api/", "supabase", "onlineRoom", "online-raum", "S.online", "L.online", "localStorage", "sessionStorage", "wetten", "guthaben", "einsatz", "kauf"].forEach(function (wort) {
+    assert.strictEqual(pokalUi.indexOf(wort), -1, "Pokal-Code enthält keinen Online-/Wett-Aufruf (" + wort + ")");
+  });
+  // Home-Einstieg und Anbindung ans laufende Spiel
+  const home = holeFunktion(ui, "startHomeHtml");
+  mit(home, 'data-aktion="pokal-oeffnen"');
+  mit(home, "K.o.-Turnier");
+  assert.ok(home.indexOf("pokal-oeffnen") < home.indexOf("saison-oeffnen"), "K.o.-Turnier steht vor Saison-Liga");
+  assert.ok(home.indexOf("pokal-oeffnen") < home.indexOf("online-oeffnen"), "K.o.-Turnier steht vor Online");
+  const startHtmlFn = holeFunktion(ui, "startHtml");
+  mit(startHtmlFn, 'if (S.startAnsicht === "pokal") return pokalHtml();');
+  const archiv = holeFunktion(ui, "spielBeendenArchivieren");
+  mit(archiv, "L.pokalAusSpiel(S.daten.pokale[pi], spiel.pokal.matchId, spiel)");
+  const abschluss = holeFunktion(ui, "spielAbschliessen");
+  mit(abschluss, "pokalBotsSpielen(pokalRef.id)");
+  mit(abschluss, 'S.startAnsicht = pokalRef ? "pokal" : "home";');
+  const abbrechen = holeFunktion(ui, "spielAbbrechen");
+  mit(abbrechen, "L.pokalSpielMerken(S.daten.pokale[pi], spiel.pokal.matchId, null)");
+  mit(abbrechen, 'S.startAnsicht = pokalAbbr ? "pokal" : "home";');
+  mit(ui, 'if (a === "sieg-pokal") { spielAbschliessen(false);');
+  mit(ui, "daten.pokale = L.normalisierePokale(daten.pokale);");
+  mit(ui, "L.pokalErstellen(");
+  mit(ui, "L.pokalFortschritt(");
+  mit(ui, "L.pokalBeste(");
+  mit(ui, "L.pokalTeilnehmer(");
+  // Logik-Exporte und Regeln
+  ["POKAL_GROESSEN = [4, 8]", "POKAL_BEST_OF = [1, 3, 5]", "POKAL_ANZAHL_MAX = 20"].forEach(function (x) { mit(logik, x); });
+  ["pokalErstellen", "pokalSpielplan", "normalisierePokale", "pokalErgebnis", "pokalAusSpiel", "pokalMatchSpiel", "pokalBotMatch", "pokalSpielMerken", "pokalOffeneBots", "pokalFortschritt", "pokalBeste", "pokalRundenName", "pokalTeilnehmer", "pokalMatch", "pokalMatchBereit"].forEach(function (name) { mit(logik, name + ": " + name); });
+  mit(logik, "Mindestens ein Mensch muss mitspielen.");
+  mit(logik, "Ein K.o.-Turnier geht mit 4 oder 8 Teilnehmern.");
+  mit(logik, "Bitte Best of 1, 3 oder 5 Legs wählen.");
+});
+
 
 if (fehler) {
   console.error("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " grün.");

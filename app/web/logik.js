@@ -6110,6 +6110,393 @@
     return beste;
   }
 
+  /* ---------- Runde 4.17: K.o.-Turnier für Freunde ---------- */
+
+  const POKAL_GROESSEN = [4, 8];
+  const POKAL_BEST_OF = [1, 3, 5];
+  const POKAL_ANZAHL_MAX = 20;
+
+  function pokalNameSauber(v) {
+    return String(v == null ? "" : v).trim().replace(/\s+/g, " ").slice(0, 40);
+  }
+
+  function pokalTeilnehmerSauber(liste) {
+    const out = [];
+    (Array.isArray(liste) ? liste : []).forEach(function (roh) {
+      const e = typeof roh === "string" ? { name: roh } : (roh || {});
+      const name = String(e.name || "").trim().replace(/\s+/g, " ").slice(0, 24);
+      if (!name || out.some(function (x) { return x.name === name; })) return;
+      const info = botInfo(name);
+      const bot = e.bot != null ? !!e.bot : !!info;
+      if (bot) out.push({ name: name, bot: true, stufe: info ? info.stufe : 2 });
+      else out.push({ name: name, bot: false, stufe: 0 });
+    });
+    return out;
+  }
+
+  function pokalRunden(anzahl) {
+    return Number(anzahl) === 8 ? ["Viertelfinale", "Halbfinale", "Finale"] : ["Halbfinale", "Finale"];
+  }
+
+  function pokalRundenName(pokal, runde) {
+    const namen = pokalRunden(pokal && Number(pokal.groesse) === 8 ? 8 : 4);
+    return namen[runde] || ("Runde " + (Number(runde) + 1));
+  }
+
+  function pokalMischen(liste, rng) {
+    const zufall = typeof rng === "function" ? rng : Math.random;
+    const a = liste.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const r = Number(zufall());
+      const j = Math.min(i, Math.max(0, Math.floor((isFinite(r) ? r : 0) * (i + 1))));
+      const t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function pokalSpielplan(teilnehmer, rng) {
+    const liste = Array.isArray(teilnehmer) ? teilnehmer.filter(function (t) { return t && t.name; }) : [];
+    const n = liste.length;
+    if (n !== 4 && n !== 8) throw new Error("Ein K.o.-Turnier geht mit 4 oder 8 Teilnehmern.");
+    const reihenfolge = pokalMischen(liste, rng);
+    const runden = Math.log2(n);
+    const matches = [];
+    for (let r = 0; r < runden; r++) {
+      const anzahl = n / Math.pow(2, r + 1);
+      for (let pos = 0; pos < anzahl; pos++) {
+        matches.push({ id: "p" + r + "-" + pos, runde: r, position: pos, a: null, b: null, legsA: 0, legsB: 0, sieger: null, ergebnis: null, spielId: null });
+      }
+    }
+    for (let pos = 0; pos < n / 2; pos++) {
+      const m = matches.find(function (x) { return x.runde === 0 && x.position === pos; });
+      m.a = reihenfolge[pos * 2].name;
+      m.b = reihenfolge[pos * 2 + 1].name;
+    }
+    return matches;
+  }
+
+  function pokalWeiter(pokal) {
+    const ms = Array.isArray(pokal.matches) ? pokal.matches : [];
+    if (!ms.length) return pokal;
+    const runden = Math.max.apply(null, ms.map(function (m) { return m.runde; })) + 1;
+    for (let r = 0; r < runden; r++) {
+      const reihe = ms.filter(function (m) { return m.runde === r; }).sort(function (a, b) { return a.position - b.position; });
+      reihe.forEach(function (m) {
+        if (!m.sieger) return;
+        if (r === runden - 1) { pokal.sieger = m.sieger; pokal.fertig = true; return; }
+        const ziel = ms.find(function (x) { return x.runde === r + 1 && x.position === Math.floor(m.position / 2); });
+        if (!ziel) return;
+        if (m.position % 2 === 0) { if (!ziel.a) ziel.a = m.sieger; }
+        else if (!ziel.b) ziel.b = m.sieger;
+      });
+    }
+    if (!pokal.sieger) { pokal.sieger = null; pokal.fertig = false; }
+    return pokal;
+  }
+
+  function pokalErstellen(o) {
+    o = o || {};
+    const groesse = Number(o.groesse) === 8 ? 8 : (Number(o.groesse) === 4 ? 4 : 0);
+    if (!groesse) throw new Error("Ein K.o.-Turnier geht mit 4 oder 8 Teilnehmern.");
+    const bestOf = [1, 3, 5].indexOf(Number(o.bestOf)) >= 0 ? Number(o.bestOf) : 0;
+    if (!bestOf) throw new Error("Bitte Best of 1, 3 oder 5 Legs wählen.");
+    const teilnehmer = pokalTeilnehmerSauber(o.teilnehmer);
+    if (teilnehmer.length !== groesse) throw new Error("Bitte genau " + groesse + " Teilnehmer auswählen (jeder nur einmal).");
+    if (!teilnehmer.some(function (t) { return !t.bot; })) throw new Error("Mindestens ein Mensch muss mitspielen.");
+    const name = pokalNameSauber(o.name) || "K.o.-Turnier";
+    return {
+      id: neueId("pk"),
+      name: name,
+      groesse: groesse,
+      bestOf: bestOf,
+      startwert: 501,
+      doubleOut: true,
+      teilnehmer: teilnehmer,
+      matches: pokalSpielplan(teilnehmer, o.rng),
+      sieger: null,
+      fertig: false,
+      gespeichert: false,
+      erstellt: jetzt(),
+      beendet: null
+    };
+  }
+
+  function pokalTeilnehmer(pokal, name) {
+    return (pokal && Array.isArray(pokal.teilnehmer) ? pokal.teilnehmer : []).find(function (t) { return t && t.name === name; }) || null;
+  }
+
+  function pokalMatch(pokal, id) {
+    return (pokal && Array.isArray(pokal.matches) ? pokal.matches : []).find(function (m) { return m && m.id === id; }) || null;
+  }
+
+  function pokalMatchBereit(m) {
+    return !!(m && m.a && m.b && !m.sieger && !m.ergebnis);
+  }
+
+  function pokalWertSauber(w) {
+    if (!w || typeof w !== "object") return null;
+    let schnitt = null;
+    if (w.schnitt != null && w.schnitt !== "") {
+      const n = Number(w.schnitt);
+      if (isFinite(n) && n >= 0 && n <= 180) schnitt = Math.round(n * 100) / 100;
+    }
+    return {
+      legs: saisonZahlWert(w.legs, 30),
+      schnitt: schnitt,
+      genau180: saisonZahlWert(w.genau180, 99),
+      hoechstesFinish: saisonZahlWert(w.hoechstesFinish, 180)
+    };
+  }
+
+  function pokalWertAusSpieler(p) {
+    const st = (p && p.stats) || {};
+    const darts = Math.max(0, Math.floor(Number(st.darts) || 0));
+    const punkte = Math.max(0, Number(st.punkte) || 0);
+    return {
+      legs: saisonZahlWert(p && p.legs, 30),
+      schnitt: darts > 0 ? Math.round((punkte * 3 / darts) * 100) / 100 : null,
+      genau180: saisonZahlWert(st.genau180, 99),
+      hoechstesFinish: saisonZahlWert(st.hoechstesFinish, 180)
+    };
+  }
+
+  function pokalErgebnis(pokal, matchId, o) {
+    if (!pokal || typeof pokal !== "object" || !Array.isArray(pokal.matches)) return null;
+    const m = pokalMatch(pokal, matchId);
+    if (!pokalMatchBereit(m)) return null;
+    o = o || {};
+    const a = pokalWertSauber(o.a), b = pokalWertSauber(o.b);
+    if (!a || !b) return null;
+    const ziel = Math.ceil(Number(pokal.bestOf || 1) / 2);
+    const hoch = Math.max(a.legs, b.legs), tief = Math.min(a.legs, b.legs);
+    if (hoch < ziel || tief >= ziel || hoch === tief || hoch > 30) return null;
+    const kopie = klon(pokal);
+    const mm = pokalMatch(kopie, matchId);
+    mm.legsA = a.legs; mm.legsB = b.legs;
+    mm.sieger = a.legs > b.legs ? mm.a : mm.b;
+    mm.ergebnis = {
+      a: a, b: b,
+      spielId: typeof o.spielId === "string" && o.spielId ? o.spielId : null,
+      quelle: o.quelle === "simulation" ? "simulation" : "spiel",
+      beendet: typeof o.beendet === "string" && o.beendet ? o.beendet : jetzt()
+    };
+    mm.spielId = mm.ergebnis.spielId;
+    pokalWeiter(kopie);
+    if (kopie.fertig && !kopie.beendet) kopie.beendet = mm.ergebnis.beendet;
+    return kopie;
+  }
+
+  function pokalAusSpiel(pokal, matchId, spiel, quelle) {
+    if (!pokal || !spiel || spiel.modus !== "x01" || spiel.sieger == null) return null;
+    const m = pokalMatch(pokal, matchId);
+    if (!pokalMatchBereit(m)) return null;
+    const sp = Array.isArray(spiel.spieler) ? spiel.spieler : [];
+    if (sp.length !== 2) return null;
+    const n0 = sp[0] && sp[0].name, n1 = sp[1] && sp[1].name;
+    const aIst0 = n0 === m.a && n1 === m.b;
+    const aIst1 = n0 === m.b && n1 === m.a;
+    if (!aIst0 && !aIst1) return null;
+    const wA = pokalWertAusSpieler(sp[aIst0 ? 0 : 1]);
+    const wB = pokalWertAusSpieler(sp[aIst0 ? 1 : 0]);
+    return pokalErgebnis(pokal, matchId, { a: wA, b: wB, spielId: spiel.id || null, quelle: quelle === "simulation" ? "simulation" : "spiel", beendet: spiel.beendet || jetzt() });
+  }
+
+  function pokalMatchSpiel(pokal, matchId) {
+    if (!pokal) return null;
+    const m = pokalMatch(pokal, matchId);
+    if (!pokalMatchBereit(m)) return null;
+    const ta = pokalTeilnehmer(pokal, m.a), tb = pokalTeilnehmer(pokal, m.b);
+    if (!ta || !tb) return null;
+    return neuesSpiel({
+      modus: "x01",
+      spieler: [
+        { name: ta.name, bot: ta.bot, stufe: ta.bot ? (ta.stufe || 2) : 0 },
+        { name: tb.name, bot: tb.bot, stufe: tb.bot ? (tb.stufe || 2) : 0 }
+      ],
+      start: Number(pokal.startwert) === 301 ? 301 : 501,
+      doubleOut: pokal.doubleOut !== false,
+      doubleIn: false,
+      legs: Math.ceil(Number(pokal.bestOf || 1) / 2),
+      elo: true,
+      wurfbild: false
+    });
+  }
+
+  function pokalBotMatch(pokal, matchId, rng) {
+    const m = pokalMatch(pokal, matchId);
+    if (!pokalMatchBereit(m)) return null;
+    const ta = pokalTeilnehmer(pokal, m.a), tb = pokalTeilnehmer(pokal, m.b);
+    if (!ta || !tb || !ta.bot || !tb.bot) return null;
+    let spiel = pokalMatchSpiel(pokal, matchId);
+    if (!spiel) return null;
+    const zufall = typeof rng === "function" ? rng : Math.random;
+    let schutz = 0;
+    while (spiel.sieger == null && schutz < 60000) {
+      const r = wurf(spiel, botWurf(spiel, zufall));
+      spiel = r.spiel;
+      schutz += 1;
+    }
+    if (spiel.sieger == null) return null;
+    const neu = pokalAusSpiel(pokal, matchId, spiel, "simulation");
+    if (!neu) return null;
+    return { pokal: neu, spiel: spiel };
+  }
+
+  function pokalSpielMerken(pokal, matchId, spielId) {
+    if (!pokal || typeof pokal !== "object") return null;
+    const kopie = klon(pokal);
+    const m = pokalMatch(kopie, matchId);
+    if (!m || m.sieger) return null;
+    m.spielId = typeof spielId === "string" && spielId ? spielId : null;
+    return kopie;
+  }
+
+  function pokalOffeneBots(pokal) {
+    return (pokal && Array.isArray(pokal.matches) ? pokal.matches : []).filter(function (m) {
+      if (!pokalMatchBereit(m)) return false;
+      const ta = pokalTeilnehmer(pokal, m.a), tb = pokalTeilnehmer(pokal, m.b);
+      return !!(ta && tb && ta.bot && tb.bot);
+    }).map(function (m) { return m.id; });
+  }
+
+  function pokalFortschritt(pokal) {
+    const ms = pokal && Array.isArray(pokal.matches) ? pokal.matches : [];
+    const gesamt = ms.length;
+    const gespielt = ms.filter(function (m) { return !!(m && m.sieger); }).length;
+    let runde = -1;
+    if (!(pokal && pokal.fertig)) {
+      for (let r = 0; r < 4; r++) {
+        if (ms.some(function (m) { return m.runde === r && !m.sieger; })) { runde = r; break; }
+      }
+    }
+    return {
+      gesamt: gesamt,
+      gespielt: gespielt,
+      offen: gesamt - gespielt,
+      fertig: !!(pokal && pokal.fertig),
+      runde: runde,
+      rundeText: runde >= 0 ? pokalRundenName(pokal, runde) : "",
+      sieger: pokal && pokal.sieger ? pokal.sieger : null
+    };
+  }
+
+  function pokalBeste(pokal) {
+    const werte = [];
+    (pokal && Array.isArray(pokal.matches) ? pokal.matches : []).forEach(function (m) {
+      if (!m || !m.ergebnis) return;
+      [["a", m.a], ["b", m.b]].forEach(function (s) {
+        const w = m.ergebnis[s[0]];
+        if (w) werte.push({ name: s[1], wert: w });
+      });
+    });
+    function bester(feld, positiv) {
+      let b = null;
+      werte.forEach(function (x) {
+        const v = x.wert[feld];
+        if (v == null || !isFinite(v)) return;
+        if (positiv && !(v > 0)) return;
+        if (!b || v > b.wert) b = { name: x.name, wert: v };
+      });
+      return b;
+    }
+    return {
+      schnitt: bester("schnitt", true),
+      max180: bester("genau180", true),
+      finish: bester("hoechstesFinish", true),
+      legs: bester("legs", false)
+    };
+  }
+
+  function normalisierePokale(liste) {
+    const out = [];
+    const ids = {};
+    (Array.isArray(liste) ? liste : []).forEach(function (roh) {
+      if (!roh || typeof roh !== "object") return;
+      const groesse = Number(roh.groesse) === 8 ? 8 : (Number(roh.groesse) === 4 ? 4 : 0);
+      if (!groesse) return;
+      const bestOf = [1, 3, 5].indexOf(Number(roh.bestOf)) >= 0 ? Number(roh.bestOf) : 1;
+      const teilnehmer = pokalTeilnehmerSauber(roh.teilnehmer).slice(0, groesse);
+      if (teilnehmer.length !== groesse) return;
+      const namen = teilnehmer.map(function (t) { return t.name; });
+      const runden = Math.log2(groesse);
+      const rohMatches = Array.isArray(roh.matches) ? roh.matches : [];
+      const matches = [];
+      for (let r = 0; r < runden; r++) {
+        const anzahl = groesse / Math.pow(2, r + 1);
+        for (let pos = 0; pos < anzahl; pos++) {
+          const id = "p" + r + "-" + pos;
+          const alt = rohMatches.find(function (x) { return x && x.id === id; }) || {};
+          matches.push({ id: id, runde: r, position: pos, a: null, b: null, legsA: 0, legsB: 0, sieger: null, ergebnis: null, spielId: null, _alt: alt });
+        }
+      }
+      // Erste Runde: gespeicherte Paarung übernehmen, sonst freie Namen der Reihe nach auffüllen.
+      const benutzt = {};
+      const erste = matches.filter(function (m) { return m.runde === 0; });
+      erste.forEach(function (m) {
+        const alt = m._alt;
+        ["a", "b"].forEach(function (seite) {
+          const n = alt && typeof alt[seite] === "string" ? alt[seite] : "";
+          if (n && namen.indexOf(n) >= 0 && !benutzt[n] && !(m.a === n || m.b === n)) { m[seite] = n; benutzt[n] = true; }
+        });
+      });
+      erste.forEach(function (m) {
+        ["a", "b"].forEach(function (seite) {
+          if (m[seite]) return;
+          const frei = namen.find(function (n) { return !benutzt[n]; });
+          if (frei) { m[seite] = frei; benutzt[frei] = true; }
+        });
+      });
+      const zwischen = { groesse: groesse, bestOf: bestOf, matches: matches };
+      matches.forEach(function (m) {
+        const alt = m._alt;
+        if (!alt || !alt.sieger || !alt.ergebnis) return;
+        const e = alt.ergebnis;
+        const a = pokalWertSauber(e.a), b = pokalWertSauber(e.b);
+        if (!a || !b) return;
+        const ziel = Math.ceil(bestOf / 2);
+        const hoch = Math.max(a.legs, b.legs), tief = Math.min(a.legs, b.legs);
+        if (hoch < ziel || tief >= ziel || hoch === tief) return;
+        if ((a.legs > b.legs ? m.a : m.b) !== alt.sieger) return;
+        if (alt.sieger !== m.a && alt.sieger !== m.b) return;
+        m.legsA = a.legs; m.legsB = b.legs;
+        m.sieger = alt.sieger;
+        m.ergebnis = {
+          a: a, b: b,
+          spielId: typeof e.spielId === "string" && e.spielId ? e.spielId : null,
+          quelle: e.quelle === "simulation" ? "simulation" : "spiel",
+          beendet: typeof e.beendet === "string" && e.beendet ? e.beendet : null
+        };
+        m.spielId = m.ergebnis.spielId;
+        const weiterZiel = matches.find(function (x) { return x.runde === m.runde + 1 && x.position === Math.floor(m.position / 2); });
+        if (weiterZiel) {
+          if (m.position % 2 === 0) weiterZiel.a = alt.sieger; else weiterZiel.b = alt.sieger;
+        }
+      });
+      matches.forEach(function (m) { delete m._alt; });
+      const kopie = {
+        id: typeof roh.id === "string" && roh.id && !ids[roh.id] ? roh.id : neueId("pk"),
+        name: pokalNameSauber(roh.name) || "K.o.-Turnier",
+        groesse: groesse,
+        bestOf: bestOf,
+        startwert: 501,
+        doubleOut: true,
+        teilnehmer: teilnehmer,
+        matches: matches,
+        sieger: null,
+        fertig: false,
+        gespeichert: roh.gespeichert === true,
+        erstellt: typeof roh.erstellt === "string" && roh.erstellt ? roh.erstellt : jetzt(),
+        beendet: null
+      };
+      pokalWeiter(kopie);
+      const finale = matches[matches.length - 1];
+      if (kopie.fertig && finale && finale.ergebnis) kopie.beendet = finale.ergebnis.beendet || null;
+      ids[kopie.id] = true;
+      out.push(kopie);
+    });
+    return out.slice(-POKAL_ANZAHL_MAX);
+  }
+
   return {
     SEGMENTE: SEGMENTE,
     CRICKET_ZAHLEN: CRICKET_ZAHLEN,
@@ -6318,6 +6705,24 @@
     saisonPartieLeeren: saisonPartieLeeren,
     saisonFortschritt: saisonFortschritt,
     saisonTabelle: saisonTabelle,
-    saisonBeste: saisonBeste
+    saisonBeste: saisonBeste,
+    POKAL_GROESSEN: POKAL_GROESSEN,
+    POKAL_BEST_OF: POKAL_BEST_OF,
+    POKAL_ANZAHL_MAX: POKAL_ANZAHL_MAX,
+    pokalErstellen: pokalErstellen,
+    pokalSpielplan: pokalSpielplan,
+    normalisierePokale: normalisierePokale,
+    pokalErgebnis: pokalErgebnis,
+    pokalAusSpiel: pokalAusSpiel,
+    pokalMatchSpiel: pokalMatchSpiel,
+    pokalBotMatch: pokalBotMatch,
+    pokalSpielMerken: pokalSpielMerken,
+    pokalOffeneBots: pokalOffeneBots,
+    pokalFortschritt: pokalFortschritt,
+    pokalBeste: pokalBeste,
+    pokalRundenName: pokalRundenName,
+    pokalTeilnehmer: pokalTeilnehmer,
+    pokalMatch: pokalMatch,
+    pokalMatchBereit: pokalMatchBereit
   };
 });

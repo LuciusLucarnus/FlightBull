@@ -4109,6 +4109,245 @@ test("Saison: Normalisierung, Leeren, Fortschritt und beste Zahlen", function ()
   eq(L.saisonFortschritt({ partien: [{ id: "sp1", ergebnis: { legsHeim: 1, legsGast: 0 } }] }).fertig, true);
 });
 
+// ---------- Runde 4.17: K.o.-Turnier ----------
+function rng416(seed) {
+  let s = seed >>> 0;
+  return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+test("4.16 K.o.-Turnier: Regeln, Auslosung 4/8, Best of 1/3/5", function () {
+  const bots = L.botReihe().slice(0, 3).map(function (b) { return b.name; });
+  // 4er: 2 Halbfinals + Finale
+  let p4 = L.pokalErstellen({ name: " Donnerstag ", groesse: 4, bestOf: 1, teilnehmer: ["Anna", "Ben", bots[0], bots[1]], rng: rng416(7) });
+  eq(p4.groesse, 4); eq(p4.bestOf, 1); eq(p4.name, "Donnerstag");
+  eq(p4.matches.length, 3);
+  eq(p4.matches.map(function (m) { return m.id; }).join(","), "p0-0,p0-1,p1-0");
+  eq(p4.fertig, false); eq(p4.gespeichert, false); eq(p4.sieger, null);
+  const erste4 = p4.matches.filter(function (m) { return m.runde === 0; });
+  const namen4 = [];
+  erste4.forEach(function (m) { namen4.push(m.a, m.b); });
+  eq(namen4.slice().sort().join("|"), ["Anna", "Ben", bots[0], bots[1]].sort().join("|"));
+  eq(L.pokalTeilnehmer(p4, bots[0]).bot, true);
+  eq(L.pokalTeilnehmer(p4, bots[0]).stufe, 1);
+  eq(L.pokalTeilnehmer(p4, "Anna").bot, false);
+  eq(L.pokalRundenName(p4, 0), "Halbfinale"); eq(L.pokalRundenName(p4, 1), "Finale");
+  // 8er: 4 Viertelfinals + 2 Halbfinals + Finale
+  let p8 = L.pokalErstellen({ name: "Abend", groesse: 8, bestOf: 3, teilnehmer: ["Anna", "Ben", "Clara", "David", bots[0], bots[1], bots[2], L.proBots()[1].name], rng: rng416(11) });
+  eq(p8.matches.length, 7);
+  eq(p8.matches.map(function (m) { return m.id; }).join(","), "p0-0,p0-1,p0-2,p0-3,p1-0,p1-1,p2-0");
+  eq(L.pokalRundenName(p8, 0), "Viertelfinale"); eq(L.pokalRundenName(p8, 1), "Halbfinale"); eq(L.pokalRundenName(p8, 2), "Finale");
+  eq(p8.matches.filter(function (m) { return m.runde === 0; }).every(function (m) { return m.a && m.b; }), true);
+  eq(L.pokalTeilnehmer(p8, L.proBots()[1].name).bot, true);
+  eq(L.pokalTeilnehmer(p8, L.proBots()[1].name).stufe, 3);
+  // Auslosung ist zufällig (nicht immer gleiche Reihenfolge)
+  const folgen = {};
+  for (let i = 0; i < 12; i++) {
+    const q = L.pokalErstellen({ groesse: 4, bestOf: 1, teilnehmer: ["Anna", "Ben", "Clara", "David"], rng: rng416(i + 1) });
+    folgen[q.matches.slice(0, 2).map(function (m) { return m.a + "-" + m.b; }).join(",")] = true;
+  }
+  eq(Object.keys(folgen).length > 1, true);
+  // Fehlerfälle
+  assert.throws(function () { L.pokalErstellen({ groesse: 5, bestOf: 1, teilnehmer: ["Anna", "Ben"] }); });
+  assert.throws(function () { L.pokalErstellen({ groesse: 4, bestOf: 2, teilnehmer: ["Anna", "Ben", "Clara", "David"] }); });
+  assert.throws(function () { L.pokalErstellen({ groesse: 4, bestOf: 1, teilnehmer: ["Anna", "Anna", "Ben", "Clara"] }); });
+  assert.throws(function () { L.pokalErstellen({ groesse: 4, bestOf: 1, teilnehmer: ["Anna", "Ben", "Clara"] }); });
+  assert.throws(function () { L.pokalErstellen({ groesse: 4, bestOf: 1, teilnehmer: [bots[0], bots[1], bots[2], L.proBots()[0].name] }); });
+  assert.throws(function () { L.pokalSpielplan([{ name: "A" }, { name: "B" }], rng416(1)); });
+});
+
+test("4.16 K.o.-Turnier: Ergebnisse, Sieger weiter, Validierung", function () {
+  const botNamen = L.botReihe().slice(0, 2).map(function (b) { return b.name; });
+  let p = L.pokalErstellen({ name: "Cup", groesse: 4, bestOf: 3, teilnehmer: ["Anna", "Ben", botNamen[0], botNamen[1]], rng: rng416(3) });
+  let m0 = p.matches[0], m1 = p.matches[1];
+  eq(L.pokalMatchBereit(m0), true);
+  // Best of 3: 1:0 reicht nicht, 2:0 oder 2:1 schon
+  eq(L.pokalErgebnis(p, m0.id, { a: { legs: 1, schnitt: 50 }, b: { legs: 0, schnitt: 40 } }), null);
+  eq(L.pokalErgebnis(p, m0.id, { a: { legs: 2, schnitt: 50 }, b: { legs: 2, schnitt: 40 } }), null);
+  eq(L.pokalErgebnis(p, m0.id, { a: { legs: 2, schnitt: 50 }, b: { legs: 2, schnitt: 40 } }), null);
+  eq(L.pokalErgebnis(p, "fehlt", { a: { legs: 2 }, b: { legs: 0 } }), null);
+  let p2 = L.pokalErgebnis(p, m0.id, { a: { legs: 2, schnitt: 61.5, genau180: 2, hoechstesFinish: 64 }, b: { legs: 1, schnitt: 48.25, genau180: 0, hoechstesFinish: 20 }, spielId: "g1" });
+  eq(!!p2, true);
+  const mm = L.pokalMatch(p2, m0.id);
+  eq(mm.sieger, mm.a); eq(mm.legsA, 2); eq(mm.legsB, 1); eq(mm.spielId, "g1");
+  eq(mm.ergebnis.quelle, "spiel"); eq(mm.ergebnis.beendet.length > 5, true);
+  eq(!!mm.ergebnis.beendet, true);
+  // Original unverändert
+  eq(L.pokalMatch(p, m0.id).sieger, null);
+  // Sieger steht im Finale
+  const finale = L.pokalMatch(p2, "p1-0");
+  eq(finale.a, mm.sieger); eq(finale.b, null);
+  eq(L.pokalMatchBereit(finale), false);
+  // zweites Ergebnis für dieselbe Partie wird abgelehnt
+  eq(L.pokalErgebnis(p2, m0.id, { a: { legs: 2 }, b: { legs: 0 } }), null);
+  // zweites Halbfinale
+  let p3 = L.pokalErgebnis(p2, m1.id, { a: { legs: 0, schnitt: 44 }, b: { legs: 2, schnitt: 52.1 } });
+  eq(L.pokalMatch(p3, "p1-0").b, L.pokalMatch(p3, m1.id).sieger);
+  eq(L.pokalMatchBereit(L.pokalMatch(p3, "p1-0")), true);
+  eq(p3.fertig, false);
+  eq(L.pokalFortschritt(p3).rundeText, "Finale");
+  eq(L.pokalFortschritt(p3).gespielt, 2); eq(L.pokalFortschritt(p3).offen, 1);
+  // Finale: Sieger = Turniersieger, beendet gesetzt
+  const fin = L.pokalMatch(p3, "p1-0");
+  let p4 = L.pokalErgebnis(p3, "p1-0", { a: { legs: 2, schnitt: 71.2, genau180: 4, hoechstesFinish: 120 }, b: { legs: 0, schnitt: 55 } });
+  eq(p4.fertig, true); eq(p4.sieger, fin.a); eq(p4.beendet.length > 5, true);
+  eq(L.pokalFortschritt(p4).fertig, true); eq(L.pokalFortschritt(p4).offen, 0); eq(L.pokalFortschritt(p4).runde, -1);
+  eq(L.pokalErgebnis(p4, "p1-0", { a: { legs: 2 }, b: { legs: 1 } }), null);
+  // Best of 1: ein Leg reicht
+  let b1 = L.pokalErstellen({ name: "Schnell", groesse: 4, bestOf: 1, teilnehmer: ["Anna", "Ben", "Clara", "David"], rng: rng416(5) });
+  eq(L.pokalErgebnis(b1, "p0-0", { a: { legs: 0 }, b: { legs: 0 } }), null);
+  const b2 = L.pokalErgebnis(b1, "p0-0", { a: { legs: 0 }, b: { legs: 1 } });
+  eq(L.pokalMatch(b2, "p0-0").sieger, L.pokalMatch(b2, "p0-0").b);
+  // Best of 5: drei Legs nötig
+  let b5 = L.pokalErstellen({ name: "Lang", groesse: 4, bestOf: 5, teilnehmer: ["Anna", "Ben", "Clara", "David"], rng: rng416(6) });
+  eq(L.pokalErgebnis(b5, "p0-0", { a: { legs: 2 }, b: { legs: 1 } }), null);
+  eq(!!L.pokalErgebnis(b5, "p0-0", { a: { legs: 3 }, b: { legs: 2 } }), true);
+  eq(L.pokalErgebnis(b5, "p0-0", { a: { legs: 3 }, b: { legs: 3 } }), null);
+});
+
+test("4.16 K.o.-Turnier: Bot-Duell ohne Menschen im Hintergrund", function () {
+  const bots = L.botReihe().slice(0, 2).map(function (b) { return b.name; });
+  let p = L.pokalErstellen({ name: "Bot-Cup", groesse: 4, bestOf: 1, teilnehmer: ["Anna", bots[0], bots[1], "Ben"], rng: rng416(9) });
+  // Paarung so drehen, dass die beiden Bots gegeneinander spielen
+  p = L.klon(p);
+  const m0 = p.matches[0], m1 = p.matches[1];
+  m0.a = bots[0]; m0.b = bots[1]; m1.a = "Anna"; m1.b = "Ben";
+  const offen = L.pokalOffeneBots(p);
+  eq(offen.join(","), "p0-0");
+  const botsMatch = { id: "p0-0", a: bots[0], b: bots[1], sieger: null, ergebnis: null, spielId: null };
+  eq(!!L.pokalMatchBereit(botsMatch), true);
+  // Mensch-Paarung wird nicht simuliert
+  eq(L.pokalBotMatch(p, "p0-1", rng416(1)), null);
+  const res = L.pokalBotMatch(p, "p0-0", rng416(77));
+  eq(!!res, true);
+  const mm = L.pokalMatch(res.pokal, "p0-0");
+  eq(mm.sieger === bots[0] || mm.sieger === bots[1], true);
+  eq(Math.max(mm.legsA, mm.legsB), 1);
+  eq(mm.ergebnis.quelle, "simulation");
+  eq(mm.ergebnis.a.schnitt > 0, true);
+  eq(mm.ergebnis.a.legs + mm.ergebnis.b.legs, 1);
+  eq(L.pokalMatch(res.pokal, "p1-0").a, mm.sieger);
+  eq(L.pokalOffeneBots(res.pokal).length, 0);
+  eq(L.pokalBotMatch(p, "fehlt", rng416(1)), null);
+  // Best of 3 mit zwei Bots: Sieger braucht 2 Legs
+  let p3 = L.pokalErstellen({ name: "Bot-Cup 3", groesse: 4, bestOf: 3, teilnehmer: ["Anna", bots[0], bots[1], "Ben"], rng: rng416(2) });
+  p3 = L.klon(p3);
+  p3.matches[0].a = bots[0]; p3.matches[0].b = bots[1]; p3.matches[1].a = "Anna"; p3.matches[1].b = "Ben";
+  const res3 = L.pokalBotMatch(p3, "p0-0", rng416(5));
+  const m3 = L.pokalMatch(res3.pokal, "p0-0");
+  eq(Math.max(m3.legsA, m3.legsB), 2);
+  eq(Math.min(m3.legsA, m3.legsB) < 2, true);
+});
+
+test("4.16 K.o.-Turnier: Ergebnis aus gespieltem x01-Spiel, beste Zahlen", function () {
+  const bots = L.botReihe().slice(0, 2).map(function (b) { return b.name; });
+  let p = L.pokalErstellen({ name: "Spiel-Cup", groesse: 4, bestOf: 1, teilnehmer: ["Anna", bots[0], "Ben", bots[1]], rng: rng416(4) });
+  p = L.klon(p);
+  p.matches[0].a = "Anna"; p.matches[0].b = bots[0]; p.matches[1].a = "Ben"; p.matches[1].b = bots[1];
+  const spiel = L.pokalMatchSpiel(p, "p0-0");
+  eq(spiel.modus, "x01"); eq(spiel.einstellungen.start, 501); eq(spiel.einstellungen.doubleOut, true); eq(spiel.einstellungen.doubleIn, false);
+  eq(spiel.einstellungen.legs, 1); eq(spiel.spieler[0].name, "Anna"); eq(spiel.spieler[0].bot, false);
+  eq(spiel.spieler[1].name, bots[0]); eq(spiel.spieler[1].bot, true);
+  eq(L.pokalMatchSpiel(p, "p1-0"), null);
+  // Spielergebnis von Hand setzen: Anna gewinnt 1:0 mit 3 Darts, 140 Punkte, 180er, Finish 40
+  spiel.sieger = 0;
+  spiel.spieler[0].legs = 1;
+  spiel.spieler[1].legs = 0;
+  spiel.spieler[0].stats = { darts: 3, punkte: 140, genau180: 1, hoechstesFinish: 40 };
+  spiel.spieler[1].stats = { darts: 6, punkte: 180, genau180: 0, hoechstesFinish: 0 };
+  spiel.beendet = "2026-12-27T20:15:00.000Z";
+  // Falsche Paarung / offenes Spiel / falscher Modus
+  const fremd = L.klon(spiel); fremd.spieler[0].name = "Clara";
+  eq(L.pokalAusSpiel(p, "p0-0", fremd), null);
+  eq(L.pokalAusSpiel(p, "p0-0", { modus: "cricket", spieler: spiel.spieler, sieger: 0 }), null);
+  const offen = L.klon(spiel); offen.sieger = null;
+  eq(L.pokalAusSpiel(p, "p0-0", offen), null);
+  const p2 = L.pokalAusSpiel(p, "p0-0", spiel);
+  const mm = L.pokalMatch(p2, "p0-0");
+  eq(mm.sieger, "Anna"); eq(mm.legsA, 1); eq(mm.legsB, 0);
+  eq(mm.ergebnis.a.schnitt, 140); eq(mm.ergebnis.a.genau180, 1); eq(mm.ergebnis.a.hoechstesFinish, 40);
+  eq(mm.ergebnis.b.schnitt, 90); eq(mm.ergebnis.b.genau180, 0);
+  eq(mm.ergebnis.quelle, "spiel"); eq(mm.ergebnis.spielId, spiel.id || null);
+  eq(mm.ergebnis.beendet, "2026-12-27T20:15:00.000Z");
+  eq(L.pokalMatch(p2, "p1-0").a, "Anna");
+  // beste Zahlen: Schnitt 140 (Anna), 180er Anna, Finish Anna, meiste Legs Anna
+  let beste = L.pokalBeste(p2);
+  eq(beste.schnitt.name, "Anna"); eq(beste.schnitt.wert, 140);
+  eq(beste.max180.name, "Anna"); eq(beste.max180.wert, 1);
+  eq(beste.finish.name, "Anna"); eq(beste.finish.wert, 40);
+  eq(beste.legs.name, "Anna"); eq(beste.legs.wert, 1);
+  // zweite Partie: Ben gewinnt 1:0 mit besserem Schnitt
+  let sp2 = L.pokalMatchSpiel(p2, "p0-1");
+  sp2.sieger = 0; sp2.spieler[0].legs = 1; sp2.spieler[1].legs = 0;
+  sp2.spieler[0].stats = { darts: 9, punkte: 501, genau180: 3, hoechstesFinish: 121 };
+  sp2.spieler[1].stats = { darts: 9, punkte: 300, genau180: 1, hoechstesFinish: 60 };
+  const p3 = L.pokalAusSpiel(p2, "p0-1", sp2);
+  beste = L.pokalBeste(p3);
+  eq(beste.schnitt.name, "Ben"); eq(Math.round(beste.schnitt.wert), 167);
+  eq(beste.max180.name, "Ben"); eq(beste.max180.wert, 3);
+  eq(beste.finish.name, "Ben"); eq(beste.finish.wert, 121);
+  eq(beste.legs.wert, 1);
+  // leeres Turnier
+  const leer = L.pokalBeste({ matches: [] });
+  eq(leer.schnitt, null); eq(leer.max180, null); eq(leer.finish, null); eq(leer.legs, null);
+  // Spiel merken / Abbrechen
+  let q = L.pokalSpielMerken(p, "p0-0", "sp-123");
+  eq(L.pokalMatch(q, "p0-0").spielId, "sp-123");
+  eq(L.pokalMatch(p, "p0-0").spielId, null);
+  const mSpiel = L.pokalMatch(q, "p0-0");
+  eq(mSpiel.spielId, "sp-123");
+  eq(L.pokalSpielMerken(p2, "p0-0", "x"), null);
+});
+
+test("4.16 K.o.-Turnier: Normalisierung, Speichern-Grenze, kompletter Ablauf", function () {
+  const bots = L.proBots().slice(0, 2).map(function (b) { return b.name; });
+  let p = L.pokalErstellen({ name: "Abend", groesse: 4, bestOf: 1, teilnehmer: ["Anna", bots[0], bots[1], "Ben"], rng: rng416(8) });
+  p = L.klon(p);
+  p.matches[0].a = bots[0]; p.matches[0].b = bots[1];
+  p.matches[1].a = "Anna"; p.matches[1].b = "Ben";
+  const r1 = L.pokalBotMatch(p, "p0-0", rng416(10));
+  p = L.pokalErgebnis(r1.pokal, "p0-1", { a: { legs: 1, schnitt: 66.6, genau180: 2, hoechstesFinish: 32 }, b: { legs: 0, schnitt: 50.1 } });
+  const fin = L.pokalMatch(p, "p1-0");
+  p = L.pokalErgebnis(p, "p1-0", { a: { legs: 1, schnitt: 72.5, genau180: 1, hoechstesFinish: 64 }, b: { legs: 0, schnitt: 49.9 } });
+  p = L.klon(p); p.gespeichert = true;
+  eq(p.fertig, true); eq(!!p.sieger, true);
+  // Normalisierung hält Ergebnis, Sieger und gespeichert
+  const norm = L.normalisierePokale([p, null, "x", {}, { groesse: 4, teilnehmer: ["A"] }]);
+  eq(norm.length, 1);
+  const n = norm[0];
+  eq(n.id, p.id); eq(n.name, "Abend"); eq(n.gespeichert, true); eq(n.fertig, true); eq(n.sieger, p.sieger);
+  eq(n.matches.length, 3);
+  n.matches.forEach(function (m, i) {
+    eq(m.sieger, p.matches[i].sieger); eq(m.legsA, p.matches[i].legsA); eq(m.legsB, p.matches[i].legsB);
+    eq(m.a, p.matches[i].a); eq(m.b, p.matches[i].b);
+  });
+  eq(n.beendet, p.beendet);
+  eq(L.pokalFortschritt(n).offen, 0);
+  eq(L.pokalTeilnehmer(n, bots[0]).bot, true);
+  // Unfertiges Turnier: Sieger stehen weiter, offene Partie bleibt offen
+  let halb = L.klon(p); halb.gespeichert = false; halb.fertig = false; halb.sieger = null; halb.beendet = null;
+  halb.matches[2] = { id: "p1-0", runde: 1, position: 0, a: halb.matches[2].a, b: halb.matches[2].b, legsA: 0, legsB: 0, sieger: null, ergebnis: null, spielId: null };
+  const normH = L.normalisierePokale([halb])[0];
+  eq(normH.fertig, false); eq(normH.sieger, null); eq(normH.gespeichert, false);
+  eq(normH.matches[0].sieger, halb.matches[0].sieger);
+  eq(L.pokalMatch(normH, "p1-0").a, halb.matches[0].sieger);
+  eq(L.pokalMatch(normH, "p1-0").b, halb.matches[1].sieger);
+  // Manipulierte Daten: falscher Sieger/Ergebnis wird verworfen
+  const kaputt = L.klon(p);
+  kaputt.matches[0].sieger = "Ben"; kaputt.matches[0].ergebnis.a = { legs: 99, schnitt: 500 };
+  kaputt.matches[0].ergebnis.b = { legs: 0 };
+  kaputt.matches[1].ergebnis = "quatsch";
+  const normK = L.normalisierePokale([kaputt])[0];
+  eq(normK.matches[0].sieger, null); eq(normK.matches[1].sieger, null);
+  // Obergrenze 20
+  const viele = [];
+  for (let i = 0; i < 25; i++) { const x = L.klon(p); x.id = "pk" + i; viele.push(x); }
+  const normV = L.normalisierePokale(viele);
+  eq(normV.length, L.POKAL_ANZAHL_MAX);
+  eq(normV[0].id, "pk5"); eq(normV[19].id, "pk24");
+  // Doppelte IDs werden ersetzt
+  const doppelt = L.normalisierePokale([p, L.klon(p)]);
+  eq(doppelt.length, 2); eq(doppelt[0].id !== doppelt[1].id, true);
+});
+
 if (fehler) {
   console.error("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " bestanden.");
   process.exit(1);

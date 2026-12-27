@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.15";
+  const VERSION = "4.17";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -141,6 +141,7 @@
     teamErgebnis: null,
     tuCodeEingabe: "",
     turnierTeilen: null,
+    pokal: { ansicht: "liste", detailId: null, form: null, frageOffen: false },
     scorerModus: false,
     scorer: {
       status: "getrennt",
@@ -409,6 +410,7 @@
     daten.wochenliga = L.normalisiereWochenliga(daten.wochenliga);
     daten.drills = L.normalisiereDrills(daten.drills);
     daten.saisons = L.normalisiereSaisons(daten.saisons);
+    daten.pokale = L.normalisierePokale(daten.pokale);
     daten.wochenziele = L.normalisiereWochenziele(daten.wochenziele);
     daten.ghosts = L.normalisiereGhosts(daten.ghosts);
     delete daten.streakFreeze;
@@ -5318,6 +5320,530 @@
       '<div class="knopfreihe"><button type="button" class="knopf gold fb-saison-btn" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise fb-saison-btn" data-aktion="modal-zu">Schließen</button></div>', true, true);
   }
 
+  /* ---------- Runde 4.17: K.o.-Turnier für Freunde ---------- */
+
+  function pokalState() {
+    if (!S.pokal || typeof S.pokal !== "object") S.pokal = { ansicht: "liste", detailId: null, form: null, frageOffen: false };
+    if (!S.pokal.ansicht) S.pokal.ansicht = "liste";
+    if (typeof S.pokal.frageOffen !== "boolean") S.pokal.frageOffen = false;
+    return S.pokal;
+  }
+
+  function pokalListe() {
+    return S.daten && Array.isArray(S.daten.pokale) ? S.daten.pokale : [];
+  }
+
+  function pokalFinden(id) {
+    return pokalListe().find(function (p) { return p && p.id === id; }) || null;
+  }
+
+  function pokalFormNeu() {
+    return { name: "", groesse: 4, bestOf: 1, teilnehmer: [], neuerName: "" };
+  }
+
+  function pokalOeffnen() {
+    S.tab = "spiel";
+    S.startAnsicht = "pokal";
+    S.kategorie = null;
+    S.scorerModus = false;
+    const st = pokalState();
+    if (st.ansicht === "detail" && !pokalFinden(st.detailId)) st.ansicht = "liste";
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    const p = st.ansicht === "detail" ? pokalFinden(st.detailId) : null;
+    if (p && L.pokalOffeneBots(p).length) pokalBotsSpielen(p.id);
+  }
+
+  function pokalHtml() {
+    const st = pokalState();
+    if (st.ansicht === "neu") return pokalNeuHtml();
+    if (st.ansicht === "detail") {
+      const p = pokalFinden(st.detailId);
+      if (p) return pokalDetailHtml(p);
+      st.ansicht = "liste";
+    }
+    return pokalListeHtml();
+  }
+
+  function pokalListeHtml() {
+    const liste = pokalListe();
+    const karten = liste.slice().reverse().map(function (p) {
+      const f = L.pokalFortschritt(p);
+      const chip = p.fertig ? (p.gespeichert ? "Beendet" : "Nicht gespeichert") : (f.gespielt + " / " + f.gesamt + " Partien");
+      const fussLabel = p.fertig ? "Sieger" : "Stand";
+      const fussName = p.fertig && p.sieger ? p.sieger : (f.rundeText || "Auslosung");
+      const menschen = p.teilnehmer.filter(function (t) { return !t.bot; }).length;
+      return '<button type="button" class="fb-saison-liste-karte fb-pokal-liste-karte" data-aktion="pokal-detail" data-wert="' + esc(p.id) + '">' +
+        '<span class="fb-saison-liste-kopf"><span class="fb-label">K.o.-Turnier</span><span class="fb-saison-chip">' + esc(chip) + '</span></span>' +
+        '<strong>' + esc(p.name) + '</strong>' +
+        '<span class="fb-saison-liste-sub">' + p.groesse + ' Teilnehmer · Best of ' + p.bestOf + ' · 501 · Double-Out · ' + menschen + (menschen === 1 ? ' Mensch' : ' Menschen') + ' &amp; Bots</span>' +
+        '<span class="fb-saison-liste-fuss"><span><small>' + fussLabel + '</small><b>' + esc(fussName) + '</b></span><span class="fb-saison-liste-pfeil" aria-hidden="true">Öffnen →</span></span></button>';
+    }).join("");
+    return '<section class="fb-saison fb-pokal fb-pokal-liste">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="pokal-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Für Freunde</p><div class="titel-zeile"><h1>K.o.-Turnier</h1></div><p class="unter">4 oder 8 Teilnehmer, Bracket bis zum Finale und eine teilbare Turnier-Karte – alles lokal auf diesem Gerät.</p></div></div>' +
+      '<p class="fb-saison-hinweis">Alles bleibt lokal: keine Konten, keine Online-Turniere, kein Wett- oder Coin-Feature. Turniere liegen nur in deinen Daten auf diesem Gerät.</p>' +
+      '<button type="button" class="knopf gold gross fb-saison-neu" data-aktion="pokal-neu">Neues Turnier auslosen</button>' +
+      (liste.length ? '<div class="fb-saison-liste-wrap">' + karten + '</div>' : '<p class="legende-klein fb-saison-leer">Noch kein K.o.-Turnier. Lege eines an mit 4 oder 8 Teilnehmern – Menschen und Bots gemischt – und Best of 1, 3 oder 5 Legs.</p>') +
+    '</section>';
+  }
+
+  function pokalNeuHtml() {
+    const st = pokalState();
+    if (!st.form) st.form = pokalFormNeu();
+    const f = st.form;
+    const namen = Array.isArray(S.daten.namen) ? S.daten.namen : [];
+    const gewaehlt = Array.isArray(f.teilnehmer) ? f.teilnehmer : [];
+    const groesse = Number(f.groesse) === 8 ? 8 : 4;
+    const bestOf = [1, 3, 5].indexOf(Number(f.bestOf)) >= 0 ? Number(f.bestOf) : 1;
+    const voll = gewaehlt.length >= groesse;
+    const ausgewaehlt = gewaehlt.map(function (n) {
+      const info = L.botInfo(n);
+      return '<button type="button" class="chip fb-saison-chip-wahl aktiv fb-pokal-weg" data-aktion="pokal-teilnehmer-weg" data-wert="' + esc(n) + '" aria-label="' + esc(n) + ' entfernen">' +
+        '<span>' + esc(n) + '</span>' + (info ? '<span class="fb-pokal-chip-bot">Bot</span>' : "") + '<span aria-hidden="true">✕</span></button>';
+    }).join("");
+    const chips = namen.filter(function (n) { return gewaehlt.indexOf(n) < 0; }).map(function (n) {
+      return '<button type="button" class="chip fb-saison-chip-wahl" data-aktion="pokal-teilnehmer" data-wert="' + esc(n) + '"' + (voll ? " disabled" : "") + '>' + esc(n) + '</button>';
+    }).join("");
+    const groessen = [4, 8].map(function (w) {
+      return '<button type="button" class="seg ' + (groesse === w ? "aktiv" : "") + '" data-aktion="pokal-groesse" data-wert="' + w + '" aria-pressed="' + (groesse === w ? "true" : "false") + '">' + w + ' Spieler</button>';
+    }).join("");
+    const bestOfs = [1, 3, 5].map(function (w) {
+      return '<button type="button" class="seg ' + (bestOf === w ? "aktiv" : "") + '" data-aktion="pokal-bestof" data-wert="' + w + '" aria-pressed="' + (bestOf === w ? "true" : "false") + '">Best of ' + w + '</button>';
+    }).join("");
+    const menschen = gewaehlt.filter(function (n) { return !L.botInfo(n); }).length;
+    const bots = gewaehlt.length - menschen;
+    let hinweis;
+    if (gewaehlt.length < groesse) hinweis = "Noch " + (groesse - gewaehlt.length) + " Teilnehmer wählen (gespeicherte Namen, neuer Name oder Bot hinzufügen).";
+    else if (!menschen) hinweis = "Mindestens ein Mensch muss mitspielen – tausche einen Bot gegen einen Namen.";
+    else hinweis = "Bereit: " + menschen + (menschen === 1 ? " Mensch" : " Menschen") + " und " + bots + (bots === 1 ? " Bot" : " Bots") + ". Die Auslosung mischt alle Teilnehmer zufällig.";
+    return '<section class="fb-saison fb-pokal fb-pokal-neu-seite">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="pokal-form-abbruch" aria-label="Zurück zur Turnier-Liste">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">K.o.-Turnier</p><div class="titel-zeile"><h1>Neues Turnier</h1></div><p class="unter">Name, Teilnehmerzahl, Best of und Teilnehmer festlegen. Danach wird ausgelost.</p></div></div>' +
+      '<div class="karte fb-saison-form fb-pokal-form">' +
+        '<label class="feld"><span class="fb-label">Name des Turniers</span><input id="pokalName" class="eingabe" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Freitags-Cup" value="' + esc(f.name || "") + '"></label>' +
+        '<div class="fb-pokal-block"><span class="label">Teilnehmer</span><div class="segmente fb-saison-seg fb-pokal-seg-voll fb-pokal-seg-zwei" role="group" aria-label="Teilnehmerzahl">' + groessen + '</div></div>' +
+        '<div class="fb-pokal-block"><span class="label">Best of</span><div class="segmente fb-saison-seg fb-pokal-seg-voll" role="group" aria-label="Best of Legs">' + bestOfs + '</div></div>' +
+        '<div class="fb-saison-spieler-kopf"><span class="fb-label">Teilnehmer (' + groesse + ' nötig)</span><span class="fb-saison-zaehler">' + gewaehlt.length + ' / ' + groesse + '</span></div>' +
+        (ausgewaehlt ? '<div class="fb-saison-chips fb-pokal-gewaehlt">' + ausgewaehlt + '</div>' : "") +
+        '<div class="fb-saison-chips fb-pokal-teilnehmer">' + (chips || '<span class="legende-klein">Noch keine weiteren gespeicherten Namen. Tippe unten einen neuen Namen ein oder füge einen Bot hinzu.</span>') + '</div>' +
+        '<div class="fb-saison-name-zeile"><input id="pokalNeuerName" class="eingabe" type="text" maxlength="24" autocomplete="off" placeholder="Neuer Name" value="' + esc(f.neuerName || "") + '" aria-label="Neuer Teilnehmername"><button type="button" class="knopf fb-saison-btn" data-aktion="pokal-name-add">Hinzufügen</button></div>' +
+        '<div class="fb-pokal-form-knoepfe"><button type="button" class="knopf fb-saison-btn" data-aktion="pokal-bot-modal"' + (voll ? " disabled" : "") + '>Bot hinzufügen</button></div>' +
+      '</div>' +
+      '<button type="button" class="knopf gold gross" data-aktion="pokal-anlegen">Auslosen &amp; starten</button>' +
+      '<p class="legende-klein fb-saison-form-hinweis fb-pokal-hinweis">' + esc(hinweis) + '</p>' +
+      '<p class="fb-saison-hinweis">Best of ' + bestOf + ': ' + Math.ceil(bestOf / 2) + (Math.ceil(bestOf / 2) === 1 ? " Leg" : " Legs") + ' zum Sieg. Jede Paarung wird 501 mit Double-Out gespielt. Paarungen mit einem Menschen spielst du selbst, reine Bot-Paarungen spielt der Bot-Motor im Hintergrund.</p>' +
+    '</section>';
+  }
+
+  function pokalSpielerZeile(p, name, legs, istSieger, entschieden) {
+    const t = name ? L.pokalTeilnehmer(p, name) : null;
+    const nameHtml = name
+      ? esc(name) + (t && t.bot ? '<span class="fb-pokal-bot-tag">Bot</span>' : "")
+      : '<span class="fb-pokal-offen">offen</span>';
+    return '<div class="fb-pokal-zeile' + (istSieger ? " fb-pokal-gewinner" : "") + '">' +
+      '<span class="fb-pokal-name">' + nameHtml + '</span>' +
+      '<span class="fb-pokal-legs" aria-label="Legs">' + (entschieden ? String(legs) : "–") + '</span></div>';
+  }
+
+  function pokalPaarHtml(p, m) {
+    const ta = L.pokalTeilnehmer(p, m.a), tb = L.pokalTeilnehmer(p, m.b);
+    const bereit = L.pokalMatchBereit(m);
+    const beideBots = !!(bereit && ta && tb && ta.bot && tb.bot);
+    let status;
+    if (m.sieger) {
+      status = '<div class="fb-pokal-status fb-pokal-fertig"><span>' + (m.ergebnis && m.ergebnis.quelle === "simulation" ? "Bot-Duell simuliert · " : "") + "Sieger: " + esc(m.sieger) + '</span><span class="fb-pokal-weiter">weiter →</span></div>';
+    } else if (beideBots) {
+      status = '<div class="fb-pokal-status"><span>Bot-Duell</span></div>';
+    } else if (bereit) {
+      status = '<div class="fb-pokal-status"><span>Best of ' + p.bestOf + ' · 501 · Double-Out</span><button type="button" class="knopf gold fb-pokal-spielen" data-aktion="pokal-spielen" data-wert="' + esc(m.id) + '">Spielen</button></div>';
+    } else {
+      status = '<div class="fb-pokal-status fb-pokal-wartet"><span>Wartet auf Sieger</span></div>';
+    }
+    return '<div class="fb-pokal-paar' + (m.sieger ? " fb-pokal-paar-fertig" : "") + '" data-match="' + esc(m.id) + '">' +
+      '<div class="fb-pokal-paar-zeilen">' +
+        pokalSpielerZeile(p, m.a, m.legsA, !!m.sieger && m.sieger === m.a, !!m.sieger) +
+        pokalSpielerZeile(p, m.b, m.legsB, !!m.sieger && m.sieger === m.b, !!m.sieger) +
+      '</div>' + status + '</div>';
+  }
+
+  function pokalBracketHtml(p) {
+    const runden = Number(p.groesse) === 8 ? 3 : 2;
+    let out = "";
+    for (let r = 0; r < runden; r++) {
+      const ms = p.matches.filter(function (m) { return m.runde === r; }).sort(function (a, b) { return a.position - b.position; });
+      out += '<section class="fb-pokal-runde" aria-label="' + esc(L.pokalRundenName(p, r)) + '">' +
+        '<h2 class="fb-pokal-runde-titel"><span class="fb-pokal-runde-nr">' + esc(L.pokalRundenName(p, r)) + '</span><span class="fb-pokal-runde-anz">' + ms.length + (ms.length === 1 ? " Partie" : " Partien") + '</span></h2>' +
+        '<div class="fb-pokal-paare">' + ms.map(function (m) { return pokalPaarHtml(p, m); }).join("") + '</div></section>';
+    }
+    return out;
+  }
+
+  function pokalDetailHtml(p) {
+    const f = L.pokalFortschritt(p);
+    const beste = L.pokalBeste(p);
+    const stand = (p.fertig ? "Beendet" : (f.rundeText ? f.rundeText + " läuft" : "Läuft")) +
+      " · " + f.gesamt + " Partien · " + f.gespielt + " entschieden" + (p.fertig ? "" : " · " + f.offen + " offen · lokal gespeichert") +
+      (p.fertig && !p.gespeichert ? " · noch nicht gespeichert" : "");
+    const kacheln = [];
+    if (beste.schnitt) kacheln.push(["Bester Schnitt", fmtZahl(beste.schnitt.wert, 1), beste.schnitt.name]);
+    if (beste.max180) kacheln.push(["Meiste 180er", String(beste.max180.wert), beste.max180.name]);
+    if (beste.finish) kacheln.push(["Höchstes Finish", String(beste.finish.wert), beste.finish.name]);
+    if (beste.legs) kacheln.push(["Meiste Legs", String(beste.legs.wert), beste.legs.name]);
+    return '<section class="fb-saison fb-pokal fb-pokal-detail">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="pokal-zurueck" aria-label="Zurück zur Turnier-Liste">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">K.o.-Turnier</p><div class="titel-zeile"><h1>' + esc(p.name) + '</h1></div>' +
+      '<p class="unter">' + p.groesse + ' Teilnehmer · Best of ' + p.bestOf + ' · 501 · Double-Out · lokal</p></div></div>' +
+      '<div class="fb-saison-stand"><span class="fb-saison-stand-punkt" aria-hidden="true"></span><span>' + esc(stand) + '</span></div>' +
+      (p.fertig && p.sieger ? '<div class="fb-saison-meister fb-pokal-sieger"><span class="fb-label">Turniersieger</span>' +
+        '<strong>' + esc(p.sieger) + '</strong>' +
+        '<span class="fb-saison-meister-zahlen">Best of ' + p.bestOf + ' · ' + p.groesse + ' Teilnehmer · 501 · Double-Out</span></div>' : "") +
+      (p.fertig && !p.gespeichert ? '<div class="fb-pokal-fragebox" role="alert"><p><b>Turnier beendet – noch nicht gespeichert.</b> Soll es in deinen Daten bleiben?</p>' +
+        '<div class="fb-pokal-frage-knoepfe"><button type="button" class="knopf gold fb-saison-btn" data-aktion="pokal-speichern" data-wert="' + esc(p.id) + '">Turnier speichern</button>' +
+        '<button type="button" class="knopf leise fb-saison-btn" data-aktion="pokal-verwerfen" data-wert="' + esc(p.id) + '">Nicht speichern</button></div></div>' : "") +
+      '<div class="karte fb-pokal-bracket"><h2>Bracket</h2>' +
+        '<p class="legende-klein fb-pokal-bracket-hinweis">Sieger rücken automatisch weiter. Tippe bei einer Paarung mit Mensch auf „Spielen“ – die Legs zählen direkt fürs Turnier.</p>' +
+        pokalBracketHtml(p) +
+      '</div>' +
+      (kacheln.length ? '<div class="karte fb-pokal-beste-karte"><h2>Beste Zahlen</h2><div class="fb-pokal-beste">' +
+        kacheln.map(function (k) {
+          return '<div class="fb-pokal-beste-kachel"><small>' + esc(k[0]) + '</small><b>' + esc(k[1]) + '</b><span>' + esc(k[2]) + '</span></div>';
+        }).join("") + '</div></div>' : "") +
+      '<div class="fb-saison-aktionen fb-pokal-aktionen">' +
+        (p.fertig ? '<button type="button" class="knopf gold fb-saison-karte-btn" data-aktion="pokal-karte" data-wert="' + esc(p.id) + '">Turnier-Karte teilen</button>' : "") +
+        '<button type="button" class="knopf leise fb-saison-loeschen-btn" data-aktion="pokal-loeschen" data-wert="' + esc(p.id) + '">Turnier löschen</button>' +
+      '</div>' +
+      '<p class="fb-saison-hinweis">Alles lokal: kein Online-Abgleich, keine Konten, kein Wett-/Coin-Feature. Turnier-Karte als PNG teilen oder speichern – im vorhandenen Teilen-Muster.</p>' +
+    '</section>';
+  }
+
+  function pokalNameHinzufuegen() {
+    const st = pokalState();
+    if (!st.form) return;
+    const f = st.form;
+    const input = document.querySelector("#pokalNeuerName");
+    const roh = input ? input.value : (f.neuerName || "");
+    const wert = String(roh || "").trim().replace(/\s+/g, " ").slice(0, 24);
+    if (!wert) { toast("Bitte einen Namen eingeben."); return; }
+    if (L.botInfo(wert)) { toast("„" + wert + "“ ist ein Bot – nutze „Bot hinzufügen“."); return; }
+    let name = (S.daten.namen || []).find(function (n) { return n.toLowerCase() === wert.toLowerCase(); });
+    const groesse = Number(f.groesse) === 8 ? 8 : 4;
+    if (f.teilnehmer.indexOf(name || wert) >= 0) { toast((name || wert) + " ist schon dabei."); return; }
+    if (f.teilnehmer.length >= groesse) { toast("Schon " + groesse + " Teilnehmer gewählt – erst jemanden entfernen."); return; }
+    if (!name) { name = wert; S.daten.namen.push(name); }
+    f.teilnehmer.push(name);
+    f.neuerName = "";
+    speichern();
+    render();
+    fokussiere("#pokalNeuerName");
+  }
+
+  function pokalBotModalOeffnen() {
+    const st = pokalState();
+    const f = st.form;
+    if (!f) return;
+    const gewaehlt = f.teilnehmer || [];
+    const haus = L.botReihe().filter(function (b) { return gewaehlt.indexOf(b.name) < 0; });
+    const profis = L.proBots().filter(function (b) { return gewaehlt.indexOf(b.name) < 0; });
+    const zeile = function (b, pro) {
+      const zahlen = pro
+        ? ["Elo " + b.elo, "Ø " + fmtZahl(b.avg, 1), "Checkout " + fmtZahl(b.checkoutQuote, 1) + " %", "180er " + fmtZahl((Number(b.rate180) || 0) * 100, 1) + " %"]
+        : ["Elo " + b.elo, b.stufeName];
+      return '<button type="button" class="fb-pokal-bot-zeile" data-aktion="pokal-bot-wahl" data-wert="' + esc(b.name) + '">' +
+        '<span class="fb-pokal-bot-name">' + esc(b.name) + '</span>' +
+        '<span class="fb-pokal-bot-sub">' + esc(zahlen.join(" · ")) + '</span></button>';
+    };
+    modal('<p class="ueber">K.o.-Turnier</p><h2>Bot hinzufügen</h2>' +
+      '<p class="hinweis">Vorhandene Bots mit echten Namen und Stats. Bots spielen ihre Partien automatisch – Bot gegen Bot sofort im Hintergrund.</p>' +
+      '<div class="fb-pokal-bot-liste">' +
+        (haus.length ? '<p class="fb-pokal-bot-gruppe">Hausmarken</p>' + haus.map(function (b) { return zeile(b, false); }).join("") : "") +
+        (profis.length ? '<p class="fb-pokal-bot-gruppe">Profi-Bots</p>' + profis.map(function (b) { return zeile(b, true); }).join("") : "") +
+      '</div>' +
+      '<div class="knopfreihe"><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
+  }
+
+  function pokalSpeichern(id) {
+    if (!id) return false;
+    const liste = pokalListe();
+    const i = liste.findIndex(function (x) { return x && x.id === id; });
+    if (i < 0) return false;
+    const kopie = L.klon(liste[i]);
+    kopie.gespeichert = true;
+    const neu = liste.slice();
+    neu[i] = kopie;
+    S.daten.pokale = L.normalisierePokale(neu);
+    const st = pokalState();
+    st.frageOffen = false;
+    speichern();
+    return true;
+  }
+
+  function pokalSpeichernFragen(id) {
+    const p = pokalFinden(id);
+    if (!p || !p.fertig || p.gespeichert) return false;
+    const st = pokalState();
+    if (st.frageOffen) return false;
+    st.frageOffen = true;
+    modal('<p class="ueber">Turnier beendet</p><h2>' + esc(p.name) + '</h2>' +
+      '<p class="fb-pokal-sieger-text">Sieger: <b>' + esc(p.sieger || "–") + '</b></p>' +
+      '<p class="hinweis">Soll das Turnier gespeichert werden? Es bleibt lokal auf diesem Gerät – keine Konten, keine Online-Turniere, kein Wett-/Coin-Feature.</p>' +
+      '<div class="knopfreihe fb-pokal-frage-knoepfe">' +
+        '<button type="button" class="knopf gold" data-aktion="pokal-speichern" data-wert="' + esc(p.id) + '">Turnier speichern</button>' +
+        '<button type="button" class="knopf" data-aktion="pokal-karte" data-wert="' + esc(p.id) + '">Karte teilen</button>' +
+        '<button type="button" class="knopf leise" data-aktion="pokal-verwerfen" data-wert="' + esc(p.id) + '">Nicht speichern</button>' +
+      '</div>', false, true);
+    return true;
+  }
+
+  function pokalBotsSpielen(id) {
+    let p = pokalFinden(id);
+    if (!p) return false;
+    let letzte = "";
+    let schutz = 0;
+    while (schutz < 24) {
+      const offen = L.pokalOffeneBots(p);
+      if (!offen.length) break;
+      let geaendert = false;
+      offen.forEach(function (mid) {
+        const r = L.pokalBotMatch(p, mid);
+        if (!r) return;
+        p = r.pokal;
+        geaendert = true;
+        const mm = L.pokalMatch(p, mid);
+        letzte = "Bot-Duell: " + mm.sieger + " gewinnt " + Math.max(mm.legsA, mm.legsB) + ":" + Math.min(mm.legsA, mm.legsB) + " gegen " + (mm.sieger === mm.a ? mm.b : mm.a) + ".";
+      });
+      if (!geaendert) break;
+      schutz++;
+    }
+    const i = pokalListe().findIndex(function (x) { return x && x.id === id; });
+    if (i >= 0) S.daten.pokale[i] = p;
+    speichern();
+    render();
+    if (letzte) toast(letzte);
+    if (p.fertig && !p.gespeichert) return pokalSpeichernFragen(p.id);
+    return false;
+  }
+
+  function pokalAnlegen() {
+    const st = pokalState();
+    const f = st.form || pokalFormNeu();
+    if (pokalListe().length >= L.POKAL_ANZAHL_MAX) { toast("Maximal " + L.POKAL_ANZAHL_MAX + " Turniere gespeichert. Lösche zuerst ein altes."); return; }
+    const nameEl = document.querySelector("#pokalName");
+    let neu;
+    try {
+      neu = L.pokalErstellen({ name: nameEl ? nameEl.value : f.name, groesse: f.groesse, bestOf: f.bestOf, teilnehmer: f.teilnehmer });
+    } catch (err) {
+      toast(err && err.message ? err.message : "Bitte Eingaben prüfen.");
+      return;
+    }
+    S.daten.pokale = L.normalisierePokale(pokalListe().concat([neu]));
+    st.detailId = neu.id;
+    st.ansicht = "detail";
+    st.form = null;
+    st.frageOffen = false;
+    speichern();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast("Ausgelost: " + neu.name + " · " + neu.groesse + " Teilnehmer · Best of " + neu.bestOf + ".");
+    pokalBotsSpielen(neu.id);
+  }
+
+  function pokalMatchStarten(matchId) {
+    const st = pokalState();
+    const p = pokalFinden(st.detailId);
+    if (!p) { toast("Turnier nicht gefunden."); return; }
+    if (S.daten.laufendesSpiel) { toast("Es läuft noch ein Spiel. Spiel es zu Ende oder brich es ab."); return; }
+    const m = L.pokalMatch(p, matchId);
+    if (!L.pokalMatchBereit(m)) { toast("Diese Paarung ist nicht bereit."); return; }
+    const ta = L.pokalTeilnehmer(p, m.a), tb = L.pokalTeilnehmer(p, m.b);
+    if (!ta || !tb) { toast("Teilnehmer fehlen."); return; }
+    if (ta.bot && tb.bot) { pokalBotsSpielen(p.id); return; }
+    let spiel = null;
+    try { spiel = L.pokalMatchSpiel(p, matchId); } catch (e) { spiel = null; }
+    if (!spiel) { toast("Spiel konnte nicht gestartet werden."); return; }
+    spiel.pokal = { id: p.id, matchId: matchId, name: p.name };
+    const i = pokalListe().findIndex(function (x) { return x && x.id === p.id; });
+    const gemerkt = L.pokalSpielMerken(p, matchId, spiel.id);
+    if (i >= 0 && gemerkt) S.daten.pokale[i] = gemerkt;
+    versteckeZugende();
+    sprachReset();
+    S.tab = "spiel";
+    S.startAnsicht = "home";
+    S.kategorie = null;
+    S.daten.laufendesSpiel = spiel;
+    S.undo = [];
+    S.mult = 1;
+    S.grossAnzeige = false;
+    speichern();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast("K.o.-Turnier · " + L.pokalRundenName(p, m.runde) + ": " + m.a + " gegen " + m.b + " · Best of " + p.bestOf + ".");
+  }
+
+  function pokalBildZeichnen(p) {
+    const beste = L.pokalBeste(p);
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1350;
+    const x = c.getContext("2d");
+    if (!x) return null;
+    const cond = '"Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+    const body = '"Segoe UI", system-ui, -apple-system, Arial, sans-serif';
+    x.textBaseline = "top";
+    x.fillStyle = "#08090a"; x.fillRect(0, 0, 1080, 1350);
+    x.strokeStyle = "rgba(255,255,255,0.05)"; x.lineWidth = 2;
+    for (let gx = 0; gx <= 1080; gx += 72) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 1350); x.stroke(); }
+    for (let gy = 0; gy <= 1350; gy += 72) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1080, gy); x.stroke(); }
+    x.fillStyle = "#e63e4a"; x.fillRect(0, 0, 1080, 16);
+    x.fillStyle = "#a8aab0"; x.font = "700 30px " + cond;
+    x.fillText("FLIGHTBULL K.O.-TURNIER", 64, 56);
+    let nameGroesse = 92;
+    let nameText = String(p.name || "K.o.-Turnier");
+    x.font = "800 " + nameGroesse + "px " + cond;
+    while (nameGroesse > 46 && x.measureText(nameText).width > 952) { nameGroesse -= 6; x.font = "800 " + nameGroesse + "px " + cond; }
+    if (x.measureText(nameText).width > 952) nameText = nameText.slice(0, 24) + "…";
+    x.fillStyle = "#f4f5f7";
+    x.fillText(nameText, 62, 92);
+    x.fillStyle = "#a8aab0"; x.font = "600 28px " + body;
+    x.fillText(p.groesse + " Teilnehmer · Best of " + p.bestOf + " · 501 · Double-Out", 64, 92 + nameGroesse + 6);
+    let y = 92 + nameGroesse + 58;
+    x.fillStyle = "#101113"; x.fillRect(64, y, 952, 128);
+    x.fillStyle = "#e63e4a"; x.fillRect(64, y, 8, 128);
+    x.fillStyle = "#a8aab0"; x.font = "700 26px " + cond;
+    x.fillText(p.fertig ? "TURNIERSIEGER" : "STAND", 96, y + 16);
+    let sText = p.fertig && p.sieger ? p.sieger : "Noch offen";
+    let sGroesse = 64;
+    x.font = "800 " + sGroesse + "px " + cond;
+    while (sGroesse > 34 && x.measureText(sText).width > 700) { sGroesse -= 4; x.font = "800 " + sGroesse + "px " + cond; }
+    if (x.measureText(sText).width > 700) sText = sText.slice(0, 22) + "…";
+    x.fillStyle = "#f4f5f7";
+    x.fillText(sText, 94, y + 46);
+    if (p.fertig) {
+      x.fillStyle = "#e63e4a"; x.font = "800 54px " + cond;
+      const rText = "SIEGER";
+      x.fillText(rText, 1016 - x.measureText(rText).width, y + 50);
+    }
+    y += 158;
+    x.fillStyle = "#a8aab0"; x.font = "700 26px " + cond;
+    x.fillText("BRACKET", 64, y);
+    y += 40;
+    const bracketOben = y;
+    const bracketHoehe = 560;
+    const runden = Number(p.groesse) === 8 ? 3 : 2;
+    const spaltenGap = 24;
+    const spaltenBreite = Math.floor((952 - spaltenGap * (runden - 1)) / runden);
+    for (let r = 0; r < runden; r++) {
+      const cx = 64 + r * (spaltenBreite + spaltenGap);
+      const ms = p.matches.filter(function (m) { return m.runde === r; }).sort(function (a, b) { return a.position - b.position; });
+      x.fillStyle = "#a8aab0"; x.font = "700 22px " + cond;
+      x.fillText(String(L.pokalRundenName(p, r)).toUpperCase(), cx + 4, bracketOben);
+      const kartenOben = bracketOben + 36;
+      const kartenH = 86, kartenGap = 14;
+      const gesamt = ms.length * kartenH + (ms.length - 1) * kartenGap;
+      const startY = kartenOben + Math.max(0, Math.floor((bracketHoehe - 36 - gesamt) / 2));
+      ms.forEach(function (m, i) {
+        const cy = startY + i * (kartenH + kartenGap);
+        x.fillStyle = "#101113"; x.fillRect(cx, cy, spaltenBreite, kartenH);
+        if (m.sieger) { x.fillStyle = "#e63e4a"; x.fillRect(cx, cy, 5, kartenH); }
+        [["a", m.legsA, m.a], ["b", m.legsB, m.b]].forEach(function (s, si) {
+          const ly = cy + 12 + si * 34;
+          const name = s[2] || "offen";
+          const sieger = !!m.sieger && m.sieger === s[2];
+          x.font = (sieger ? "700 25px " : "600 25px ") + body;
+          let nText = name;
+          const maxN = spaltenBreite - (m.sieger ? 76 : 28);
+          while (nText.length > 3 && x.measureText(nText).width > maxN) nText = nText.slice(0, -1);
+          if (nText !== name) nText += "…";
+          x.fillStyle = !s[2] ? "#6f7177" : (sieger ? "#f4f5f7" : "#9a9ca2");
+          x.fillText(nText, cx + 16, ly);
+          if (m.sieger) {
+            x.fillStyle = sieger ? "#f4f5f7" : "#8a8c92";
+            x.font = "800 30px " + cond;
+            x.textAlign = "right";
+            x.fillText(String(s[1]), cx + spaltenBreite - 14, ly - 2);
+            x.textAlign = "left";
+          }
+        });
+      });
+    }
+    y = bracketOben + bracketHoehe + 14;
+    x.fillStyle = "#26272b"; x.fillRect(64, y, 952, 2);
+    y += 18;
+    x.fillStyle = "#a8aab0"; x.font = "700 26px " + cond;
+    x.fillText("BESTE ZAHLEN", 64, y);
+    y += 38;
+    const zahlen = [];
+    if (beste.schnitt) zahlen.push(["Bester Schnitt", fmtZahl(beste.schnitt.wert, 1), beste.schnitt.name]);
+    if (beste.max180) zahlen.push(["Meiste 180er", String(beste.max180.wert), beste.max180.name]);
+    if (beste.finish) zahlen.push(["Höchstes Finish", String(beste.finish.wert), beste.finish.name]);
+    if (beste.legs) zahlen.push(["Meiste Legs", String(beste.legs.wert), beste.legs.name]);
+    const kacheln = zahlen.slice(0, 4);
+    if (kacheln.length) {
+      const bw = Math.floor((952 - (kacheln.length - 1) * 16) / kacheln.length);
+      kacheln.forEach(function (z, i) {
+        const bx = 64 + i * (bw + 16);
+        x.fillStyle = "#101113"; x.fillRect(bx, y, bw, 108);
+        x.fillStyle = "#a8aab0"; x.font = "700 20px " + cond;
+        let zl = z[0].toUpperCase();
+        while (zl.length > 3 && x.measureText(zl).width > bw - 28) zl = zl.slice(0, -1);
+        x.fillText(zl, bx + 14, y + 12);
+        x.fillStyle = "#f4f5f7"; x.font = "800 46px " + cond;
+        x.fillText(z[1], bx + 14, y + 38);
+        x.fillStyle = "#a8aab0"; x.font = "600 20px " + body;
+        let zn = z[2];
+        if (x.measureText(zn).width > bw - 28) {
+          while (zn.length > 3 && x.measureText(zn + "…").width > bw - 28) zn = zn.slice(0, -1);
+          zn += "…";
+        }
+        x.fillText(zn, bx + 14, y + 82);
+      });
+    } else {
+      x.fillStyle = "#a8aab0"; x.font = "600 26px " + body;
+      x.fillText("Noch keine Partien gespielt.", 64, y + 8);
+    }
+    const f = L.pokalFortschritt(p);
+    x.fillStyle = "#a8aab0"; x.font = "700 24px " + cond;
+    x.fillText("FLIGHTBULL · DART SCORER", 64, 1302);
+    x.textAlign = "right";
+    x.fillText(f.gespielt + " / " + f.gesamt + " PARTIEN", 1016, 1302);
+    x.textAlign = "left";
+    return c;
+  }
+
+  async function pokalTeilen(id) {
+    const p = pokalFinden(id);
+    pokalState().frageOffen = false;
+    if (!p) { toast("Turnier nicht gefunden."); return; }
+    try {
+      if (document.fonts && document.fonts.load) {
+        await Promise.all([document.fonts.load('800 100px "Barlow Condensed"'), document.fonts.load('700 30px "Barlow Condensed"')]);
+      }
+    } catch (e) {}
+    const c = pokalBildZeichnen(p);
+    if (!c) { toast("Bild konnte nicht erstellt werden."); return; }
+    const blob = await new Promise(function (res) { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
+    if (!blob) { toast("Bild konnte nicht erstellt werden."); return; }
+    const slug = String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+    const name = "flightbull-pokal-" + (slug || "karte") + ".png";
+    S.letztesBild = { blob: blob, name: name };
+    if (await teileBildBlob(blob, name, "FlightBull K.o.-Turnier " + p.name, "")) return;
+    let datei = null;
+    try { datei = new File([blob], name, { type: "image/png" }); } catch (e) { datei = null; }
+    if (datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })) {
+      try {
+        const geteilt = await Promise.race([
+          navigator.share({ files: [datei], title: "FlightBull K.o.-Turnier " + p.name }).then(function () { return true; }, function () { return false; }),
+          new Promise(function (res) { setTimeout(function () { res(false); }, 2500); })
+        ]);
+        if (geteilt) return;
+      } catch (e) {}
+    }
+    const url = URL.createObjectURL(blob);
+    modal('<p class="ueber">Turnier-Karte</p><h2>' + esc(p.name) + '</h2>' +
+      '<img class="wr-bild-vorschau fb-saison-bild-vorschau fb-pokal-bild-vorschau" src="' + url + '" alt="FlightBull Turnier-Karte ' + esc(p.name) + '">' +
+      '<p class="hinweis">Turnier-Karte mit Sieger, Bracket und besten Zahlen als Bild speichern oder direkt mit anderen teilen.</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold fb-saison-btn" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise fb-saison-btn" data-aktion="modal-zu">Schließen</button></div>', true, true);
+  }
+
   /* ---------- Ergebnis-Karte (PNG zum Teilen) ---------- */
 
   function ergebnisKennzahl(spiel, p) {
@@ -5920,6 +6446,7 @@
 
   function startHtml() {
     if (S.startAnsicht === "daily") return dailyHtml();
+    if (S.startAnsicht === "pokal") return pokalHtml();
     if (S.startAnsicht === "saison") return saisonHtml();
     if (S.startAnsicht === "drills") return drillsHtml();
     if (S.startAnsicht === "setup") return startSetupHtml();
@@ -5966,6 +6493,11 @@
       '</div>' +
       '<h2 class="fb-abschnitt">Weitere Modi</h2>' +
       '<div class="home-modi fb-mehr">' +
+        '<button type="button" class="modus-zeile pokal-einstieg" data-aktion="pokal-oeffnen">' +
+          '<span class="mz-ico" aria-hidden="true">' + ICONS.pokal + '</span>' +
+          '<span class="mz-text"><span class="mz-titel">K.o.-Turnier</span><span class="mz-sub">4 oder 8 Spieler · Bots &amp; Freunde · Bracket &amp; Karte · lokal</span></span>' +
+          '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
+        '</button>' +
         '<button type="button" class="modus-zeile saison-einstieg" data-aktion="saison-oeffnen">' +
           '<span class="mz-ico" aria-hidden="true">' + ICONS.pokal + '</span>' +
           '<span class="mz-text"><span class="mz-titel">Saison-Liga</span><span class="mz-sub">Tabelle, Spielplan &amp; Saison-Karte für Freunde · lokal</span></span>' +
@@ -6252,8 +6784,10 @@
     const onlineBadge = imOnline ? '<span class="badge online-badge">Online · ' + esc(S.online.code) + "</span>" : "";
     const ohneElo = !!(spiel.einstellungen && spiel.einstellungen.elo === false);
     const turnierBadge = spiel.turnier ? '<span class="badge gold">' + esc(spiel.turnier.name) + "</span>" : "";
+    const pokalNameBadge = spiel.pokal ? (spiel.pokal.name || (S.daten.pokale ? ((S.daten.pokale.find(function (x) { return x && x.id === spiel.pokal.id; }) || {}).name || "") : "")) : "";
+    const pokalBadge = spiel.pokal ? '<span class="badge gold fb-pokal-badge">K.o.-Turnier' + (pokalNameBadge ? " · " + esc(pokalNameBadge) : "") + "</span>" : "";
     const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · ohne Elo", "");
-    const badges = turnierBadge + onlineBadge +
+    const badges = turnierBadge + pokalBadge + onlineBadge +
       (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
       (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "");
     const mehrIcon = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
@@ -8085,17 +8619,20 @@
         : "") +
       '<button type="button" class="knopf gold" data-aktion="sieg-online-speichern" ' + (gespeichert ? "disabled" : "") + ">" +
       (gespeichert ? "Ergebnis gespeichert ✓" : "Ergebnis speichern") + "</button>";
-    const lokalKnoepfe =
-      '<button type="button" class="knopf leise" data-aktion="sieg-undo" ' + (S.undo.length ? "" : "disabled") + ">Letzten Wurf zurück</button>" +
-      (spiel.turnier
-        ? '<button type="button" class="knopf leise" data-aktion="sieg-turnier">Zum Turnier</button>'
-        : '<button type="button" class="knopf gold" data-aktion="sieg-revanche">Revanche</button>' +
-          '<button type="button" class="knopf leise" data-aktion="sieg-neu">Neues Spiel</button>') +
-      '<button type="button" class="knopf ' + (spiel.turnier ? "gold" : "") + '" data-aktion="sieg-weiter">Ergebnis speichern</button>' +
-      '<button type="button" class="knopf" data-aktion="ergebnis-teilen">Teilen</button>';
+    const lokalKnoepfe = spiel.pokal
+      ? '<button type="button" class="knopf leise" data-aktion="sieg-undo" ' + (S.undo.length ? "" : "disabled") + ">Letzten Wurf zurück</button>" +
+        '<button type="button" class="knopf gold" data-aktion="sieg-pokal">Zum Turnier</button>' +
+        '<button type="button" class="knopf" data-aktion="ergebnis-teilen">Teilen</button>'
+      : '<button type="button" class="knopf leise" data-aktion="sieg-undo" ' + (S.undo.length ? "" : "disabled") + ">Letzten Wurf zurück</button>" +
+        (spiel.turnier
+          ? '<button type="button" class="knopf leise" data-aktion="sieg-turnier">Zum Turnier</button>'
+          : '<button type="button" class="knopf gold" data-aktion="sieg-revanche">Revanche</button>' +
+            '<button type="button" class="knopf leise" data-aktion="sieg-neu">Neues Spiel</button>') +
+        '<button type="button" class="knopf ' + (spiel.turnier ? "gold" : "") + '" data-aktion="sieg-weiter">Ergebnis speichern</button>' +
+        '<button type="button" class="knopf" data-aktion="ergebnis-teilen">Teilen</button>';
     modal(
       '<p class="ueber">Spiel beendet' + (imOnline ? " · Online" : "") + '</p><h2>' + esc(istTeam ? teamName(gewinner.team) + " gewinnt" : gewinner.name + " gewinnt") + "</h2>" +
-      '<p class="hinweis">' + (spiel.turnier ? esc(spiel.turnier.name) + " · " : "") +
+      '<p class="hinweis">' + (spiel.turnier ? esc(spiel.turnier.name) + " · " : "") + (spiel.pokal ? "K.o.-Turnier · " + esc(spiel.pokal.name || "Turnier") + " · " : "") +
       (istTeam
         ? spiel.spieler.filter(function (p) { return p.team === gewinner.team; }).map(function (p) { return esc(p.name); }).join(" & ")
         : spiel.spieler.map(function (p) { return esc(p.name) + " " + p.legs; }).join(" · ")) + "</p>" +
@@ -8131,6 +8668,13 @@
           legsB: spiel.spieler[1].legs
         });
       }
+      if (spiel.pokal && Array.isArray(S.daten.pokale)) {
+        const pi = S.daten.pokale.findIndex(function (x) { return x && x.id === spiel.pokal.id; });
+        if (pi >= 0) {
+          const neuP = L.pokalAusSpiel(S.daten.pokale[pi], spiel.pokal.matchId, spiel);
+          if (neuP) S.daten.pokale[pi] = neuP;
+        }
+      }
     }
   }
 
@@ -8159,17 +8703,20 @@
   function spielAbschliessen(feiern) {
     const spiel = S.daten.laufendesSpiel;
     if (!spiel || spiel.sieger == null) return;
+    const pokalRef = spiel.pokal && Array.isArray(S.daten.pokale) && S.daten.pokale.some(function (x) { return x && x.id === spiel.pokal.id; }) ? { id: spiel.pokal.id } : null;
     spielBeendenArchivieren(spiel);
     versteckeZugende();
     S.daten.laufendesSpiel = null;
     S.undo = [];
     S.grossAnzeige = false;
-    S.startAnsicht = "home";
+    S.startAnsicht = pokalRef ? "pokal" : "home";
+    if (pokalRef) { const pst = pokalState(); pst.ansicht = "detail"; pst.detailId = pokalRef.id; }
     S.kategorie = null;
     speichern();
     schliesseModal();
     render();
-    if (feiern !== false) rekordFeierZeigen();
+    if (pokalRef) pokalBotsSpielen(pokalRef.id);
+    if (feiern !== false && $("#modal").hidden) rekordFeierZeigen();
   }
 
   function spielAbbrechen() {
@@ -8186,11 +8733,21 @@
       if (spiel.turnier && S.daten.turnier && S.daten.turnier.id === spiel.turnier.id) {
         S.daten.turnier = L.turnierAbbrechen(S.daten.turnier, spiel.turnier.matchId);
       }
+      let pokalAbbr = null;
+      if (spiel.pokal && Array.isArray(S.daten.pokale)) {
+        const pi = S.daten.pokale.findIndex(function (x) { return x && x.id === spiel.pokal.id; });
+        if (pi >= 0) {
+          const q = L.pokalSpielMerken(S.daten.pokale[pi], spiel.pokal.matchId, null);
+          if (q) S.daten.pokale[pi] = q;
+          pokalAbbr = { id: spiel.pokal.id };
+        }
+      }
       versteckeZugende();
       S.daten.laufendesSpiel = null;
       S.undo = [];
       S.grossAnzeige = false;
-      S.startAnsicht = "home";
+      S.startAnsicht = pokalAbbr ? "pokal" : "home";
+      if (pokalAbbr) { const pst = pokalState(); pst.ansicht = "detail"; pst.detailId = pokalAbbr.id; }
       S.kategorie = null;
       speichern();
       render();
@@ -11839,6 +12396,7 @@
     if (a === "ergebnis-kopieren") { await ergebnisKopieren(); return; }
     if (a === "ergebnis-zurueck") { ergebnisKarteZurueck(); return; }
     if (a === "sieg-weiter") { spielAbschliessen(); toast("Ergebnis im Verlauf gespeichert."); return; }
+    if (a === "sieg-pokal") { spielAbschliessen(false); toast("Ergebnis im Bracket übernommen."); return; }
     if (a === "sieg-turnier") { spielAbschliessen(false); S.tab = "turnier"; render(); const nrT = S.neueRekorde; S.neueRekorde = null; toast("Ergebnis gespeichert." + (nrT && nrT.length ? " Neuer Rekord: " + nrT.map(function (r) { return r.titel + " (" + r.deltaText + ")"; }).join(", ") + "." : "")); return; }
     if (a === "sieg-neu") { spielAbschliessen(false); S.tab = "spiel"; render(); const nrN = S.neueRekorde; S.neueRekorde = null; toast("Ergebnis gespeichert." + (nrN && nrN.length ? " Neuer Rekord: " + nrN.map(function (r) { return r.titel + " (" + r.deltaText + ")"; }).join(", ") + "." : "")); return; }
     if (a === "sieg-revanche") { spielRevanche(); return; }
@@ -11965,6 +12523,7 @@
         S.statFilter = { spieler: "", dartSet: "", modus: "", zeitraum: "gesamt", gegner: "" };
         S.backupImport = null; S.korrektur = null; S.zugende = null; S.replay = null;
         S.saison = { ansicht: "liste", detailId: null, form: null, partieId: null };
+        S.pokal = { ansicht: "liste", detailId: null, form: null, frageOffen: false };
         render();
         await speichernJetzt();
         render();
@@ -12081,6 +12640,154 @@
     if (a === "wrapped-vor") { wrappedWeiter(1); return; }
     if (a === "wrapped-zurueck") { wrappedWeiter(-1); return; }
     if (a === "wrapped-teilen") { await wrappedTeilen(); return; }
+    if (a === "pokal-oeffnen") { pokalOeffnen(); return; }
+    if (a === "pokal-zurueck") {
+      const st = pokalState();
+      if (st.ansicht === "detail") { st.ansicht = "liste"; st.detailId = null; }
+      else if (st.ansicht === "neu") { st.ansicht = "liste"; st.form = null; }
+      else { S.startAnsicht = "home"; }
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "pokal-neu") {
+      const st = pokalState();
+      if (pokalListe().length >= L.POKAL_ANZAHL_MAX) { toast("Maximal " + L.POKAL_ANZAHL_MAX + " Turniere gespeichert. Lösche zuerst ein altes."); return; }
+      st.ansicht = "neu";
+      st.form = pokalFormNeu();
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "pokal-form-abbruch") {
+      const st = pokalState();
+      st.ansicht = "liste";
+      st.form = null;
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "pokal-groesse") {
+      const st = pokalState();
+      if (!st.form) return;
+      const w = Number(el.dataset.wert) === 8 ? 8 : 4;
+      st.form.groesse = w;
+      if (st.form.teilnehmer.length > w) { st.form.teilnehmer = st.form.teilnehmer.slice(0, w); toast("Auf " + w + " Teilnehmer gekürzt."); }
+      render();
+      return;
+    }
+    if (a === "pokal-bestof") {
+      const st = pokalState();
+      if (!st.form) return;
+      const w = [1, 3, 5].indexOf(Number(el.dataset.wert)) >= 0 ? Number(el.dataset.wert) : 1;
+      st.form.bestOf = w;
+      render();
+      return;
+    }
+    if (a === "pokal-teilnehmer") {
+      const st = pokalState();
+      if (!st.form) return;
+      const name = el.dataset.wert || "";
+      if (!name) return;
+      const f = st.form;
+      const groesse = Number(f.groesse) === 8 ? 8 : 4;
+      if (f.teilnehmer.indexOf(name) >= 0) { f.teilnehmer = f.teilnehmer.filter(function (n) { return n !== name; }); render(); return; }
+      if (f.teilnehmer.length >= groesse) { toast("Schon " + groesse + " Teilnehmer gewählt – erst jemanden entfernen."); return; }
+      f.teilnehmer.push(name);
+      render();
+      return;
+    }
+    if (a === "pokal-teilnehmer-weg") {
+      const st = pokalState();
+      if (!st.form) return;
+      const name = el.dataset.wert || "";
+      st.form.teilnehmer = st.form.teilnehmer.filter(function (n) { return n !== name; });
+      render();
+      return;
+    }
+    if (a === "pokal-name-add") { pokalNameHinzufuegen(); return; }
+    if (a === "pokal-bot-modal") {
+      const st = pokalState();
+      if (!st.form) return;
+      const groesse = Number(st.form.groesse) === 8 ? 8 : 4;
+      if (st.form.teilnehmer.length >= groesse) { toast("Schon " + groesse + " Teilnehmer gewählt – erst jemanden entfernen."); return; }
+      pokalBotModalOeffnen();
+      return;
+    }
+    if (a === "pokal-bot-wahl") {
+      const st = pokalState();
+      if (!st.form) return;
+      const name = el.dataset.wert || "";
+      if (!L.botInfo(name)) { toast("Bot nicht gefunden."); return; }
+      const groesse = Number(st.form.groesse) === 8 ? 8 : 4;
+      if (st.form.teilnehmer.indexOf(name) < 0) {
+        if (st.form.teilnehmer.length >= groesse) { toast("Schon " + groesse + " Teilnehmer gewählt."); return; }
+        st.form.teilnehmer.push(name);
+      }
+      schliesseModal();
+      render();
+      return;
+    }
+    if (a === "pokal-anlegen") { pokalAnlegen(); return; }
+    if (a === "pokal-detail") {
+      const p = pokalFinden(el.dataset.wert);
+      if (!p) { toast("Turnier nicht gefunden."); return; }
+      const st = pokalState();
+      st.ansicht = "detail";
+      st.detailId = p.id;
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      if (L.pokalOffeneBots(p).length) pokalBotsSpielen(p.id);
+      return;
+    }
+    if (a === "pokal-spielen") { pokalMatchStarten(el.dataset.wert || ""); return; }
+    if (a === "pokal-speichern") {
+      const st = pokalState();
+      const id = el.dataset.wert || st.detailId;
+      if (pokalSpeichern(id)) {
+        if (!$("#modal").hidden) schliesseModal();
+        render();
+        toast("Turnier gespeichert.");
+      }
+      return;
+    }
+    if (a === "pokal-verwerfen") {
+      const st = pokalState();
+      const id = el.dataset.wert || st.detailId;
+      const p = pokalFinden(id);
+      if (!p) return;
+      const direkt = !!st.frageOffen;
+      st.frageOffen = false;
+      const weg = function () {
+        S.daten.pokale = pokalListe().filter(function (x) { return x.id !== id; });
+        st.ansicht = "liste";
+        st.detailId = null;
+        speichern();
+        render();
+        try { window.scrollTo(0, 0); } catch (e) {}
+        toast("Turnier nicht gespeichert.");
+      };
+      if (direkt) { schliesseModal(); weg(); return; }
+      frage("Turnier „" + p.name + "“ nicht speichern? Es wird dann gelöscht.", "Nicht speichern", weg);
+      return;
+    }
+    if (a === "pokal-loeschen") {
+      const id = el.dataset.wert || pokalState().detailId;
+      const p = pokalFinden(id);
+      if (!p) return;
+      frage("K.o.-Turnier „" + p.name + "“ löschen? Bracket und Ergebnisse sind dann weg.", "Löschen", function () {
+        S.daten.pokale = pokalListe().filter(function (x) { return x.id !== id; });
+        const st = pokalState();
+        st.ansicht = "liste";
+        st.detailId = null;
+        speichern();
+        render();
+        try { window.scrollTo(0, 0); } catch (e) {}
+        toast("Turnier gelöscht.");
+      });
+      return;
+    }
+    if (a === "pokal-karte") { pokalTeilen(el.dataset.wert || (S.pokal && S.pokal.detailId)); return; }
     if (a === "saison-oeffnen") { saisonOeffnen(); return; }
     if (a === "saison-zurueck") {
       const st = saisonState();
@@ -12394,6 +13101,8 @@
     else if (id === "saisonStart" && S.saison && S.saison.form) S.saison.form.start = e.target.value;
     else if (id === "saisonEnde" && S.saison && S.saison.form) S.saison.form.ende = e.target.value;
     else if (id === "saisonNeuerSpieler" && S.saison && S.saison.form) S.saison.form.neuerName = e.target.value;
+    else if (id === "pokalName" && S.pokal && S.pokal.form) S.pokal.form.name = e.target.value;
+    else if (id === "pokalNeuerName" && S.pokal && S.pokal.form) S.pokal.form.neuerName = e.target.value;
     else if (id === "neuerName") S.eingabeName = e.target.value;
     else if (id === "neuerTurnierName") S.tuEingabe = e.target.value;
     else if (id === "turnierName") S.tuName = e.target.value;
@@ -12521,6 +13230,9 @@
     if (e.key === "Enter" && e.target && e.target.id === "neuerName") {
       e.preventDefault();
       nameHinzufuegen("start");
+    } else if (e.key === "Enter" && e.target && e.target.id === "pokalNeuerName") {
+      e.preventDefault();
+      pokalNameHinzufuegen();
     } else if (e.key === "Enter" && e.target && e.target.id === "saisonNeuerSpieler") {
       e.preventDefault();
       saisonNameHinzufuegen();
@@ -12931,6 +13643,10 @@
       const spiel = S.daten && S.daten.laufendesSpiel;
       if (spiel && spiel.turnier && S.daten.turnier && S.daten.turnier.id === spiel.turnier.id) {
         S.daten.turnier = L.turnierAbbrechen(S.daten.turnier, spiel.turnier.matchId);
+      }
+      if (spiel && spiel.pokal && Array.isArray(S.daten.pokale)) {
+        const pi = S.daten.pokale.findIndex(function (x) { return x && x.id === spiel.pokal.id; });
+        if (pi >= 0) { const q = L.pokalSpielMerken(S.daten.pokale[pi], spiel.pokal.matchId, null); if (q) S.daten.pokale[pi] = q; }
       }
       if (S.daten) S.daten.laufendesSpiel = null;
       laufendNotfallLoeschen();
