@@ -4633,13 +4633,164 @@
     body[data-theme="flightbull"] .sp-sheet-box { animation: none !important; }
   }
 </style>
+<style id="flightbull-4-14">
+  /* ---------- Runde 4.14: Trainings-Drills, Formkurve, Wochenziele ---------- */
+  body[data-theme="flightbull"].drill-aktiv .kopf { display: none; }
+  body[data-theme="flightbull"].drill-aktiv .app { padding-bottom: 76px !important; }
+
+  /* Wochenziele auf der Startseite */
+  body[data-theme="flightbull"] .fb-wz-karte { margin: 0 0 12px; padding: 16px; background: #101113; border: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-wz-karte .fb-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-wz-kopf { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  body[data-theme="flightbull"] .fb-wz-kopf > div { min-width: 0; }
+  body[data-theme="flightbull"] .fb-wz-kopf h2 { margin: 2px 0 0; font-family: var(--fb-cond); font-size: 22px; font-weight: 800; line-height: 1.12; letter-spacing: .02em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-wz-kopf .fb-daily-serie-chip { border: 0; padding: 0; font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #9a9ca2; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-wz-haupt { display: flex; align-items: center; gap: 14px; }
+  body[data-theme="flightbull"] .fb-wz-ring-wrap { flex: 0 0 86px; width: 86px; height: 86px; }
+  body[data-theme="flightbull"] .fb-wz-ring { display: block; width: 100%; height: 100%; }
+  body[data-theme="flightbull"] .fb-wz-ring-spur { fill: none; stroke: #23252a; stroke-width: 6; }
+  body[data-theme="flightbull"] .fb-wz-ring-lauf { fill: none; stroke: var(--rot); stroke-width: 6; }
+  body[data-theme="flightbull"] .fb-wz-ring-wrap.fertig .fb-wz-ring-lauf { stroke: #f4f5f7; }
+  body[data-theme="flightbull"] .fb-wz-ring-text { fill: var(--text); font-family: var(--fb-cond); font-size: 17px; font-weight: 800; }
+  body[data-theme="flightbull"] .fb-wz-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  body[data-theme="flightbull"] .fb-wz-text > strong { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; letter-spacing: .02em; line-height: 1.1; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-wz-stand { margin: 0; font-family: var(--fb-body); font-size: 14px; line-height: 1.4; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-wz-text .fb-balken,
+  body[data-theme="flightbull"] .fb-drill-karte .fb-balken { height: 6px; margin-top: 3px; background: #1a1b1f; border-radius: 0 !important; overflow: hidden; }
+  body[data-theme="flightbull"] .fb-wz-text .fb-balken i,
+  body[data-theme="flightbull"] .fb-drill-karte .fb-balken i { display: block; height: 100%; background: var(--rot); border-radius: 0 !important; }
+  body[data-theme="flightbull"] .fb-wz-serie { margin: 3px 0 0; font-family: var(--fb-body); font-size: 13.5px; line-height: 1.4; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-wz-serie b { color: var(--text); font-weight: 700; }
+  body[data-theme="flightbull"] .fb-wz-fertig { margin: 12px 0 0; padding: 10px 12px; border: 1px solid #f4f5f7; background: #17181c; color: var(--text); font-family: var(--fb-body); font-size: 14px; line-height: 1.4; }
+  body[data-theme="flightbull"] .fb-wz-fertig b { font-family: var(--fb-cond); font-size: 16px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-wz-ziele { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+  body[data-theme="flightbull"] .fb-wz-ziel { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 12px; text-align: left; background: #0c0d0f; border: 1px solid var(--linie); color: var(--text); cursor: pointer; }
+  body[data-theme="flightbull"] .fb-wz-ziel:hover { border-color: var(--linie3); background: #141518; }
+  body[data-theme="flightbull"] .fb-wz-ziel.aktiv { border-color: var(--linie3); box-shadow: inset 3px 0 0 var(--rot); background: #141518; }
+  body[data-theme="flightbull"] .fb-wz-ziel-punkt { flex: 0 0 18px; width: 18px; height: 18px; border: 1px solid var(--linie3); display: grid; place-items: center; }
+  body[data-theme="flightbull"] .fb-wz-ziel.aktiv .fb-wz-ziel-punkt::after { content: ""; display: block; width: 10px; height: 10px; background: var(--rot); }
+  body[data-theme="flightbull"] .fb-wz-ziel-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  body[data-theme="flightbull"] .fb-wz-ziel-text strong { font-family: var(--fb-cond); font-size: 18px; font-weight: 700; letter-spacing: .02em; line-height: 1.1; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-wz-ziel-text small { font-family: var(--fb-body); font-size: 13px; line-height: 1.35; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-wz-ziel-haken { flex: 0 0 auto; font-family: var(--fb-cond); font-size: 20px; font-weight: 800; color: var(--text); }
+  body[data-theme="flightbull"] .fb-wz-karte > .legende-klein { display: block; margin: 10px 0 0; font-family: var(--fb-body); font-size: 13px; line-height: 1.45; color: var(--leiser); }
+
+  /* Trainings-Drills: Karte auf der Startseite */
+  body[data-theme="flightbull"] .fb-drills-karte { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; padding: 16px; margin: 0 0 12px; text-align: left; background: #101113; border: 1px solid var(--linie); color: var(--text); cursor: pointer; }
+  body[data-theme="flightbull"] .fb-drills-karte:hover { background: #15161a; border-color: var(--linie3); }
+  body[data-theme="flightbull"] .fb-drills-karte-kopf { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; }
+  body[data-theme="flightbull"] .fb-drills-karte .fb-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drills-karte .fb-daily-serie-chip { border: 0; padding: 0; font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #9a9ca2; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drills-karte > strong { margin-top: 1px; font-family: var(--fb-cond); font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: .02em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-drills-karte-sub { font-family: var(--fb-body); font-size: 15px; line-height: 1.4; color: #9a9ca2; }
+  body[data-theme="flightbull"] .fb-drill-karte-teile { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 2px; }
+  body[data-theme="flightbull"] .fb-drill-karte-teil { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 8px; background: #0c0d0f; border: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-drill-karte-teil small { font-family: var(--fb-cond); font-size: 11px; font-weight: 700; letter-spacing: .08em; line-height: 1.15; text-transform: uppercase; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-karte-teil b { font-family: var(--fb-cond); font-size: 18px; font-weight: 800; line-height: 1; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drills-karte-fuss { margin-top: 4px; font-family: var(--fb-body); font-size: 15px; font-weight: 600; color: var(--text); }
+
+  /* Trainings-Drills: Liste, Spiel, Ergebnis */
+  body[data-theme="flightbull"] .fb-drills,
+  body[data-theme="flightbull"] .fb-drill { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 720px; margin: 0 auto; }
+  body[data-theme="flightbull"] .fb-drills .setup-kopf,
+  body[data-theme="flightbull"] .fb-drill .setup-kopf { padding: 0 0 2px; }
+  body[data-theme="flightbull"] .fb-drills .setup-titel .unter { margin: 4px 0 0; font-family: var(--fb-body); font-size: 15px; line-height: 1.4; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-liste { display: flex; flex-direction: column; gap: 10px; }
+  body[data-theme="flightbull"] .fb-drill-liste-karte { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 16px 18px; text-align: left; background: #101113; border: 1px solid var(--linie); border-left: 3px solid var(--rot); color: var(--text); cursor: pointer; }
+  body[data-theme="flightbull"] .fb-drill-liste-karte:hover { background: #15161a; border-color: var(--linie3); border-left-color: var(--rot); }
+  body[data-theme="flightbull"] .fb-drill-liste-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  body[data-theme="flightbull"] .fb-drill-liste-kopf .fb-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-liste-pfeil { font-family: var(--fb-body); font-size: 15px; font-weight: 600; color: var(--text); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-liste-karte > strong { font-family: var(--fb-cond); font-size: 24px; font-weight: 800; line-height: 1.05; letter-spacing: .02em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-drill-liste-text { font-family: var(--fb-body); font-size: 14px; line-height: 1.45; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-liste-fuss { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 4px; padding-top: 10px; border-top: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-drill-liste-best,
+  body[data-theme="flightbull"] .fb-drill-liste-letzte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  body[data-theme="flightbull"] .fb-drill-liste-fuss small { font-family: var(--fb-body); font-size: 13px; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-drill-liste-fuss b { font-family: var(--fb-cond); font-size: 18px; font-weight: 800; line-height: 1.15; letter-spacing: .01em; }
+
+  body[data-theme="flightbull"] .fb-drill-karte { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px !important; }
+  body[data-theme="flightbull"] .fb-drill-stand { display: flex; align-items: stretch; gap: 10px; }
+  body[data-theme="flightbull"] .fb-drill-ziel { flex: 0 0 auto; min-width: 86px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 10px; background: #0c0d0f; border: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-drill-ziel .fb-label { font-family: var(--fb-body); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-ziel b { font-family: var(--fb-cond); font-size: 48px; font-weight: 800; line-height: .95; font-variant-numeric: tabular-nums; }
+  body[data-theme="flightbull"] .fb-drill-zahlen { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  body[data-theme="flightbull"] .fb-drill-zahlen > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; padding: 6px 8px; background: #0c0d0f; border: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-drill-zahlen small { font-family: var(--fb-body); font-size: 11px; line-height: 1.1; color: var(--leiser); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-zahlen b { font-family: var(--fb-cond); font-size: 22px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-zahlen span { font-family: var(--fb-body); font-size: 11px; line-height: 1.1; color: var(--leiser); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-balken { display: flex; flex-direction: column; gap: 4px; }
+  body[data-theme="flightbull"] .fb-drill-balken .fb-balken { margin-top: 0; }
+  body[data-theme="flightbull"] .fb-drill-hinweis { margin: 0; font-family: var(--fb-body); font-size: 14px; line-height: 1.35; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-karte .wurf-slots { margin: 0; }
+  body[data-theme="flightbull"] .fb-drill-karte .wurf-chip { min-height: 44px; }
+  body[data-theme="flightbull"] .fb-drill-pad { margin-top: 0; max-width: none; width: 100%; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-raster { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, .95fr) !important; grid-template-rows: repeat(5, auto); gap: 5px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-undo { grid-column: 5 !important; grid-row: 1 / span 2 !important; gap: 3px; font-size: 13px; letter-spacing: 0; text-transform: none; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-undo svg { width: 20px; height: 20px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-sonder-0 { grid-column: 5 !important; grid-row: 3 !important; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-sonder-25 { grid-column: 5 !important; grid-row: 4 !important; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-sonder-50 { grid-column: 5 !important; grid-row: 5 !important; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-zahl,
+  body[data-theme="flightbull"] .fb-drill-pad .pad-key { aspect-ratio: auto; min-height: 54px; padding: 4px 2px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-zahl { font-size: 24px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-key { font-size: 19px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-zahl small,
+  body[data-theme="flightbull"] .fb-drill-pad .pad-key small { font-family: var(--fb-body); font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-modis { gap: 5px; margin-top: 5px; }
+  body[data-theme="flightbull"] .fb-drill-pad .pad-modus { min-height: 48px; padding: 6px; }
+
+  body[data-theme="flightbull"] .fb-drill-result-karte { padding: 18px 16px !important; }
+  body[data-theme="flightbull"] .fb-drill-result-karte .fb-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-rekord-banner { margin: 0 0 10px; padding: 10px 12px; background: #e63e4a; color: #fff; font-family: var(--fb-cond); font-size: 19px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-drill-result-karte h2.fb-drill-result-wert { margin: 2px 0; font-family: var(--fb-cond); font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: .01em; }
+  body[data-theme="flightbull"] .fb-drill-result-delta { margin: 0 0 14px; font-family: var(--fb-body); font-size: 15px; line-height: 1.45; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-result-zahlen { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 12px; }
+  body[data-theme="flightbull"] .fb-drill-result-zahlen > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px; background: #0c0d0f; border: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-drill-result-zahlen small { font-family: var(--fb-body); font-size: 12px; line-height: 1.15; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-drill-result-zahlen b { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; line-height: 1.05; white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-drill-result-best { margin: 0 0 14px; font-family: var(--fb-body); font-size: 14px; line-height: 1.4; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-drill-result-best b { color: var(--text); font-weight: 600; }
+  body[data-theme="flightbull"] .fb-drill-result-karte .knopfreihe .knopf { flex: 1 1 120px; min-height: 48px; }
+
+  /* Formkurve */
+  body[data-theme="flightbull"] .fb-form-karte .fb-elo-hinweis { margin-top: 0; }
+  @media (max-width: 420px) {
+    body[data-theme="flightbull"] .fb-drill-result-zahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-height: 700px) {
+    body[data-theme="flightbull"] .fb-drill .setup-titel .ueber { display: none; }
+    body[data-theme="flightbull"] .fb-drill .setup-titel h1 { font-size: 28px; }
+    body[data-theme="flightbull"] .fb-drill .setup-titel .unter { font-size: 13px; margin-top: 2px; }
+    body[data-theme="flightbull"] .fb-drill-karte { gap: 6px; padding: 10px 12px !important; }
+    body[data-theme="flightbull"] .fb-drill-ziel b { font-size: 40px; }
+    body[data-theme="flightbull"] .fb-drill-hinweis { font-size: 13px; }
+    body[data-theme="flightbull"] .fb-drill-karte .wurf-chip { min-height: 40px; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-raster { gap: 4px; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-zahl,
+    body[data-theme="flightbull"] .fb-drill-pad .pad-key { min-height: 48px; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-zahl { font-size: 21px; }
+    body[data-theme="flightbull"] .fb-drill-balken .fb-drill-hinweis { display: none; }
+    body[data-theme="flightbull"] .fb-drill { gap: 6px; }
+    body[data-theme="flightbull"] .fb-drill .setup-titel h1 { font-size: 25px; }
+    body[data-theme="flightbull"] .fb-drill-karte { gap: 5px; padding: 8px 10px !important; }
+    body[data-theme="flightbull"] .fb-drill-ziel b { font-size: 30px; }
+    body[data-theme="flightbull"] .fb-drill-karte .wurf-chip { min-height: 36px; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-zahl,
+    body[data-theme="flightbull"] .fb-drill-pad .pad-key { min-height: 48px; }
+    body[data-theme="flightbull"] .fb-drill-ziel b { font-size: 36px; }
+    body[data-theme="flightbull"] .fb-drill .setup-titel .unter { display: none; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-modus { min-height: 48px; font-size: 15px; }
+    body[data-theme="flightbull"] .fb-drill-pad .pad-modus small { font-size: 11px; }
+  }
+</style>
 </head>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.13</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.14</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>

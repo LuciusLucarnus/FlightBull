@@ -24,13 +24,13 @@ Easy, Medium and Hard, plus 12 named house bots and 12 pro bots (approximate val
 On your phone and on a laptop, the live scanner runs directly in the app or in the browser: the selected camera shows the board, calm new darts are detected and entered once with number and ring into the running game. On a laptop this also works with a USB webcam; if several cameras are connected, pick one by name at the top of the scanner and switch during the game. One-time alignment (tap 20 top, 6 right, 3 bottom, 11 left, confirm the empty board) is enough per camera position; calibration and reference are stored per camera, so later starts go straight to live. The live image stays on the device and is not saved. Unsure hits are shown for review first; manual entry is always available. Photo scanning remains as a fallback. There is only this one clear path – no server address, Python service or printed calibration sheet.
 
 **Coach and training**
-15 coach lessons in five levels with text, tip and exercise. A training plan built from your own stats suggests suitable exercises. There is also Daily Checkout, a warm-up timer, ghost legs, throw tracking with heatmap and checkout suggestions based on your double stats.
+15 coach lessons in five levels with text, tip and exercise. A training plan built from your own stats suggests suitable exercises. There is also Daily Checkout, a warm-up timer, ghost legs, throw tracking with heatmap and checkout suggestions based on your double stats. Three training drills – Around the Clock, Bob's 27 and the doubles ladder – show progress, sum and your saved personal best with a “New record” note. Weekly goals (3 legs of 501, 20 minutes of doubles training or 10 drills) come with a progress ring, a streak in weeks and a clear completion note.
 
 **Online league and spectator display**
 Online rooms, live lobby and online league are prepared but not yet enabled in this version: the app shows “Server not online yet” and disables the online buttons, with no server address field. Once the server is running, they work without entering an address (no account, no cloud). The spectator display shows the current match on a TV or laptop via link and QR code – read-only. Without a server, the app works fully offline.
 
 **History, replay and stats**
-Every saved match can be replayed throw by throw. Stats, Elo history, head-to-head, records, leg history and dart sets show where you stand. The yearly review (Wrapped) sums up your dart year in slides.
+Every saved match can be replayed throw by throw. Stats, Elo history, form curve (rolling 3-dart average of the last 10 legs), head-to-head, records, leg history and dart sets show where you stand. The yearly review (Wrapped) sums up your dart year in slides.
 
 **Backup**
 All data can be exported as a JSON file and imported on another device.

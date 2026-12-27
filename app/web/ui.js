@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.13";
+  const VERSION = "4.14";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -83,6 +83,8 @@
     ergebnisKarte: null,
     fortsetzen: null,
     eloSpieler: "",
+    formSpieler: "",
+    drills: { ansicht: "liste", drill: null, zustand: null, startZeit: 0, ergebnis: null, mult: 1, stapel: [] },
     korrektur: null,
     grossAnzeige: false,
     mehrOffen: false,
@@ -404,6 +406,8 @@
     daten.aktivitaet = L.normalisiereAktivitaet(daten.aktivitaet);
     daten.tagesziel = L.normalisiereTagesziel(daten.tagesziel);
     daten.wochenliga = L.normalisiereWochenliga(daten.wochenliga);
+    daten.drills = L.normalisiereDrills(daten.drills);
+    daten.wochenziele = L.normalisiereWochenziele(daten.wochenziele);
     daten.ghosts = L.normalisiereGhosts(daten.ghosts);
     delete daten.streakFreeze;
     daten.botKarten = L.normalisiereBotKarten(daten.botKarten);
@@ -2734,6 +2738,7 @@
     const planJetzt = L.trainingsplan(S.daten.verlauf, { spieler: aktiverSpielerName() });
     S.daten.trainingsplan = L.trainingsplanNachSpiel(planJetzt, S.daten.trainingsplan, spiel, archiv.beendet);
     wochenligaPruefen(false);
+    wochenzieleAktualisieren(true);
     if (S.online) onlineWochenligaSenden();
     return neu;
   }
@@ -3540,6 +3545,7 @@
     const startAktiv = !liveAktiv && S.tab === "spiel" && (imOnline ? S.online.ansicht !== "spiel" : !lokalSichtbar);
     document.body.classList.toggle("start-theme", startAktiv);
     document.body.classList.toggle("home-aktiv", startAktiv && S.startAnsicht === "home" && !imOnline);
+    document.body.classList.toggle("drill-aktiv", startAktiv && S.startAnsicht === "drills" && !imOnline);
     const laufend = imOnline
       ? (S.online.ansicht === "spiel" && S.online.raum && S.online.raum.spiel ? S.online.raum.spiel : null)
       : (lokalSichtbar ? S.daten.laufendesSpiel : null);
@@ -4141,6 +4147,371 @@
     if (!S.daten) return;
     S.daten.aktivitaet = L.aktivitaetErfassen(S.daten.aktivitaet, name || aktiverSpielerName(), heuteDatum(), werte || {});
     wochenligaPruefen(false);
+  }
+
+  /* ---------- Runde 4.14: Trainings-Drills, Formkurve, Wochenziele ---------- */
+
+  function drillsState() {
+    if (!S.drills) S.drills = { ansicht: "liste", drill: null, zustand: null, startZeit: 0, ergebnis: null, mult: 1, stapel: [] };
+    if (!Array.isArray(S.drills.stapel)) S.drills.stapel = [];
+    if (!S.drills.mult) S.drills.mult = 1;
+    return S.drills;
+  }
+
+  function drillsLeeren() {
+    S.drills = { ansicht: "liste", drill: null, zustand: null, startZeit: 0, ergebnis: null, mult: 1, stapel: [] };
+  }
+
+  function drillsOeffnen() {
+    S.tab = "spiel";
+    S.startAnsicht = "drills";
+    S.kategorie = null;
+    drillsLeeren();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function drillsZurueckListe() {
+    S.startAnsicht = "drills";
+    drillsLeeren();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function drillStarten(key) {
+    const z = L.drillNeu(key);
+    if (!z) return;
+    S.tab = "spiel";
+    S.startAnsicht = "drills";
+    S.drills = { ansicht: "spiel", drill: key, zustand: z, startZeit: Date.now(), ergebnis: null, mult: 1, stapel: [] };
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function drillWurfEingeben(dart) {
+    const ds = drillsState();
+    if (ds.ansicht !== "spiel" || !ds.zustand || ds.zustand.fertig) return;
+    ds.stapel.push(L.klon(ds.zustand));
+    if (ds.stapel.length > 400) ds.stapel.shift();
+    const r = L.drillWurf(ds.zustand, dart);
+    ds.zustand = r.zustand;
+    if (r.ereignis === "fertig") { drillFertigSpeichern(); return; }
+    render();
+  }
+
+  function drillUndo() {
+    const ds = drillsState();
+    if (ds.ansicht !== "spiel" || !ds.stapel.length) return;
+    ds.zustand = ds.stapel.pop();
+    render();
+  }
+
+  function drillAbbrechen() {
+    const ds = drillsState();
+    if (ds.ansicht === "spiel" && ds.zustand && ds.zustand.darts > 0) {
+      frage("Drill abbrechen? Der Lauf wird nicht gespeichert.", "Abbrechen", function () {
+        drillsZurueckListe();
+      });
+      return;
+    }
+    if (ds.ansicht === "spiel" || ds.ansicht === "ergebnis") { drillsZurueckListe(); return; }
+    S.startAnsicht = "home";
+    drillsLeeren();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function drillFertigSpeichern() {
+    const ds = drillsState();
+    if (!ds.zustand || !ds.zustand.fertig) return;
+    const dauerSek = Math.max(1, Math.min(7200, Math.round((Date.now() - (ds.startZeit || Date.now())) / 1000)));
+    const r = L.drillSpeichern(S.daten.drills, ds.zustand, { datum: new Date().toISOString(), dauerSek: dauerSek });
+    S.daten.drills = r.drills;
+    ds.ergebnis = Object.assign({}, r.ergebnis, { dauerSek: dauerSek, datum: new Date().toISOString() });
+    ds.ansicht = "ergebnis";
+    ds.startZeit = 0;
+    ds.stapel = [];
+    const wz = wochenzieleAktualisieren(false);
+    speichern();
+    let text = r.ergebnis.neuerRekord
+      ? "Neuer Rekord: " + r.ergebnis.name + " – " + r.ergebnis.wertText + "."
+      : r.ergebnis.name + ": " + r.ergebnis.wertText + " · Bestwert " + r.ergebnis.bestText + ".";
+    if (wz && wz.neuErfuellt) text += " Wochenziel geschafft: " + wz.fortschritt.name + "!";
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    toast(text);
+  }
+
+  function drillPadHtml(z) {
+    const ds = drillsState();
+    const mult = ds.mult === 3 ? 3 : ds.mult === 2 ? 2 : 1;
+    const dis = z.fertig ? " disabled" : "";
+    const ziele = L.drillZiele(z.drill);
+    const ziel = ziele[Math.min(z.zielIndex, L.DRILL_ZIEL_ANZAHL - 1)];
+    let zahlen = "";
+    for (let n = 1; n <= 20; n++) {
+      const zeile = Math.floor((n - 1) / 4) + 1;
+      const spalte = ((n - 1) % 4) + 1;
+      const istZiel = !z.fertig && n === ziel;
+      zahlen += '<button type="button" class="pad-zahl' + (istZiel ? " ziel" : "") + '" style="grid-row:' + zeile + ';grid-column:' + spalte + '" data-aktion="drill-wurf" data-seg="' + n + '" data-mult="' + mult + '"' + dis + '>' + n + '<small>' + (n * mult) + '</small></button>';
+    }
+    const undo = '<button type="button" class="pad-key pad-undo" data-aktion="drill-undo" aria-label="Letzten Dart zurücknehmen"' + (ds.stapel && ds.stapel.length ? "" : " disabled") + '>' + ICONS.zurueck + '<small>Zurück</small></button>';
+    const nullBtn = '<button type="button" class="pad-key pad-sonder-0" data-aktion="drill-wurf" data-seg="0" data-mult="0"' + dis + '>0<small>Daneben</small></button>';
+    const b25 = '<button type="button" class="pad-key pad-sonder-25" data-aktion="drill-wurf" data-seg="25" data-mult="1"' + dis + '>25<small>Bull</small></button>';
+    const b50 = '<button type="button" class="pad-key pad-sonder-50" data-aktion="drill-wurf" data-seg="25" data-mult="2"' + dis + '>50<small>D-Bull</small></button>';
+    const modis = '<div class="pad-modis" style="grid-template-columns:repeat(3,1fr)">' +
+      [[1, "Einfach", "×1"], [2, "Doppel", "×2"], [3, "Dreifach", "×3"]].map(function (m) {
+        return '<button type="button" class="pad-modus ' + (mult === m[0] ? "aktiv" : "") + '" data-aktion="drill-mult" data-wert="' + m[0] + '" aria-pressed="' + (mult === m[0]) + '"' + dis + '>' + m[1] + '<small>' + m[2] + '</small></button>';
+      }).join("") + '</div>';
+    return '<div class="pad fb-drill-pad"><div class="pad-raster">' + undo + nullBtn + b25 + b50 + zahlen + '</div>' + modis + '</div>';
+  }
+
+  function drillSpielHtml() {
+    const ds = drillsState();
+    const z = ds.zustand;
+    const info = z ? L.drillInfo(z.drill) : null;
+    if (!z || !info) { ds.ansicht = "liste"; return drillListeHtml(); }
+    const ziele = L.drillZiele(z.drill);
+    const ziel = ziele[Math.min(z.zielIndex, L.DRILL_ZIEL_ANZAHL - 1)];
+    const best = L.drillBest(S.daten.drills, z.drill);
+    const uebrig = 3 - z.zielDarts;
+    const zielUnter = z.drill === "aoc"
+      ? "Triff die " + ziel + " der Reihe nach."
+      : z.drill === "bobs"
+        ? "D" + ziel + " · noch " + uebrig + (uebrig === 1 ? " Dart" : " Darts")
+        : "D" + ziel + " · Sprosse " + (Math.min(z.zielIndex, 19) + 1) + " von 20 · noch " + uebrig + (uebrig === 1 ? " Dart" : " Darts");
+    const bestZahl = best ? String(Math.round(best.wert)) : "–";
+    const bestEinheit = info.key === "aoc" ? (best && best.wert === 1 ? "Dart" : "Darts") : (best && Math.abs(best.wert) === 1 ? "Punkt" : "Punkte");
+    const bestName = bestEinheit === "Darts" || bestEinheit === "Dart" ? "wenigste Darts" : "höchste Summe";
+    const zielName = z.drill === "aoc" ? "Nächste Zahl" : z.drill === "bobs" ? "Doppel" : "Sprosse " + (Math.min(z.zielIndex, 19) + 1);
+    return '<section class="fb-drill">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="drill-abbrechen" aria-label="Drill abbrechen">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Trainings-Drill</p><div class="titel-zeile"><h1>' + esc(info.name) + '</h1></div><p class="unter">' + esc(info.kurz) + '</p></div></div>' +
+      '<div class="karte fb-drill-karte">' +
+        '<div class="fb-drill-stand">' +
+          '<div class="fb-drill-ziel"><span class="fb-label">' + esc(zielName) + '</span><b id="drillZiel">' + esc(L.drillZielLabel(z.drill, ziel)) + '</b></div>' +
+          '<div class="fb-drill-zahlen">' +
+            '<div><small>Fortschritt</small><b id="drillFortschritt">' + z.zielIndex + " / " + L.DRILL_ZIEL_ANZAHL + '</b></div>' +
+            '<div><small>Summe</small><b id="drillSumme">' + z.summe + '</b></div>' +
+            '<div><small>Bestwert</small><b id="drillBest">' + esc(bestZahl) + '</b><span>' + esc(bestEinheit) + '</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fb-drill-balken"><div class="fb-balken"><i style="width:' + Math.round((z.zielIndex / L.DRILL_ZIEL_ANZAHL) * 100) + '%"></i></div><p class="fb-drill-hinweis" id="drillHinweis">' + esc(zielUnter) + ' · Bestwert: ' + esc(best ? L.drillWertText(z.drill, best.wert) + " (" + bestName + ")" : "noch keiner") + '</p></div>' +
+        dailySlotsHtml({ maxDarts: 3 }, z.letzteDarts || []) +
+        drillPadHtml(z) +
+      '</div></section>';
+  }
+
+  function drillListeHtml() {
+    const drills = L.normalisiereDrills(S.daten.drills);
+    const karten = L.DRILLS.map(function (info) {
+      const best = drills.beste[info.key];
+      const letzte = drills.verlauf.find(function (e) { return e.drill === info.key; });
+      const bestText = best ? L.drillWertText(info.key, best.wert) : "Noch kein Bestwert";
+      const letzteText = letzte
+        ? L.drillWertText(info.key, letzte.wert) + " · " + letzte.fortschritt + "/" + L.DRILL_ZIEL_ANZAHL + (letzte.neuerRekord ? " · Neuer Rekord" : "")
+        : "Noch kein Lauf";
+      return '<button type="button" class="fb-drill-liste-karte" data-aktion="drill-start" data-wert="' + esc(info.key) + '">' +
+        '<span class="fb-drill-liste-kopf"><span class="fb-label">' + esc(info.kurz) + '</span><span class="fb-drill-liste-pfeil" aria-hidden="true">Starten →</span></span>' +
+        '<strong>' + esc(info.name) + '</strong>' +
+        '<span class="fb-drill-liste-text">' + esc(info.beschreibung) + '</span>' +
+        '<span class="fb-drill-liste-fuss">' +
+          '<span class="fb-drill-liste-best"><small>Bestwert</small><b>' + esc(bestText) + '</b></span>' +
+          '<span class="fb-drill-liste-letzte"><small>Letzter Lauf</small><b>' + esc(letzteText) + '</b></span>' +
+        '</span></button>';
+    }).join("");
+    return '<section class="fb-drills">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="drills-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Training</p><div class="titel-zeile"><h1>Trainings-Drills</h1></div><p class="unter">Drei eigene Drills – jeder mit Fortschritt, Summe und persönlichem Bestwert.</p></div></div>' +
+      '<div class="fb-drill-liste">' + karten + '</div>' +
+      '<p class="legende-klein">Jeder Drill speichert deinen Bestwert auf diesem Gerät. Ein neuer Bestwert wird mit „Neuer Rekord“ gefeiert.</p></section>';
+  }
+
+  function drillErgebnisHtml() {
+    const ds = drillsState();
+    const e = ds.ergebnis;
+    if (!e) { ds.ansicht = "liste"; return drillListeHtml(); }
+    const info = L.drillInfo(e.drill);
+    const best = L.drillBest(S.daten.drills, e.drill);
+    const titel = e.neuerRekord ? "Neuer Rekord" : (e.grund === "gerissen" ? "Leiter gerissen" : "Drill geschafft");
+    const unter = e.neuerRekord ? "Persönlicher Bestwert gespeichert." : "Lauf gespeichert.";
+    return '<section class="fb-drill fb-drill-erg">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="drill-zurueck" aria-label="Zurück zur Drill-Übersicht">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Trainings-Drill · ' + esc(info ? info.name : "") + '</p><div class="titel-zeile"><h1>' + esc(titel) + '</h1></div><p class="unter">' + esc(unter) + '</p></div></div>' +
+      '<div class="karte fb-drill-result-karte' + (e.neuerRekord ? " rekord" : "") + '">' +
+        (e.neuerRekord ? '<p class="fb-drill-rekord-banner" role="status">★ Neuer Rekord: ' + esc(e.wertText) + '</p>' : "") +
+        '<span class="fb-label">' + esc(e.bestLabel) + '</span>' +
+        '<h2 class="fb-drill-result-wert">' + esc(e.wertText) + '</h2>' +
+        '<p class="fb-drill-result-delta">' + esc((e.grund === "gerissen" ? "Leiter gerissen – drei Fehlwürfe auf einer Sprosse. " : "") + e.rekordText) + '</p>' +
+        '<div class="fb-drill-result-zahlen">' +
+          '<div><small>Fortschritt</small><b>' + e.fortschritt + ' / ' + e.gesamt + '</b></div>' +
+          '<div><small>Summe</small><b>' + e.summe + '</b></div>' +
+          '<div><small>Darts</small><b>' + e.darts + '</b></div>' +
+          '<div><small>Zeit</small><b>' + esc(fmtDauer(e.dauerSek || 0)) + '</b></div>' +
+        '</div>' +
+        '<p class="fb-drill-result-best">Bestwert ' + esc(info ? info.name : "") + ': <b>' + esc(best ? L.drillWertText(e.drill, best.wert) : "–") + '</b></p>' +
+        '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="drill-nochmal">Nochmal</button><button type="button" class="knopf leise" data-aktion="drill-zurueck">Zur Übersicht</button></div>' +
+      '</div></section>';
+  }
+
+  function drillsHtml() {
+    const ds = drillsState();
+    if (ds.ansicht === "spiel") return drillSpielHtml();
+    if (ds.ansicht === "ergebnis") return drillErgebnisHtml();
+    return drillListeHtml();
+  }
+
+  function drillsKarteHtml() {
+    const drills = L.normalisiereDrills(S.daten.drills);
+    const teile = L.DRILLS.map(function (info) {
+      const b = drills.beste[info.key];
+      return '<span class="fb-drill-karte-teil"><small>' + esc(info.name) + '</small><b>' + esc(b ? L.drillWertText(info.key, b.wert) : "–") + '</b></span>';
+    }).join("");
+    return '<button type="button" class="fb-drills-karte" data-aktion="drills-oeffnen">' +
+      '<span class="fb-drills-karte-kopf"><span class="fb-label">Trainings-Drills</span><span class="fb-daily-serie-chip">Mit Bestwert</span></span>' +
+      '<strong>Drei Drills für dein Training</strong>' +
+      '<span class="fb-drills-karte-sub">Around the Clock, Bob\'s 27 und Doppel-Leiter – mit Fortschritt, Summe und persönlichem Bestwert.</span>' +
+      '<span class="fb-drill-karte-teile">' + teile + '</span>' +
+      '<span class="fb-drills-karte-fuss">Drill wählen <span aria-hidden="true">→</span></span></button>';
+  }
+
+  function ringSvg(prozent, mitteText) {
+    const r = 30, c = 36, umfang = 2 * Math.PI * r;
+    const p = Math.max(0, Math.min(100, Math.round(Number(prozent) || 0)));
+    const dash = (umfang * p) / 100;
+    return '<svg class="fb-wz-ring" viewBox="0 0 72 72" role="img" aria-label="' + p + ' Prozent erreicht">' +
+      '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" class="fb-wz-ring-spur"/>' +
+      '<circle cx="' + c + '" cy="' + c + '" r="' + r + '" class="fb-wz-ring-lauf" stroke-dasharray="' + dash.toFixed(1) + " " + umfang.toFixed(1) + '" transform="rotate(-90 ' + c + " " + c + ')"/>' +
+      '<text x="' + c + '" y="' + (c + 6) + '" text-anchor="middle" class="fb-wz-ring-text">' + esc(mitteText) + '</text></svg>';
+  }
+
+  function wochenzieleStand() {
+    const w = L.isoWoche(new Date());
+    const wz = L.normalisiereWochenziele(S.daten.wochenziele);
+    const info = L.wochenzielInfo(wz.ziel) || L.WOCHENZIELE[0];
+    const f = L.wochenzielFortschritt(S.daten, info.key, w);
+    const eintrag = wz.wochen[w];
+    const erfuellt = f.erfuellt || !!(eintrag && eintrag.ziel === info.key && eintrag.erfuellt);
+    const serie = L.wochenzielSerie(wz, w);
+    return { woche: w, ziel: info.key, info: info, f: f, erfuellt: erfuellt, serie: serie };
+  }
+
+  function wochenzieleAktualisieren(mitToast) {
+    if (!S.daten) return null;
+    const vorher = JSON.stringify(L.normalisiereWochenziele(S.daten.wochenziele));
+    const r = L.wochenzielPruefen(S.daten, { jetzt: new Date() });
+    S.daten.wochenziele = r.wochenziele;
+    const nachher = JSON.stringify(r.wochenziele);
+    if (r.neuErfuellt && mitToast !== false) {
+      toast("Wochenziel geschafft: " + r.fortschritt.name + "! " + (r.serie.aktuell > 0 ? "Serie: " + r.serie.aktuell + (r.serie.aktuell === 1 ? " Woche" : " Wochen") + " in Folge." : ""));
+    }
+    if (vorher !== nachher) speichern();
+    return r;
+  }
+
+  function wochenzieleKarteHtml() {
+    const st = wochenzieleStand();
+    const f = st.f;
+    const zielButtons = L.WOCHENZIELE.map(function (z) {
+      const an = z.key === st.ziel;
+      return '<button type="button" class="fb-wz-ziel' + (an ? " aktiv" : "") + '" data-aktion="wochenziel-waehlen" data-wert="' + esc(z.key) + '" aria-pressed="' + an + '">' +
+        '<span class="fb-wz-ziel-punkt" aria-hidden="true"></span>' +
+        '<span class="fb-wz-ziel-text"><strong>' + esc(z.name) + '</strong><small>' + esc(z.beschreibung) + '</small></span>' +
+        (an && st.erfuellt ? '<span class="fb-wz-ziel-haken" aria-label="geschafft">✓</span>' : "") + '</button>';
+    }).join("");
+    const serieText = st.serie.aktuell > 0 ? st.serie.aktuell + (st.serie.aktuell === 1 ? " Woche" : " Wochen") : "0 Wochen";
+    return '<div class="karte fb-wz-karte" id="wochenziele">' +
+      '<div class="fb-wz-kopf"><div><span class="fb-label">Wochenziele · ' + esc(st.woche.replace(/^(\d{4})-W/, "KW ")) + '</span><h2>' + (st.erfuellt ? "Wochenziel geschafft" : "Dein Wochenziel") + '</h2></div>' +
+        '<span class="fb-daily-serie-chip">' + (st.serie.aktuell > 0 ? "Serie " + st.serie.aktuell + (st.serie.aktuell === 1 ? " Woche" : " Wochen") : "Serie starten") + '</span></div>' +
+      '<div class="fb-wz-haupt">' +
+        '<div class="fb-wz-ring-wrap' + (st.erfuellt ? " fertig" : "") + '">' + ringSvg(f.prozent, f.anzeige + "/" + f.zielAnzeige) + '</div>' +
+        '<div class="fb-wz-text"><strong>' + esc(f.name) + '</strong>' +
+          '<p class="fb-wz-stand">' + esc(f.text) + ' · ' + esc(st.erfuellt ? "Ziel erreicht" : f.restText) + '</p>' +
+          '<div class="fb-balken"><i style="width:' + f.prozent + '%"></i></div>' +
+          '<p class="fb-wz-serie">Serie: <b>' + esc(serieText) + '</b> in Folge' + (st.serie.best > st.serie.aktuell ? " · Bestwert " + st.serie.best + (st.serie.best === 1 ? " Woche" : " Wochen") : "") + '</p></div>' +
+      '</div>' +
+      (st.erfuellt ? '<p class="fb-wz-fertig" role="status"><b>✓ Wochenziel geschafft!</b> ' + esc(f.name) + ' – diese Woche zählt für deine Serie.</p>' : "") +
+      '<div class="fb-wz-ziele" role="group" aria-label="Wochenziel wählen">' + zielButtons + '</div>' +
+      '<p class="legende-klein">Wähle jede Woche ein Ziel. Der Fortschritt zählt nur in dieser Woche – die Serie zählt Wochen in Folge mit geschafftem Ziel.</p>' +
+    '</div>';
+  }
+
+  function formkurveSvg(daten) {
+    const punkte = daten && Array.isArray(daten.punkte) ? daten.punkte : [];
+    const n = punkte.length;
+    if (n < 2) return "";
+    const w = 380, h = 208, ml = 42, mr = 12, mt = 16, mb = 30;
+    const werte = punkte.map(function (p) { return Number(p.wert) || 0; });
+    let min = Math.min.apply(null, werte);
+    let max = Math.max.apply(null, werte);
+    if (max - min < 12) {
+      const mitte = (max + min) / 2;
+      min = Math.max(0, mitte - 8);
+      max = mitte + 8;
+    } else {
+      min -= 3;
+      max += 3;
+    }
+    const spanne = Math.max(1, max - min);
+    const roh = spanne / 4;
+    const schritt = roh > 40 ? 50 : roh > 20 ? 25 : roh > 10 ? 10 : roh > 4 ? 5 : 2;
+    const yMin = Math.max(0, Math.floor(min / schritt) * schritt);
+    const yMax = Math.max(yMin + schritt, Math.ceil(max / schritt) * schritt);
+    const plotW = w - ml - mr, plotH = h - mt - mb;
+    function xPos(i) { return n <= 1 ? ml + plotW / 2 : ml + (plotW * i) / (n - 1); }
+    function yPos(v) { return mt + plotH - (plotH * (Math.max(yMin, Math.min(yMax, v)) - yMin)) / (yMax - yMin); }
+    let svg = '<svg class="elo-verlauf-svg" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="Formkurve: rollierender 3-Dart-Schnitt der letzten ' + n + ' Legs">';
+    for (let k = 0; k <= 4; k++) {
+      const val = yMin + ((yMax - yMin) * k) / 4;
+      const y = yPos(val);
+      svg += '<line x1="' + ml + '" y1="' + y.toFixed(1) + '" x2="' + (w - mr) + '" y2="' + y.toFixed(1) + '" class="elo-gitter"' + (k === 0 ? "" : ' stroke-dasharray="3 5"') + '/>';
+      svg += '<text x="' + (ml - 7) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end" class="elo-achse">' + Math.round(val) + '</text>';
+    }
+    const labelIdx = n <= 4 ? punkte.map(function (_, i) { return i; }) : [0, Math.floor((n - 1) / 2), n - 1];
+    labelIdx.forEach(function (i) {
+      const x = xPos(i);
+      svg += '<line x1="' + x.toFixed(1) + '" y1="' + mt + '" x2="' + x.toFixed(1) + '" y2="' + (h - mb) + '" class="elo-gitter" opacity=".32"/>';
+      svg += '<text x="' + x.toFixed(1) + '" y="' + (h - 9) + '" text-anchor="' + (i === 0 ? "start" : i === n - 1 ? "end" : "middle") + '" class="elo-achse">L' + (punkte[i].i || (i + 1)) + '</text>';
+    });
+    svg += '<polyline class="elo-linie" points="' + punkte.map(function (p, i) { return xPos(i).toFixed(1) + "," + yPos(p.wert).toFixed(1); }).join(" ") + '"/>';
+    punkte.forEach(function (p, i) {
+      const x = xPos(i), y = yPos(p.wert), letzter = i === n - 1;
+      svg += '<circle class="elo-punkt' + (letzter ? " letzter" : "") + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (letzter ? 4.4 : 2.5) + '"><title>' + esc((p.datum ? datum(p.datum) + " · " : "") + "Leg " + p.leg + ": Ø " + fmtZahl(p.wert, 1) + " (rollierend über " + p.rollLegs + (p.rollLegs === 1 ? " Leg)" : " Legs)")) + '</title></circle>';
+    });
+    const lx = xPos(n - 1), ly = yPos(punkte[n - 1].wert);
+    const labelY = ly - 10 < mt + 10 ? ly + 16 : ly - 9;
+    svg += '<text x="' + (Math.min(w - mr, lx) - 6).toFixed(1) + '" y="' + labelY.toFixed(1) + '" text-anchor="end" class="elo-wert-label">' + fmtZahl(punkte[n - 1].wert, 1) + '</text>';
+    svg += '</svg>';
+    return svg;
+  }
+
+  function formkurveKarteHtml() {
+    const verlauf = S.daten.verlauf || [];
+    const namen = L.formkurveSpieler(verlauf);
+    const titel = '<h2 class="abschnitt-titel">Formkurve</h2>';
+    if (!namen.length) {
+      return titel + '<div class="karte fb-elo-verlauf fb-form-karte"><div class="fb-elo-kopf"><div><p class="ueber">Statistik · Form</p><h2>Formkurve</h2>' +
+        '<p class="hinweis">Rollierender 3-Dart-Schnitt der letzten 10 Legs. Die Linie glättet über je 3 Legs und zeigt, ob deine Form steigt oder fällt.</p></div></div>' +
+        '<p class="fb-elo-hinweis">Noch keine Legs mit Average. Spiele eine 501-Partie – dann erscheint hier deine Formkurve.</p></div>';
+    }
+    const wunsch = S.formSpieler || aktiverSpielerName();
+    const name = namen.indexOf(wunsch) >= 0 ? wunsch : namen[0];
+    const daten = L.formkurve(verlauf, name, { maxLegs: 10, fenster: 3 });
+    const chips = namen.length > 1 ? '<div class="chips fb-elo-spieler">' + namen.map(function (n) {
+      const an = n === name;
+      return '<button type="button" class="chip ' + (an ? "aktiv" : "") + '" data-aktion="form-spieler" data-wert="' + esc(n) + '" aria-pressed="' + an + '">' + esc(n) + '</button>';
+    }).join("") + '</div>' : "";
+    const inhalt = daten.anzahl < 2
+      ? '<p class="fb-elo-hinweis">' + esc(daten.hinweis) + '</p>'
+      : '<div class="fb-elo-kurve">' + formkurveSvg(daten) + '</div>' +
+        '<p class="legende-klein fb-elo-fuss">Letzte ' + daten.anzahl + ' von ' + daten.alleLegs + ' Legs mit Average · rollierender 3-Dart-Schnitt über je 3 Legs · aus deinem Verlauf</p>';
+    return titel + '<div class="karte fb-elo-verlauf fb-form-karte">' +
+      '<div class="fb-elo-kopf"><div><p class="ueber">Statistik · Form</p><h2>Formkurve</h2>' +
+        '<p class="hinweis">Rollierender 3-Dart-Schnitt der letzten 10 Legs: Die Linie glättet über je 3 Legs und zeigt, ob deine Form steigt oder fällt.</p></div>' +
+        (daten.anzahl >= 2 ? '<span class="fb-elo-liga"><span class="liga-chip">Ø ' + fmtZahl(daten.aktuell, 1) + '</span></span>' : "") + '</div>' +
+      chips +
+      inhalt +
+    '</div>';
   }
 
   function dailyKarteHtml() {
@@ -5102,6 +5473,7 @@
 
   function startHtml() {
     if (S.startAnsicht === "daily") return dailyHtml();
+    if (S.startAnsicht === "drills") return drillsHtml();
     if (S.startAnsicht === "setup") return startSetupHtml();
     if (S.startAnsicht === "kat") return startKategorieHtml();
     if (S.startAnsicht === "variante") return startVarianteHtml();
@@ -5160,6 +5532,8 @@
       '<h2 class="fb-abschnitt">Dein Fortschritt</h2>' +
       fortschrittKarteHtml() +
       dailyKarteHtml() +
+      wochenzieleKarteHtml() +
+      drillsKarteHtml() +
       wrappedEinstiegHtml() +
       '<button type="button" class="modus-zeile fb-scorer-zeile" data-aktion="scorer-oeffnen">' +
         '<span class="mz-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3"/></svg></span>' +
@@ -9633,6 +10007,7 @@
       legKarteHtml() +
       eloKarteHtml() +
       eloVerlaufKarteHtml() +
+      formkurveKarteHtml() +
       h2hKarteHtml() +
       rekordeKarteHtml() +
       '<h2 class="abschnitt-titel">Wurf-Statistik</h2>' +
@@ -11144,6 +11519,31 @@
       return;
     }
 
+    if (a === "drills-oeffnen") { drillsOeffnen(); return; }
+    if (a === "drills-zurueck") { drillsLeeren(); S.startAnsicht = "home"; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
+    if (a === "drill-start") { drillStarten(el.dataset.wert); return; }
+    if (a === "drill-wurf") {
+      const seg = Number(el.dataset.seg) || 0;
+      const mult = Number(el.dataset.mult) || 0;
+      haptik(8);
+      drillWurfEingeben(seg <= 0 || mult <= 0 ? { daneben: true } : { segment: seg, mult: mult });
+      return;
+    }
+    if (a === "drill-mult") { drillsState().mult = Number(el.dataset.wert) || 1; render(); return; }
+    if (a === "drill-undo") { haptik(6); drillUndo(); return; }
+    if (a === "drill-abbrechen") { drillAbbrechen(); return; }
+    if (a === "drill-nochmal") { drillStarten(drillsState().drill); return; }
+    if (a === "drill-zurueck") { drillsZurueckListe(); return; }
+    if (a === "wochenziel-waehlen") {
+      S.daten.wochenziele = L.wochenzielSetzen(S.daten.wochenziele, el.dataset.wert, null, { jetzt: new Date() });
+      const r = L.wochenzielPruefen(S.daten, { jetzt: new Date() });
+      S.daten.wochenziele = r.wochenziele;
+      speichern();
+      render();
+      toast("Wochenziel: " + r.fortschritt.name + (r.fortschritt.erfuellt ? " – diese Woche schon geschafft!" : " – " + r.fortschritt.restText + "."));
+      return;
+    }
+    if (a === "form-spieler") { S.formSpieler = el.dataset.wert || ""; render(); return; }
     if (a === "daily-oeffnen") {
       S.tab = "spiel";
       S.startAnsicht = "daily";
@@ -11934,6 +12334,8 @@
     const roh = await laden();
     S.daten = normalisiere(laufendNotfallAnwenden(roh));
     L.ghostsAktualisieren(S.daten);
+    const wzStart = L.wochenzielPruefen(S.daten, { jetzt: new Date() });
+    S.daten.wochenziele = wzStart.wochenziele;
     const wlStart = L.wochenligaAbschluss(S.daten, new Date());
     S.eloAktiv = S.daten.einstellungen.elo !== false;
     S.tuElo = S.daten.einstellungen.elo !== false;
@@ -12023,6 +12425,15 @@
     if (S.tab !== "spiel") {
       const ziel = (Array.isArray(S.tabVerlauf) && S.tabVerlauf.length) ? S.tabVerlauf.pop() : "spiel";
       oeffneTab(ziel, true);
+      return true;
+    }
+    if (S.startAnsicht === "drills" && !S.online) {
+      const dsB = drillsState();
+      if (dsB.ansicht === "spiel" && dsB.zustand && dsB.zustand.darts > 0) { drillAbbrechen(); return true; }
+      if (dsB.ansicht === "spiel" || dsB.ansicht === "ergebnis") { drillsZurueckListe(); return true; }
+      drillsLeeren();
+      S.startAnsicht = "home";
+      render();
       return true;
     }
     if (S.startAnsicht !== "home" && !S.online) {

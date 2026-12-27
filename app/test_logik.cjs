@@ -3447,6 +3447,427 @@ test("Elo-Verlauf ohne gewertete Spiele: kein Diagramm, klarer Hinweis", functio
   eq(bot.aktuell, L.eloStart("Bot Stark"));
 });
 
+/* ---------- Runde 4.14: Trainings-Drills ---------- */
+
+function drillFolge(key, darts) {
+  let z = L.drillNeu(key);
+  let r = null;
+  for (const d of darts) {
+    r = L.drillWurf(z, d);
+    z = r.zustand;
+  }
+  return { zustand: z, ereignis: r ? r.ereignis : null };
+}
+
+test("Drills: drei eigene Modi mit Regeln und Bestwert-Label", function () {
+  eq(L.DRILLS.map(function (d) { return d.key; }).join(","), "aoc,bobs,leiter");
+  eq(L.DRILL_ZIEL_ANZAHL, 20);
+  eq(L.DOPPEL_LEITER.length, 20);
+  eq(L.DOPPEL_LEITER.slice().sort(function (a, b) { return a - b; }).join(","), Array.from({ length: 20 }, function (_, i) { return i + 1; }).join(","));
+  eq(L.DOPPEL_LEITER[0], 20);
+  eq(L.DOPPEL_LEITER[19], 1);
+  eq(L.drillZiele("leiter").join(","), L.DOPPEL_LEITER.join(","));
+  eq(L.drillZiele("aoc")[0], 1);
+  eq(L.drillZiele("bobs")[19], 20);
+  eq(L.drillZielLabel("aoc", 7), "7");
+  eq(L.drillZielLabel("bobs", 7), "D7");
+  eq(L.drillZielLabel("leiter", 20), "D20");
+  eq(L.drillWertText("aoc", 19), "19 Darts");
+  eq(L.drillWertText("aoc", 1), "1 Dart");
+  eq(L.drillWertText("bobs", 447), "447 Punkte");
+  eq(L.drillWertText("leiter", 1), "1 Punkt");
+  eq(L.drillInfo("gibtsnicht"), null);
+  eq(L.drillNeu("gibtsnicht"), null);
+});
+
+test("Around the Clock: 1 bis 20 in Reihenfolge, Summe zählt alle Darts", function () {
+  let r = L.drillWurf(L.drillNeu("aoc"), { segment: 5, mult: 1 });
+  eq(r.ereignis, "weiter");
+  eq(r.zustand.zielIndex, 0);
+  eq(r.zustand.summe, 5);
+  eq(r.zustand.darts, 1);
+  // Doppel auf die Zielzahl zählt auch
+  r = L.drillWurf(r.zustand, { segment: 1, mult: 2 });
+  eq(r.ereignis, "treffer");
+  eq(r.zustand.zielIndex, 1);
+  eq(r.zustand.summe, 7);
+  const alle = [];
+  for (let n = 1; n <= 20; n++) alle.push({ segment: n, mult: 1 });
+  const res = drillFolge("aoc", alle);
+  eq(res.ereignis, "fertig");
+  eq(res.zustand.fertig, true);
+  eq(res.zustand.grund, "komplett");
+  eq(res.zustand.darts, 20);
+  eq(res.zustand.summe, 210);
+  eq(res.zustand.zielIndex, 20);
+  // Ein Wurf nach Ende ändert nichts mehr
+  const nach = L.drillWurf(res.zustand, { segment: 20, mult: 3 });
+  eq(nach.ereignis, "fertig");
+  eq(nach.zustand.darts, 20);
+  eq(nach.zustand.summe, 210);
+});
+
+test("Bob's 27: Start bei 27, Treffer +2N, Fehlwurf -N, D1 bis D20", function () {
+  let z = L.drillNeu("bobs");
+  eq(z.summe, 27);
+  eq(z.zielIndex, 0);
+  let r = L.drillWurf(z, { segment: 1, mult: 2 });
+  eq(r.zustand.summe, 29);
+  eq(r.zustand.zielDarts, 1);
+  // Einfach auf das Ziel zählt nicht als Doppeltreffer
+  r = L.drillWurf(r.zustand, { segment: 1, mult: 1 });
+  eq(r.zustand.summe, 28);
+  eq(r.zustand.zielDarts, 2);
+  // Dreifach auf ein anderes Feld ist ein Fehlwurf
+  r = L.drillWurf(r.zustand, { segment: 3, mult: 3 });
+  eq(r.zustand.summe, 27);
+  eq(r.zustand.zielIndex, 1);
+  eq(r.zustand.zielDarts, 0);
+  eq(r.ereignis, "weiter");
+  // Perfekter Lauf: 3 Doppel je Zielzahl
+  const perfekt = [];
+  for (let n = 1; n <= 20; n++) for (let k = 0; k < 3; k++) perfekt.push({ segment: n, mult: 2 });
+  const p = drillFolge("bobs", perfekt);
+  eq(p.ereignis, "fertig");
+  eq(p.zustand.fertig, true);
+  eq(p.zustand.grund, "komplett");
+  eq(p.zustand.darts, 60);
+  eq(p.zustand.zielIndex, 20);
+  eq(p.zustand.summe, 27 + 2 * 210 * 3);
+  // Jeder Fehlwurf kostet den Doppelwert: 3x daneben je Doppel
+  const daneben = [];
+  for (let n = 1; n <= 20; n++) for (let k = 0; k < 3; k++) daneben.push({ daneben: true });
+  const d = drillFolge("bobs", daneben);
+  eq(d.zustand.fertig, true);
+  eq(d.zustand.summe, 27 - 3 * 210);
+  eq(d.zustand.darts, 60);
+});
+
+test("Doppel-Leiter: 20 Doppel, Treffer bringt weiter, 3 Fehlwürfe reißen die Leiter", function () {
+  let r = L.drillWurf(L.drillNeu("leiter"), { segment: 20, mult: 2 });
+  eq(r.ereignis, "treffer");
+  eq(r.zustand.summe, 40);
+  eq(r.zustand.zielIndex, 1);
+  eq(r.zustand.zielDarts, 0);
+  // Einfach auf D16 ist kein Treffer
+  let z = L.drillWurf(r.zustand, { segment: 16, mult: 1 }).zustand;
+  eq(z.zielIndex, 1);
+  eq(z.zielDarts, 1);
+  z = L.drillWurf(z, { daneben: true }).zustand;
+  z = L.drillWurf(z, { daneben: true });
+  eq(z.ereignis, "fertig");
+  eq(z.zustand.fertig, true);
+  eq(z.zustand.grund, "gerissen");
+  eq(z.zustand.zielIndex, 1);
+  eq(z.zustand.summe, 40);
+  // Alle 20 Sprossen schaffen
+  const alle = L.DOPPEL_LEITER.map(function (d) { return { segment: d, mult: 2 }; });
+  const k = drillFolge("leiter", alle);
+  eq(k.ereignis, "fertig");
+  eq(k.zustand.fertig, true);
+  eq(k.zustand.grund, "komplett");
+  eq(k.zustand.zielIndex, 20);
+  eq(k.zustand.summe, 420);
+  eq(k.zustand.darts, 20);
+});
+
+test("Drills: Auswertung, Bestwert und Verlauf speichern nur beendete Läufe", function () {
+  const leer = L.normalisiereDrills(null);
+  eq(leer.verlauf.length, 0);
+  eq(JSON.stringify(leer.beste), "{}");
+  // Unbeendeter Lauf wird nicht gespeichert und hat keinen Bestwert
+  const offen = drillFolge("aoc", [{ segment: 1, mult: 1 }, { segment: 2, mult: 1 }]);
+  const a0 = L.drillAuswerten(offen.zustand, leer);
+  eq(a0.fertig, false);
+  eq(a0.neuerRekord, false);
+  eq(a0.rekordText, "Drill nicht beendet.");
+  const s0 = L.drillSpeichern(leer, offen.zustand, { datum: "2026-12-17T10:00:00Z", dauerSek: 60 });
+  eq(s0.eintrag, null);
+  eq(s0.drills.verlauf.length, 0);
+  // Erster beendeter Lauf = "Neuer Rekord"
+  const alle = [];
+  for (let n = 1; n <= 20; n++) alle.push({ segment: n, mult: 1 });
+  const fertig = drillFolge("aoc", alle);
+  const s1 = L.drillSpeichern(leer, fertig.zustand, { datum: "2026-12-17T10:00:00Z", dauerSek: 75 });
+  eq(s1.ergebnis.fertig, true);
+  eq(s1.ergebnis.neuerRekord, true);
+  eq(s1.ergebnis.wert, 20);
+  eq(s1.ergebnis.wertText, "20 Darts");
+  eq(s1.ergebnis.fortschritt, 20);
+  eq(s1.ergebnis.gesamt, 20);
+  eq(s1.ergebnis.summe, 210);
+  eq(s1.ergebnis.rekordText, "Erster Bestwert gespeichert.");
+  eq(s1.drills.beste.aoc.wert, 20);
+  eq(s1.drills.verlauf.length, 1);
+  eq(s1.drills.verlauf[0].dauerSek, 75);
+  eq(s1.drills.verlauf[0].neuerRekord, true);
+  // Schlechterer zweiter Lauf (mehr Darts) schlägt den Bestwert nicht
+  const lahm = [{ segment: 5, mult: 1 }];
+  for (let n = 1; n <= 20; n++) lahm.push({ segment: n, mult: 1 });
+  const s2 = L.drillSpeichern(s1.drills, drillFolge("aoc", lahm).zustand, { datum: "2026-12-18T10:00:00Z", dauerSek: 90 });
+  eq(s2.ergebnis.neuerRekord, false);
+  eq(s2.ergebnis.wert, 21);
+  eq(s2.ergebnis.rekordText, "Bestwert bleibt 20 Darts.");
+  eq(s2.drills.beste.aoc.wert, 20);
+  eq(s2.drills.verlauf.length, 2);
+  eq(s2.drills.verlauf[0].neuerRekord, false);
+  // Besserer Lauf (weniger Darts) wird Rekord
+  const fix = L.drillNeu("aoc");
+  fix.zielIndex = 20; fix.fertig = true; fix.grund = "komplett"; fix.darts = 17; fix.summe = 60;
+  const s3 = L.drillSpeichern(s2.drills, fix, { datum: "2026-12-19T10:00:00Z", dauerSek: 50 });
+  eq(s3.ergebnis.neuerRekord, true);
+  eq(s3.ergebnis.rekordText, "3 Darts weniger als vorher.");
+  eq(s3.drills.beste.aoc.wert, 17);
+  eq(L.drillBest(s3.drills, "aoc").wert, 17);
+  eq(L.drillBest(s3.drills, "leiter"), null);
+  // Höhere Punktzahl ist bei Bob's 27 und Leiter besser
+  const b1 = drillFolge("bobs", [{ segment: 1, mult: 2 }].concat(Array.from({ length: 59 }, function () { return { daneben: true }; })));
+  eq(b1.zustand.fertig, true);
+  const sb1 = L.drillSpeichern(null, b1.zustand, { datum: "2026-12-17T11:00:00Z", dauerSek: 120 });
+  eq(sb1.ergebnis.neuerRekord, true);
+  // D1: 1 Treffer (+2), dann 2 Fehlwürfe auf D1 und je 3 auf D2 bis D20
+  eq(sb1.ergebnis.wert, 27 + 2 - 2 - 3 * 209);
+  eq(sb1.ergebnis.wert, -600);
+  const b2 = drillFolge("bobs", [{ segment: 1, mult: 2 }, { segment: 1, mult: 2 }, { segment: 1, mult: 2 }].concat(Array.from({ length: 57 }, function () { return { daneben: true }; })));
+  const sb2 = L.drillSpeichern(sb1.drills, b2.zustand, { datum: "2026-12-17T12:00:00Z", dauerSek: 0 });
+  eq(sb2.ergebnis.neuerRekord, true);
+  eq(sb2.ergebnis.wert, 27 + 6 - 3 * 209);
+  eq(sb2.ergebnis.wert, -594);
+  eq(sb2.ergebnis.rekordText, "+6 Punkte besser als vorher.");
+  eq(L.drillBest(sb2.drills, "bobs").wert, -594);
+  // Normalisierung wirft Unsinn weg
+  const roh = L.normalisiereDrills({ beste: { aoc: { wert: 25, datum: "x", summe: 1, fortschritt: 99 }, quatsch: { wert: 3 } }, verlauf: [{ drill: "nein", datum: "2026-12-17" }, { drill: "bobs", datum: "2026-12-17T10:00:00Z", wert: 33, summe: 33, darts: 3, fortschritt: 1, dauerSek: 50000, neuerRekord: "ja" }, null] });
+  eq(Object.keys(roh.beste).join(","), "aoc");
+  eq(roh.beste.aoc.fortschritt, 20);
+  eq(roh.verlauf.length, 1);
+  eq(roh.verlauf[0].dauerSek, 7200);
+  eq(roh.verlauf[0].neuerRekord, false);
+  const viele = { verlauf: [] };
+  for (let i = 0; i < 230; i++) viele.verlauf.push({ drill: "aoc", datum: "2026-12-17T10:00:00Z", wert: 20 });
+  eq(L.normalisiereDrills(viele).verlauf.length, 200);
+});
+
+/* ---------- Runde 4.14: Formkurve ---------- */
+
+function formVerlauf(anzahlLegs, opt) {
+  opt = opt || {};
+  const spiele = [];
+  // 11 Spiele mit je 1 Leg (oder mehr) für Anna und Ben
+  let rest = anzahlLegs;
+  let nr = 0;
+  while (rest > 0) {
+    const legs = [];
+    const n = Math.min(rest, opt.legsProSpiel || 1);
+    for (let i = 0; i < n; i++) {
+      nr += 1;
+      const avg = 50 + nr * 3; // 53, 56, 59 ...
+      legs.push({ leg: i + 1, spieler: [
+        { name: "Anna", average: avg, darts: 30, punkte: avg * 30 / 3 },
+        { name: "Ben", average: 60, darts: 27, punkte: 60 * 27 / 3 },
+        { name: "Bot Mittel", average: 70, darts: 24, punkte: 70 * 24 / 3 }
+      ] });
+    }
+    spiele.push({ id: "g" + nr, modus: "x01", beendet: new Date(Date.UTC(2026, 10, 1 + nr, 20, 0, 0)).toISOString(), spieler: [{ name: "Anna" }, { name: "Ben" }], legVerlauf: legs });
+    rest -= n;
+  }
+  return spiele;
+}
+
+test("Formkurve: rollierender 3-Dart-Schnitt der letzten 10 Legs", function () {
+  eq(L.formkurve([], "Anna").ok, false);
+  eq(L.formkurve([], "Anna").anzahl, 0);
+  const ein = L.formkurve(formVerlauf(1), "Anna");
+  eq(ein.anzahl, 1);
+  eq(ein.ok, false);
+  assert.ok(ein.hinweis.indexOf("ab dem zweiten Leg") >= 0);
+  const verlauf = formVerlauf(12);
+  const d = L.formkurve(verlauf, "Anna", { maxLegs: 10, fenster: 3 });
+  eq(d.ok, true);
+  eq(d.anzahl, 10);
+  eq(d.alleLegs, 12);
+  eq(d.punkte.length, 10);
+  eq(d.punkte[0].i, 1);
+  eq(d.punkte[0].datum, verlauf[2].beendet);
+  eq(d.punkte[9].i, 10);
+  eq(d.punkte[9].datum, verlauf[11].beendet);
+  // Punkte 3..12 haben Average 59, 62, ..., 86
+  const avgs = [];
+  for (let i = 1; i <= 12; i++) avgs.push(50 + i * 3);
+  // Erster Punkt: rollierend über 3 Legs (Legs 1-3) = (avgs[0]+avgs[1]+avgs[2]) / 3
+  nah(d.punkte[0].wert, (avgs[0] + avgs[1] + avgs[2]) / 3);
+  eq(d.punkte[0].rollLegs, 3);
+  for (let i = 0; i < 10; i++) {
+    const legIdx = i + 2; // 0-basiert: Leg 3..12
+    const roll = (avgs[legIdx - 2] + avgs[legIdx - 1] + avgs[legIdx]) / 3;
+    nah(d.punkte[i].wert, roll, "Punkt " + i);
+    eq(d.punkte[i].i, i + 1);
+  }
+  nah(d.aktuell, (avgs[9] + avgs[10] + avgs[11]) / 3);
+  nah(d.bester, Math.max.apply(null, d.punkte.map(function (p) { return p.wert; })));
+  nah(d.tiefster, d.punkte[0].wert);
+  // Ben hat anderen Average
+  const b = L.formkurve(verlauf, "Ben", { maxLegs: 10, fenster: 3 });
+  eq(b.anzahl, 10);
+  nah(b.aktuell, 60);
+  // Weniger als 10 Legs: alle vorhandenen
+  const kurz = L.formkurve(formVerlauf(4), "Anna", { maxLegs: 10, fenster: 3 });
+  eq(kurz.anzahl, 4);
+  eq(kurz.punkte[0].rollLegs, 1);
+  eq(kurz.punkte[1].rollLegs, 2);
+  eq(kurz.punkte[3].rollLegs, 3);
+  // Fenster 1 = reiner Leg-Average
+  const f1 = L.formkurve(formVerlauf(4), "Anna", { maxLegs: 10, fenster: 1 });
+  nah(f1.punkte[3].wert, 50 + 4 * 3);
+});
+
+test("Formkurve: nur X01-Modi und echte Spieler, gewichtet nach Darts", function () {
+  const spiele = [
+    { id: "c", modus: "cricket", beendet: "2026-12-01T10:00:00Z", spieler: [{ name: "Anna" }], legVerlauf: [{ leg: 1, spieler: [{ name: "Anna", average: 99, darts: 10 }] }] },
+    { id: "x1", modus: "x01", beendet: "2026-12-02T10:00:00Z", spieler: [{ name: "Anna" }, { name: "Bot Mittel" }], legVerlauf: [{ leg: 1, spieler: [{ name: "Anna", average: 60, darts: 30 }, { name: "Bot Mittel", average: 80, darts: 20 }] }] },
+    { id: "x2", modus: "x01", beendet: "2026-12-03T10:00:00Z", spieler: [{ name: "Anna" }], legVerlauf: [{ leg: 1, spieler: [{ name: "Anna", average: 30, darts: 10 }] }] },
+    { id: "e", modus: "elimination", beendet: "2026-12-04T10:00:00Z", spieler: [{ name: "Anna" }], legVerlauf: [{ leg: 1, spieler: [{ name: "Anna", average: 90, darts: 15 }] }] }
+  ];
+  eq(L.formkurveSpieler(spiele).join(","), "Anna");
+  const d = L.formkurve(spiele, "Anna", { maxLegs: 10, fenster: 3 });
+  eq(d.anzahl, 3);
+  // Gewichtet nach Darts: (60*30 + 30*10 + 90*15) / (30+10+15)
+  nah(d.aktuell, (60 * 30 + 30 * 10 + 90 * 15) / 55);
+  // Unbekannter Name liefert leere Kurve
+  const leer = L.formkurve(spiele, "Niemand");
+  eq(leer.anzahl, 0);
+  eq(leer.aktuell, null);
+  // Reihenfolge egal: Verlauf wird chronologisch sortiert
+  const umgekehrt = L.formkurve(spiele.slice().reverse(), "Anna", { maxLegs: 10, fenster: 3 });
+  nah(umgekehrt.aktuell, d.aktuell);
+});
+
+/* ---------- Runde 4.14: Wochenziele ---------- */
+
+function wochenDaten(opt) {
+  opt = opt || {};
+  const basis = { verlauf: [], drills: { beste: {}, verlauf: [] } };
+  if (opt.legs) basis.verlauf.push({ id: "x", modus: "x01", einstellungen: { start: 501 }, beendet: "2026-12-17T19:00:00Z", spieler: opt.legs });
+  if (opt.legs301) basis.verlauf.push({ id: "y", modus: "x01", einstellungen: { start: 301 }, beendet: "2026-12-17T20:00:00Z", spieler: opt.legs301 });
+  (opt.drills || []).forEach(function (e) { basis.drills.verlauf.push(e); });
+  return basis;
+}
+
+test("Wochenziele: drei Ziele, Fortschritt je Woche", function () {
+  eq(L.WOCHENZIELE.map(function (z) { return z.key; }).join(","), "legs501,doppeltraining,drills");
+  eq(L.WOCHENZIELE[0].ziel, 3);
+  eq(L.WOCHENZIELE[1].ziel, 1200);
+  eq(L.WOCHENZIELE[2].ziel, 10);
+  const daten = wochenDaten({
+    legs: [{ name: "Anna", legs: 2 }, { name: "Ben", legs: 1 }],
+    legs301: [{ name: "Anna", legs: 5 }],
+    drills: [
+      { drill: "bobs", datum: "2026-12-17T10:00:00Z", wert: 100, summe: 100, darts: 60, fortschritt: 20, dauerSek: 600 },
+      { drill: "leiter", datum: "2026-12-18T10:00:00Z", wert: 40, summe: 40, darts: 4, fortschritt: 1, dauerSek: 300 },
+      { drill: "aoc", datum: "2026-12-19T10:00:00Z", wert: 20, summe: 210, darts: 20, fortschritt: 20, dauerSek: 900 },
+      { drill: "bobs", datum: "2026-12-10T10:00:00Z", wert: 200, summe: 200, darts: 60, fortschritt: 20, dauerSek: 600 }
+    ]
+  });
+  eq(L.isoWoche(new Date("2026-12-17T12:00:00Z")), "2026-W51");
+  eq(L.wochenzielWert(daten, "legs501", "2026-W51"), 3);
+  eq(L.wochenzielWert(daten, "legs501", "2026-W50"), 0);
+  eq(L.wochenzielWert(daten, "drills", "2026-W51"), 3);
+  eq(L.wochenzielWert(daten, "doppeltraining", "2026-W51"), 900);
+  eq(L.wochenzielWert(daten, "doppeltraining", "2026-W50"), 600);
+  const f = L.wochenzielFortschritt(daten, "legs501", "2026-W51");
+  eq(f.erfuellt, true);
+  eq(f.prozent, 100);
+  eq(f.anzeige, 3);
+  eq(f.text, "3 / 3 Legs");
+  eq(f.restText, "Ziel erreicht");
+  const fd = L.wochenzielFortschritt(daten, "doppeltraining", "2026-W51");
+  eq(fd.erfuellt, false);
+  eq(fd.anzeige, 15);
+  eq(fd.zielAnzeige, 20);
+  eq(fd.prozent, 75);
+  eq(fd.restText, "Noch 5 Minuten");
+  const fr = L.wochenzielFortschritt(daten, "drills", "2026-W51");
+  eq(fr.prozent, 30);
+  eq(fr.restText, "Noch 7 Drills");
+  const leer = L.wochenzielFortschritt({ verlauf: [], drills: null }, "legs501", "2026-W51");
+  eq(leer.prozent, 0);
+  eq(leer.erfuellt, false);
+  eq(leer.restText, "Noch 3 Legs");
+});
+
+test("Wochenziele: Ziel wählen, Abschluss erkennen, Serie über Wochen", function () {
+  eq(L.wochenDanach("2025-W52"), "2026-W01");
+  eq(L.wochenDavor("2026-W01"), "2025-W52");
+  eq(L.wochenDanach("2026-W52"), "2026-W53");
+  eq(L.wochenDanach("2026-W53"), "2027-W01");
+  eq(L.wochenDavor("2027-W01"), "2026-W53");
+  const w = L.normalisiereWochenziele(null);
+  eq(w.ziel, "legs501");
+  const gesetzt = L.wochenzielSetzen(w, "drills", "2026-W51", { jetzt: new Date("2026-12-17T10:00:00Z") });
+  eq(gesetzt.ziel, "drills");
+  eq(gesetzt.wochen["2026-W51"].ziel, "drills");
+  eq(gesetzt.wochen["2026-W51"].erfuellt, false);
+  eq(L.wochenzielSetzen(gesetzt, "gibtsnicht", "2026-W51").ziel, "drills");
+  // Fortschritt zählt und schließt ab
+  const daten = wochenDaten({ legs: [{ name: "Anna", legs: 3 }, { name: "Ben", legs: 0 }] });
+  daten.wochenziele = L.wochenzielSetzen(null, "legs501", "2026-W51", { jetzt: new Date("2026-12-17T10:00:00Z") });
+  const r1 = L.wochenzielPruefen(daten, { jetzt: "2026-12-17T12:00:00Z" });
+  eq(r1.neuErfuellt, true);
+  eq(r1.woche, "2026-W51");
+  eq(r1.wochenziele.wochen["2026-W51"].erfuellt, true);
+  eq(r1.wochenziele.wochen["2026-W51"].wert, 3);
+  eq(r1.wochenziele.wochen["2026-W51"].abschluss, "2026-12-17T12:00:00Z");
+  eq(r1.serie.aktuell, 1);
+  eq(r1.serie.best, 1);
+  // Zweiter Aufruf: nicht noch einmal neu erfüllt
+  const r2 = L.wochenzielPruefen({ verlauf: daten.verlauf, drills: daten.drills, wochenziele: r1.wochenziele }, { jetzt: "2026-12-17T12:05:00Z" });
+  eq(r2.neuErfuellt, false);
+  eq(r2.wochenziele.wochen["2026-W51"].erfuellt, true);
+  eq(r2.wochenziele.wochen["2026-W51"].abschluss, "2026-12-17T12:00:00Z");
+  // Neue Woche ohne Ziel: Eintrag wird angelegt, nicht erfüllt
+  const r3 = L.wochenzielPruefen(r1.wochenziele, { jetzt: "2026-12-24T12:00:00Z" });
+  eq(r3.woche, "2026-W52");
+  eq(r3.wochenziele.wochen["2026-W52"].ziel, "legs501");
+  eq(r3.wochenziele.wochen["2026-W52"].erfuellt, false);
+  eq(r3.neuErfuellt, false);
+  // Serie: W50, W51 erfüllt, W52 aktuell offen → Serie 2 (endet in der Vorwoche)
+  const wz = { ziel: "legs501", wochen: {
+    "2026-W50": { ziel: "legs501", erfuellt: true, wert: 3, abschluss: "x" },
+    "2026-W51": { ziel: "legs501", erfuellt: true, wert: 3, abschluss: "x" },
+    "2026-W52": { ziel: "legs501", erfuellt: false, wert: 1, abschluss: "" }
+  } };
+  const sOffen = L.wochenzielSerie(wz, "2026-W52");
+  eq(sOffen.aktuell, 2);
+  eq(sOffen.best, 2);
+  // Wird diese Woche erfüllt, steigt die Serie auf 3
+  wz.wochen["2026-W52"].erfuellt = true;
+  const sVoll = L.wochenzielSerie(wz, "2026-W52");
+  eq(sVoll.aktuell, 3);
+  eq(sVoll.best, 3);
+  // Lücke: W48 erfüllt, W49 fehlt, W50+51 erfüllt → Bestwert bleibt 2
+  wz.wochen["2026-W48"] = { ziel: "drills", erfuellt: true, wert: 10, abschluss: "x" };
+  eq(L.wochenzielSerie(wz, "2026-W52").best, 3);
+  const wz2 = { ziel: "drills", wochen: {
+    "2026-W48": { ziel: "drills", erfuellt: true, wert: 10, abschluss: "x" },
+    "2026-W50": { ziel: "drills", erfuellt: true, wert: 10, abschluss: "x" },
+    "2026-W51": { ziel: "drills", erfuellt: false, wert: 0, abschluss: "" },
+    "2026-W52": { ziel: "drills", erfuellt: false, wert: 0, abschluss: "" }
+  } };
+  const sLeer = L.wochenzielSerie(wz2, "2026-W52");
+  eq(sLeer.aktuell, 0);
+  eq(sLeer.best, 1);
+  // Zielwechsel in derselben Woche setzt den Wochen-Eintrag zurück
+  const wechsel = L.wochenzielSetzen(wz, "drills", "2026-W52", { jetzt: new Date("2026-12-27T10:00:00Z") });
+  eq(wechsel.ziel, "drills");
+  eq(wechsel.wochen["2026-W52"].ziel, "drills");
+  eq(wechsel.wochen["2026-W52"].erfuellt, false);
+  eq(wechsel.wochen["2026-W51"].erfuellt, true);
+  // Alte Einträge bleiben beim erneuten Prüfen erhalten
+  const r4 = L.wochenzielPruefen({ verlauf: [], drills: null, wochenziele: wz }, { jetzt: "2026-12-27T10:00:00Z" });
+  eq(r4.wochenziele.wochen["2026-W50"].erfuellt, true);
+  eq(r4.wochenziele.wochen["2026-W51"].erfuellt, true);
+  eq(r4.serie.aktuell, 3);
+});
+
 if (fehler) {
   console.error("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " bestanden.");
   process.exit(1);

@@ -5305,6 +5305,460 @@
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + " " + n + '" class="fb-qr" role="img" aria-label="QR-Code" shape-rendering="crispEdges"><rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + teile.join("") + '" fill="#08090a"/></svg>';
   }
 
+  /* ---------- Runde 4.14: Trainings-Drills, Formkurve, Wochenziele ---------- */
+
+  const DRILLS = [
+    {
+      key: "aoc", name: "Around the Clock", kurz: "1–20 der Reihe nach",
+      beschreibung: "Triff die Zahlen 1 bis 20 in Reihenfolge. Jede Zahl muss einmal getroffen werden – mit Einfach, Doppel oder Dreifach.",
+      regel: "20 Zahlen der Reihe nach. Jeder Wurf zählt für die Summe, der Bestwert sind die wenigsten Darts.",
+      bestLabel: "Wenigste Darts", einheit: "Darts", richtung: "min"
+    },
+    {
+      key: "bobs", name: "Bob's 27", kurz: "3 Darts auf jedes Doppel",
+      beschreibung: "Start bei 27 Punkten. Drei Darts auf jedes Doppel von D1 bis D20. Treffer bringen den doppelten Doppelwert, jeder Fehlwurf kostet den Doppelwert.",
+      regel: "D1 bis D20 mit je 3 Darts. Der Bestwert ist die höchste Punktzahl am Ende.",
+      bestLabel: "Höchste Punktzahl", einheit: "Punkte", richtung: "max"
+    },
+    {
+      key: "leiter", name: "Doppel-Leiter", kurz: "Doppel von leicht nach schwer",
+      beschreibung: "Zwanzig Doppel mit steigendem Schwierigkeitsgrad: erst die geraden Doppel, dann die ungeraden – von D20 bis D1. Drei Darts pro Sprosse, mindestens ein Treffer – sonst endet die Leiter.",
+      regel: "Alle 20 Sprossen schaffen. Jeder Treffer zählt doppelt, der Bestwert ist die höchste Summe.",
+      bestLabel: "Höchste Summe", einheit: "Punkte", richtung: "max"
+    }
+  ];
+  const DOPPEL_LEITER = [20, 16, 12, 8, 10, 18, 14, 6, 4, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1];
+  const DRILL_ZIEL_ANZAHL = 20;
+
+  function drillInfo(key) {
+    return DRILLS.find(function (d) { return d.key === key; }) || null;
+  }
+
+  function drillZiele(key) {
+    if (key === "leiter") return DOPPEL_LEITER.slice();
+    return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+  }
+
+  function drillZielLabel(key, ziel) {
+    if (ziel == null) return "";
+    if (key === "leiter" || key === "bobs") return "D" + ziel;
+    return String(ziel);
+  }
+
+  function drillWertText(key, wert) {
+    const v = Math.round(Number(wert) || 0);
+    if (key === "aoc") return v + (v === 1 ? " Dart" : " Darts");
+    return v + " " + (Math.abs(v) === 1 ? "Punkt" : "Punkte");
+  }
+
+  function drillNeu(key) {
+    const info = drillInfo(key);
+    if (!info) return null;
+    return {
+      drill: info.key,
+      zielIndex: 0,
+      summe: info.key === "bobs" ? 27 : 0,
+      darts: 0,
+      zielDarts: 0,
+      treffer: 0,
+      fertig: false,
+      grund: "",
+      letzteDarts: []
+    };
+  }
+
+  function drillWurf(zustandAlt, dart) {
+    const info = zustandAlt ? drillInfo(zustandAlt.drill) : null;
+    if (!info) return { zustand: zustandAlt, ereignis: "ungueltig" };
+    const z = klon(zustandAlt);
+    if (!Array.isArray(z.letzteDarts)) z.letzteDarts = [];
+    if (z.fertig) return { zustand: z, ereignis: "fertig" };
+    const d = dart && typeof dart === "object" ? dart : { daneben: true };
+    const daneben = !!d.daneben;
+    const segment = daneben ? 0 : (Number(d.segment) || 0);
+    const mult = daneben ? 0 : (Number(d.mult) || 1);
+    const wert = daneben ? 0 : segment * mult;
+    const istDoppel = !daneben && mult === 2;
+    const ziele = drillZiele(z.drill);
+    const ziel = ziele[Math.min(z.zielIndex, DRILL_ZIEL_ANZAHL - 1)];
+    z.darts += 1;
+    z.zielDarts += 1;
+    z.letzteDarts.push(daneben ? { segment: 0, mult: 0, daneben: true } : { segment: segment, mult: mult, daneben: false });
+    if (z.letzteDarts.length > 3) z.letzteDarts.shift();
+    let ereignis = "weiter";
+    if (z.drill === "aoc") {
+      z.summe += wert;
+      if (!daneben && segment === ziel) {
+        z.treffer += 1;
+        z.zielIndex += 1;
+        z.zielDarts = 0;
+        ereignis = "treffer";
+        if (z.zielIndex >= DRILL_ZIEL_ANZAHL) { z.fertig = true; z.grund = "komplett"; ereignis = "fertig"; }
+      }
+    } else if (z.drill === "bobs") {
+      if (istDoppel && segment === ziel) { z.summe += 2 * ziel; z.treffer += 1; }
+      else { z.summe -= ziel; }
+      if (z.zielDarts >= 3) {
+        z.zielIndex += 1;
+        z.zielDarts = 0;
+        if (z.zielIndex >= DRILL_ZIEL_ANZAHL) { z.fertig = true; z.grund = "komplett"; ereignis = "fertig"; }
+      }
+    } else if (z.drill === "leiter") {
+      if (istDoppel && segment === ziel) {
+        z.summe += 2 * ziel;
+        z.treffer += 1;
+        z.zielIndex += 1;
+        z.zielDarts = 0;
+        ereignis = "treffer";
+        if (z.zielIndex >= DRILL_ZIEL_ANZAHL) { z.fertig = true; z.grund = "komplett"; ereignis = "fertig"; }
+      } else if (z.zielDarts >= 3) {
+        z.fertig = true;
+        z.grund = "gerissen";
+        ereignis = "fertig";
+      }
+    }
+    return { zustand: z, ereignis: ereignis };
+  }
+
+  function normalisiereDrills(d) {
+    const roh = d && typeof d === "object" && !Array.isArray(d) ? d : {};
+    const beste = {};
+    if (roh.beste && typeof roh.beste === "object" && !Array.isArray(roh.beste)) {
+      DRILLS.forEach(function (info) {
+        const b = roh.beste[info.key];
+        if (!b || typeof b !== "object") return;
+        const wert = Number(b.wert);
+        if (!isFinite(wert)) return;
+        beste[info.key] = {
+          wert: Math.round(wert),
+          datum: typeof b.datum === "string" ? b.datum : "",
+          summe: Math.round(Number(b.summe) || 0),
+          fortschritt: Math.max(0, Math.min(DRILL_ZIEL_ANZAHL, Math.floor(Number(b.fortschritt) || 0)))
+        };
+      });
+    }
+    const verlauf = Array.isArray(roh.verlauf) ? roh.verlauf.filter(function (e) {
+      return e && typeof e === "object" && drillInfo(e.drill) && typeof e.datum === "string";
+    }).slice(0, 200).map(function (e) {
+      return {
+        drill: e.drill,
+        datum: e.datum,
+        wert: Math.round(Number(e.wert) || 0),
+        summe: Math.round(Number(e.summe) || 0),
+        darts: Math.max(0, Math.floor(Number(e.darts) || 0)),
+        fortschritt: Math.max(0, Math.min(DRILL_ZIEL_ANZAHL, Math.floor(Number(e.fortschritt) || 0))),
+        dauerSek: Math.max(0, Math.min(7200, Math.floor(Number(e.dauerSek) || 0))),
+        neuerRekord: e.neuerRekord === true,
+        grund: typeof e.grund === "string" ? e.grund : ""
+      };
+    }) : [];
+    return { beste: beste, verlauf: verlauf };
+  }
+
+  function drillBest(drillsRoh, key) {
+    const info = drillInfo(key);
+    if (!info) return null;
+    const drills = normalisiereDrills(drillsRoh);
+    return drills.beste[info.key] || null;
+  }
+
+  function drillAuswerten(zustand, drillsRoh) {
+    const info = zustand ? drillInfo(zustand.drill) : null;
+    if (!info) return null;
+    const drills = normalisiereDrills(drillsRoh);
+    const alt = drills.beste[info.key] || null;
+    const fortschritt = Math.max(0, Math.min(DRILL_ZIEL_ANZAHL, Math.floor(Number(zustand.zielIndex) || 0)));
+    const wert = info.key === "aoc" ? (Number(zustand.darts) || 0) : Math.round(Number(zustand.summe) || 0);
+    const komplett = !!zustand.fertig;
+    const neuerRekord = komplett && (!alt || (info.richtung === "max" ? wert > alt.wert : wert < alt.wert));
+    let rekordText = "";
+    if (!komplett) rekordText = "Drill nicht beendet.";
+    else if (!alt) rekordText = "Erster Bestwert gespeichert.";
+    else if (neuerRekord) {
+      if (info.richtung === "max") rekordText = "+" + (wert - alt.wert) + " " + (wert - alt.wert === 1 ? "Punkt" : "Punkte") + " besser als vorher.";
+      else rekordText = (alt.wert - wert) + (alt.wert - wert === 1 ? " Dart" : " Darts") + " weniger als vorher.";
+    } else {
+      rekordText = "Bestwert bleibt " + drillWertText(info.key, alt.wert) + ".";
+    }
+    return {
+      drill: info.key, name: info.name, fertig: komplett,
+      wert: wert, einheit: info.einheit, bestLabel: info.bestLabel,
+      summe: Math.round(Number(zustand.summe) || 0), darts: Math.max(0, Math.floor(Number(zustand.darts) || 0)),
+      fortschritt: fortschritt, gesamt: DRILL_ZIEL_ANZAHL,
+      treffer: Math.max(0, Math.floor(Number(zustand.treffer) || 0)),
+      grund: typeof zustand.grund === "string" ? zustand.grund : "",
+      neuerRekord: neuerRekord, alterWert: alt ? alt.wert : null,
+      altText: alt ? drillWertText(info.key, alt.wert) : "",
+      wertText: drillWertText(info.key, wert),
+      bestText: alt ? drillWertText(info.key, alt.wert) : "–",
+      rekordText: rekordText
+    };
+  }
+
+  function drillSpeichern(drillsRoh, zustand, opt) {
+    opt = opt || {};
+    const ergebnis = drillAuswerten(zustand, drillsRoh);
+    if (!ergebnis || !ergebnis.fertig) {
+      return { drills: normalisiereDrills(drillsRoh), ergebnis: ergebnis, eintrag: null };
+    }
+    const drills = normalisiereDrills(drillsRoh);
+    const datum = typeof opt.datum === "string" ? opt.datum : jetzt();
+    const dauerSek = Math.max(0, Math.min(7200, Math.floor(Number(opt.dauerSek) || 0)));
+    const eintrag = {
+      drill: ergebnis.drill, datum: datum, wert: ergebnis.wert, summe: ergebnis.summe,
+      darts: ergebnis.darts, fortschritt: ergebnis.fortschritt, dauerSek: dauerSek,
+      neuerRekord: ergebnis.neuerRekord, grund: ergebnis.grund
+    };
+    if (ergebnis.neuerRekord) {
+      drills.beste[ergebnis.drill] = { wert: ergebnis.wert, datum: datum, summe: ergebnis.summe, fortschritt: ergebnis.fortschritt };
+    }
+    drills.verlauf.unshift(eintrag);
+    if (drills.verlauf.length > 200) drills.verlauf.length = 200;
+    return { drills: drills, ergebnis: ergebnis, eintrag: eintrag };
+  }
+
+  /* ---------- Formkurve: rollierender 3-Dart-Schnitt der letzten Legs ---------- */
+
+  function formkurveSpieler(verlauf) {
+    const namen = [];
+    (Array.isArray(verlauf) ? verlauf : []).forEach(function (g) {
+      if (!g || !Array.isArray(g.legVerlauf)) return;
+      if (g.modus !== "x01" && g.modus !== "elimination" && g.modus !== "x01-teams") return;
+      g.legVerlauf.forEach(function (lv) {
+        ((lv && lv.spieler) || []).forEach(function (x) {
+          if (x && x.name && !istBotName(x.name) && namen.indexOf(x.name) < 0 && Number(x.average) > 0 && Number(x.darts) > 0) namen.push(x.name);
+        });
+      });
+    });
+    return namen;
+  }
+
+  function formkurve(verlauf, name, opt) {
+    opt = opt || {};
+    const maxLegs = Math.max(2, Math.min(20, Math.floor(Number(opt.maxLegs) || 10)));
+    const fenster = Math.max(1, Math.min(10, Math.floor(Number(opt.fenster) || 3)));
+    const liste = Array.isArray(verlauf) ? verlauf : [];
+    const spiele = liste.slice().sort(function (a, b) {
+      const ta = new Date((a && (a.beendet || a.gestartet)) || 0).getTime() || 0;
+      const tb = new Date((b && (b.beendet || b.gestartet)) || 0).getTime() || 0;
+      return ta - tb;
+    });
+    const legs = [];
+    spiele.forEach(function (g) {
+      if (!g || !Array.isArray(g.legVerlauf)) return;
+      if (g.modus !== "x01" && g.modus !== "elimination" && g.modus !== "x01-teams") return;
+      g.legVerlauf.forEach(function (lv) {
+        if (!lv || !Array.isArray(lv.spieler)) return;
+        const e = lv.spieler.find(function (x) { return x && x.name === name; });
+        if (!e) return;
+        const avg = Number(e.average);
+        const darts = Number(e.darts) || 0;
+        if (!isFinite(avg) || avg <= 0 || darts <= 0) return;
+        legs.push({
+          leg: Number(lv.leg) || (legs.length + 1),
+          datum: g.beendet || g.gestartet || "",
+          modus: g.modus || "",
+          spielId: g.id || "",
+          average: avg, darts: darts, punkte: (avg * darts) / 3
+        });
+      });
+    });
+    const roll = legs.map(function (_, i) {
+      const von = Math.max(0, i - fenster + 1);
+      let summeP = 0, summeD = 0;
+      for (let j = von; j <= i; j++) { summeP += legs[j].punkte; summeD += legs[j].darts; }
+      return {
+        leg: legs[i].leg, datum: legs[i].datum, modus: legs[i].modus, spielId: legs[i].spielId,
+        wert: summeD > 0 ? (summeP * 3) / summeD : 0,
+        average: legs[i].average, darts: legs[i].darts, rollLegs: i - von + 1, index: i + 1
+      };
+    });
+    const punkte = roll.slice(-maxLegs).map(function (p, i, arr) {
+      return Object.assign({}, p, { i: i + 1, anzahl: arr.length });
+    });
+    const werte = punkte.map(function (p) { return p.wert; });
+    return {
+      ok: punkte.length >= 2,
+      anzahl: punkte.length,
+      alleLegs: roll.length,
+      maxLegs: maxLegs,
+      fenster: fenster,
+      punkte: punkte,
+      aktuell: punkte.length ? punkte[punkte.length - 1].wert : null,
+      bester: punkte.length ? Math.max.apply(null, werte) : null,
+      tiefster: punkte.length ? Math.min.apply(null, werte) : null,
+      hinweis: punkte.length === 0
+        ? "Noch keine Legs mit Average. Spiele eine 501-Partie – dann erscheint hier deine Formkurve."
+        : punkte.length === 1
+          ? "Erst ein Leg – die Formkurve erscheint ab dem zweiten Leg."
+          : ""
+    };
+  }
+
+  /* ---------- Wochenziele ---------- */
+
+  const WOCHENZIELE = [
+    { key: "legs501", name: "3 Legs 501", kurz: "3 Legs 501", beschreibung: "Spiele diese Woche 3 Legs im Modus 501.", ziel: 3, einheit: "Legs", einheitKurz: "Legs" },
+    { key: "doppeltraining", name: "20 Minuten Doppeltraining", kurz: "20 Min Doppeltraining", beschreibung: "Trainiere diese Woche 20 Minuten an den Doppeln – in Bob's 27 und in der Doppel-Leiter.", ziel: 1200, einheit: "Minuten", einheitKurz: "Min" },
+    { key: "drills", name: "10 Drills", kurz: "10 Drills", beschreibung: "Beende diese Woche 10 Trainings-Drills – egal welcher.", ziel: 10, einheit: "Drills", einheitKurz: "Drills" }
+  ];
+
+  function wochenzielInfo(key) {
+    return WOCHENZIELE.find(function (x) { return x.key === key; }) || null;
+  }
+
+  function normalisiereWochenziele(w) {
+    const roh = w && typeof w === "object" && !Array.isArray(w) ? w : {};
+    const ziel = WOCHENZIELE.some(function (x) { return x.key === roh.ziel; }) ? roh.ziel : "legs501";
+    const wochen = {};
+    const rw = roh.wochen && typeof roh.wochen === "object" && !Array.isArray(roh.wochen) ? roh.wochen : {};
+    Object.keys(rw).forEach(function (k) {
+      if (!/^\d{4}-W\d{2}$/.test(k)) return;
+      const e = rw[k] && typeof rw[k] === "object" ? rw[k] : {};
+      if (!WOCHENZIELE.some(function (x) { return x.key === e.ziel; })) return;
+      wochen[k] = {
+        ziel: e.ziel,
+        erfuellt: e.erfuellt === true,
+        wert: Math.max(0, Math.floor(Number(e.wert) || 0)),
+        abschluss: typeof e.abschluss === "string" ? e.abschluss : ""
+      };
+    });
+    return { ziel: ziel, wochen: wochen };
+  }
+
+  function wochenMontag(woche) {
+    const m = /^(\d{4})-W(\d{2})$/.exec(String(woche || ""));
+    if (!m) return null;
+    const jahr = Number(m[1]), kw = Math.max(1, Number(m[2]));
+    const jan4 = new Date(jahr, 0, 4);
+    const tag = jan4.getDay() || 7;
+    return new Date(jahr, 0, 4 - (tag - 1) + (kw - 1) * 7);
+  }
+
+  function wochenDavor(woche) {
+    const mo = wochenMontag(woche);
+    if (!mo) return "";
+    return isoWoche(new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() - 7));
+  }
+
+  function wochenDanach(woche) {
+    const mo = wochenMontag(woche);
+    if (!mo) return "";
+    return isoWoche(new Date(mo.getFullYear(), mo.getMonth(), mo.getDate() + 7));
+  }
+
+  function wochenzielWert(daten, zielKey, woche) {
+    const d = daten && typeof daten === "object" ? daten : {};
+    const w = typeof woche === "string" && /^\d{4}-W\d{2}$/.test(woche) ? woche : isoWoche(new Date());
+    if (zielKey === "legs501") {
+      let legs = 0;
+      (Array.isArray(d.verlauf) ? d.verlauf : []).forEach(function (g) {
+        if (!g || g.modus !== "x01") return;
+        const e = g.einstellungen || {};
+        if (Number(e.start) !== 501) return;
+        const ende = g.beendet || g.gestartet;
+        if (!ende) return;
+        if (isoWoche(ende) !== w) return;
+        (Array.isArray(g.spieler) ? g.spieler : []).forEach(function (p) {
+          legs += Math.max(0, Math.floor(Number(p && p.legs) || 0));
+        });
+      });
+      return legs;
+    }
+    const drills = normalisiereDrills(d.drills);
+    const diese = drills.verlauf.filter(function (e) { return isoWoche(e.datum) === w; });
+    if (zielKey === "drills") return diese.length;
+    if (zielKey === "doppeltraining") {
+      return diese.reduce(function (s, e) { return s + (e.drill === "bobs" || e.drill === "leiter" ? e.dauerSek : 0); }, 0);
+    }
+    return 0;
+  }
+
+  function wochenzielFortschritt(daten, zielKey, woche) {
+    const info = wochenzielInfo(zielKey) || WOCHENZIELE[0];
+    const w = typeof woche === "string" && /^\d{4}-W\d{2}$/.test(woche) ? woche : isoWoche(new Date());
+    const wert = wochenzielWert(daten, info.key, w);
+    const prozent = Math.min(100, Math.round((wert / info.ziel) * 100));
+    const istMin = info.key === "doppeltraining";
+    const anzeige = istMin ? Math.floor(wert / 60) : wert;
+    const zielAnzeige = istMin ? Math.round(info.ziel / 60) : info.ziel;
+    const rest = Math.max(0, info.ziel - wert);
+    const restText = rest <= 0
+      ? "Ziel erreicht"
+      : istMin
+        ? "Noch " + Math.ceil(rest / 60) + (Math.ceil(rest / 60) === 1 ? " Minute" : " Minuten")
+        : "Noch " + rest + " " + info.einheit;
+    return {
+      key: info.key, name: info.name, woche: w, wert: wert, ziel: info.ziel, prozent: prozent,
+      erfuellt: wert >= info.ziel, anzeige: anzeige, zielAnzeige: zielAnzeige, einheit: info.einheitKurz,
+      text: anzeige + " / " + zielAnzeige + " " + info.einheitKurz,
+      rest: rest, restText: restText
+    };
+  }
+
+  function wochenzielSerie(wochenzieleRoh, woche) {
+    const wz = normalisiereWochenziele(wochenzieleRoh);
+    const w = typeof woche === "string" && /^\d{4}-W\d{2}$/.test(woche) ? woche : isoWoche(new Date());
+    function erfuellt(wk) { return !!(wk && wz.wochen[wk] && wz.wochen[wk].erfuellt); }
+    let aktuell = 0;
+    let cursor = w;
+    if (!erfuellt(cursor)) cursor = wochenDavor(w);
+    while (erfuellt(cursor) && aktuell < 5000) {
+      aktuell += 1;
+      cursor = wochenDavor(cursor);
+    }
+    const geschafft = Object.keys(wz.wochen).filter(function (k) { return wz.wochen[k].erfuellt; }).sort();
+    let best = 0;
+    let lauf = 0;
+    let prev = null;
+    geschafft.forEach(function (k) {
+      if (prev && wochenDanach(prev) === k) lauf += 1;
+      else lauf = 1;
+      if (lauf > best) best = lauf;
+      prev = k;
+    });
+    return { aktuell: aktuell, best: Math.max(best, aktuell) };
+  }
+
+  function wochenzielSetzen(wochenzieleRoh, zielKey, woche, opt) {
+    opt = opt || {};
+    const wz = normalisiereWochenziele(wochenzieleRoh);
+    const info = wochenzielInfo(zielKey);
+    if (!info) return wz;
+    const w = typeof woche === "string" && /^\d{4}-W\d{2}$/.test(woche) ? woche : isoWoche(opt.jetzt || new Date());
+    wz.ziel = info.key;
+    const alt = wz.wochen[w];
+    if (!alt || alt.ziel !== info.key) {
+      wz.wochen[w] = { ziel: info.key, erfuellt: false, wert: 0, abschluss: "" };
+    }
+    return wz;
+  }
+
+  function wochenzielPruefen(daten, opt) {
+    opt = opt || {};
+    const d = daten && typeof daten === "object" ? daten : {};
+    const jetztWert = opt.jetzt == null ? new Date() : opt.jetzt;
+    const w = isoWoche(jetztWert);
+    const wz = normalisiereWochenziele(d.wochenziele);
+    const gewaehlt = wochenzielInfo(wz.ziel) ? wz.ziel : WOCHENZIELE[0].key;
+    const alt = wz.wochen[w];
+    if (!alt || alt.ziel !== gewaehlt) {
+      wz.wochen[w] = { ziel: gewaehlt, erfuellt: false, wert: 0, abschluss: "" };
+    }
+    const f = wochenzielFortschritt(Object.assign({}, d, { wochenziele: wz }), gewaehlt, w);
+    let neuErfuellt = false;
+    if (f.erfuellt && !wz.wochen[w].erfuellt) {
+      wz.wochen[w].erfuellt = true;
+      wz.wochen[w].wert = f.ziel;
+      wz.wochen[w].abschluss = typeof jetztWert === "string" ? jetztWert : jetztWert.toISOString();
+      neuErfuellt = true;
+    } else if (!f.erfuellt) {
+      wz.wochen[w].wert = Math.min(f.ziel, f.wert);
+    }
+    const serie = wochenzielSerie(wz, w);
+    return { wochenziele: wz, fortschritt: f, neuErfuellt: neuErfuellt, serie: serie, woche: w, ziel: gewaehlt };
+  }
+
   return {
     SEGMENTE: SEGMENTE,
     CRICKET_ZAHLEN: CRICKET_ZAHLEN,
@@ -5470,6 +5924,31 @@
     scorerUrlNormalisieren: scorerUrlNormalisieren,
     scorerStatusPruefen: scorerStatusPruefen,
     scorerWurfDart: scorerWurfDart,
-    scorerWurfText: scorerWurfText
+    scorerWurfText: scorerWurfText,
+    DRILLS: DRILLS,
+    DOPPEL_LEITER: DOPPEL_LEITER,
+    DRILL_ZIEL_ANZAHL: DRILL_ZIEL_ANZAHL,
+    drillInfo: drillInfo,
+    drillZiele: drillZiele,
+    drillZielLabel: drillZielLabel,
+    drillWertText: drillWertText,
+    drillNeu: drillNeu,
+    drillWurf: drillWurf,
+    drillAuswerten: drillAuswerten,
+    drillSpeichern: drillSpeichern,
+    drillBest: drillBest,
+    normalisiereDrills: normalisiereDrills,
+    formkurve: formkurve,
+    formkurveSpieler: formkurveSpieler,
+    WOCHENZIELE: WOCHENZIELE,
+    wochenzielInfo: wochenzielInfo,
+    normalisiereWochenziele: normalisiereWochenziele,
+    wochenzielWert: wochenzielWert,
+    wochenzielFortschritt: wochenzielFortschritt,
+    wochenzielSerie: wochenzielSerie,
+    wochenzielSetzen: wochenzielSetzen,
+    wochenzielPruefen: wochenzielPruefen,
+    wochenDavor: wochenDavor,
+    wochenDanach: wochenDanach
   };
 });
