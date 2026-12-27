@@ -88,7 +88,7 @@ def doku():
     readme = (APP / "pc" / "README.md").read_text(encoding="utf-8")
     for muster in [
         "FlightBull.exe", "Port 3012", "%LOCALAPPDATA%", "bash pc/build_windows_exe.sh",
-        "FlightBull-linux-x86_64.tar.gz", "e9c98dc9299d50bd93e906a93d50bc0e94d6fca8819c244e3743f4b9a02f63b5",
+        "FlightBull-linux-x86_64.tar.gz", "1758ec5b9c61c2452dea1bbb51c037c447e0e1bae23f5780ab0a10c0d0e10439",
         "build_macos.command", "NSCameraUsageDescription", "Datenschutz & Sicherheit", "Gatekeeper",
         "FB_ARCH=x86_64", "Ungetestet",
     ]:

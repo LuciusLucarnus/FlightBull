@@ -6,8 +6,8 @@ Daten in `daten/` neben der App. Keine Installation, kein Python nötig.
 
 | System | Download | Stand |
 | --- | --- | --- |
-| Windows 64-bit | [`pc/FlightBull.exe`](FlightBull.exe) (71.119.872 Bytes, 67,8 MiB, SHA-256 `1e668f3629aca9000b2153dde930b6be4710f95c118fa4b51df7e3c8ac561c1b`) | 4.17, gebaut und unter Wine getestet |
-| Linux x86_64 | [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz) (83.229.944 Bytes, 79,4 MiB, SHA-256 `e9c98dc9299d50bd93e906a93d50bc0e94d6fca8819c244e3743f4b9a02f63b5`) | 4.17, gebaut und getestet |
+| Windows 64-bit | [`pc/FlightBull.exe`](FlightBull.exe) (71.119.872 Bytes, 67,8 MiB, SHA-256 `67e3be9196d45f49bcb15d7d9d9580e45b8433c461364ce914ca5a62af2a9517`) | 4.17, gebaut und unter Wine getestet |
+| Linux x86_64 | [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz) (83.234.316 Bytes, 79,4 MiB, SHA-256 `1758ec5b9c61c2452dea1bbb51c037c447e0e1bae23f5780ab0a10c0d0e10439`) | 4.17, gebaut und getestet |
 | macOS arm64 (Apple Silicon) | noch kein Download im Repo; auf einem Mac bauen mit [`pc/build_macos.command`](build_macos.command) → `pc/FlightBull-macOS-arm64.zip` | 4.17, Bauweg ungeprüft (braucht Mac) |
 | macOS x86_64 (Intel) | wie oben; `FB_ARCH=x86_64 bash pc/build_macos.command` → `pc/FlightBull-macOS-intel.zip` | 4.17, Bauweg ungeprüft (braucht Mac) |
 
@@ -40,8 +40,8 @@ WLAN öffnen (**Einstellungen → Am Handy spielen**).
 ## Linux (x86_64)
 
 **Download:** [`pc/FlightBull-linux-x86_64.tar.gz`](FlightBull-linux-x86_64.tar.gz)
-– **83.229.944 Bytes** (79,4 MiB), SHA-256
-`e9c98dc9299d50bd93e906a93d50bc0e94d6fca8819c244e3743f4b9a02f63b5`.
+– **83.234.316 Bytes** (79,4 MiB), SHA-256
+`1758ec5b9c61c2452dea1bbb51c037c447e0e1bae23f5780ab0a10c0d0e10439`.
 
 1. Paket herunterladen und entpacken: im Dateimanager Rechtsklick → „Hier
    entpacken“ oder `tar -xzf FlightBull-linux-x86_64.tar.gz`. Es entsteht der
@@ -210,7 +210,7 @@ Voraussetzungen: macOS, Xcode Command Line Tools (`python3`, `curl`, `unzip`,
 
 **Windows (4.17, unter Wine 10 auf Linux getestet):** Frischer Wine-Prefix,
 EXE mit `FLIGHTBULL_NO_BROWSER=1` gestartet. Laufzeit (182 MB) nach
-`%LOCALAPPDATA%\FlightBull\runtime-4.17-dc1393d284ca` entpackt, Ordner
+`%LOCALAPPDATA%\FlightBull\runtime-4.17-791fb5b41ce1` entpackt, Ordner
 `daten/` neben der EXE angelegt. `/` 200 mit `V 4.17`, `/ui.js` 200 mit dem
 Turnier-Code (`pokal-spielen`, `K.o.-Turnier`). Eingebettetes `payload.zip`
 enthält `web/` und `app.py` mit Stand 4.17 (kein 4.10/4.14/4.15-Rest,
@@ -224,15 +224,15 @@ echte Webcam/Kamera-Berechtigung, Handy-Zugriff im WLAN, `POST /api/state`,
 `FlightBull-linux-x86_64.tar.gz`, `./FlightBull` mit
 `FLIGHTBULL_NO_BROWSER=1` in frischem `HOME`/`XDG_DATA_HOME` gestartet
 (Standardport 3012):
-- Laufzeit nach `$XDG_DATA_HOME/FlightBull/runtime-4.17-2b40ad0f96ed`
+- Laufzeit nach `$XDG_DATA_HOME/FlightBull/runtime-4.17-3012ea5cca3b`
   entpackt (243 MB), nach 2 s lief der Server.
 - `/` 200 (`V 4.17`), `/ui.js` 200 mit dem Turnier-Code (`pokal-spielen`,
   `K.o.-Turnier`), `/api/state` 200 mit leerem Ausgangszustand.
 - Die App lief bis zum Beenden auf Port 3012, danach war der Port zu.
 - Eingebettetes `payload.tar.gz` enthält `web/` und `app.py` mit Stand 4.17
   (kein 4.10/4.14/4.15-Rest, geprüft mit `test_pc_exe.py`).
-- Größen: `FlightBull` 87.822.496 B, `FlightBull.sh` 213 B,
-  `FlightBull.desktop` 236 B; Paket 83.229.944 B.
+- Größen: `FlightBull` 87.826.592 B, `FlightBull.sh` 213 B,
+  `FlightBull.desktop` 236 B; Paket 83.234.316 B.
 - Nicht in diesem 4.17-Lauf wiederholt: `POST /api/state`, `test_vision.py`
   mit der gebündelten Laufzeit (in 4.13: 9/9 grün), zweiter Start,
   `FlightBull.sh` aus einem anderen Verzeichnis.
@@ -256,13 +256,14 @@ Start, Kamera) ist offen.
    (Rechtsklick → Öffnen, Start, Kamera-Scanner, `daten/` neben der App),
    ins Repo unter `app/pc/` legen und in der Landing Page verlinken. Das ZIP
    sollte unter GitHubs 100-MB-Grenze bleiben (Payload wie Linux ca. 80 MB).
-3. Paketstand: Die PC-Pakete sind 4.17 (Windows `app/pc/FlightBull.exe`
-   71.119.872 Bytes, SHA-256 `1e668f3629aca9000b2153dde930b6be4710f95c118fa4b51df7e3c8ac561c1b`;
-   Linux `app/pc/FlightBull-linux-x86_64.tar.gz` 83.229.944 Bytes, SHA-256
-   `e9c98dc9299d50bd93e906a93d50bc0e94d6fca8819c244e3743f4b9a02f63b5`).
-   Die Landing Page nennt Windows und Linux 4.17, Android noch 4.15. Die
-   Android-Pakete in `app/` sind weiter 4.15 (versionCode 36, APK 573.539 Bytes
-   SHA-256 `29c15bd2ba4658da4ab17c6e6a862589b29a45200e07932ec2bd288f5ae154ca`,
-   AAB 560.929 Bytes SHA-256
-   `731c53fdb694f86974e9c13c4a3765e5304ede96054e90684bd9fca6a5812c83`); der
-   Android-Bau 4.17 (versionCode 37) braucht den Keystore im Bauumfeld.
+3. Alle Pakete sind jetzt 4.17 (versionCode 37): Android `app/FlightBull.apk`
+   585.827 Bytes (SHA-256 `9726b61ba65c1164d89664937e52f1e472df1ed66ce6f9d0f6fd79fa707a5b44`), `app/FlightBull.aab`
+   570.925 Bytes (SHA-256 `5c4998d1b3ecbe59d8322d5c6c58c2fcad5e07c3048bfe3bfe0abd912b82d9f9`), `app/FlightBull.apk.idsig`
+   13.746 Bytes (SHA-256 `aa2e20a4db1eb1a26713ab55e5a7ec8796e114f9695ef6edea30c559cb017be5`);
+   Zertifikat-SHA-256 `ba698b5989e75bcbfceb88d5ae237c44c52a7a274381a31b2faf83ba27d1ea0d`,
+   Alias `dartabend`, mit dem echten Keystore gebaut. Windows
+   `app/pc/FlightBull.exe` 71.119.872 Bytes (SHA-256
+   `67e3be9196d45f49bcb15d7d9d9580e45b8433c461364ce914ca5a62af2a9517`);
+   Linux `app/pc/FlightBull-linux-x86_64.tar.gz` 83.234.316 Bytes (SHA-256
+   `1758ec5b9c61c2452dea1bbb51c037c447e0e1bae23f5780ab0a10c0d0e10439`).
+   Die Landing Page nennt Android, Windows und Linux 4.17.

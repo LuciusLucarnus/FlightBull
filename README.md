@@ -25,9 +25,9 @@ The static landing page for FlightBull is in the repository root. Each topic has
 
 The Download page (`download.html`) links to the install files in this repository:
 
-- `app/FlightBull.apk`: the Android app, Version 4.15 (`versionCode 36`, 573,539 bytes, about 0.5 MB, SHA-256 `29c15bd2ba4658da4ab17c6e6a862589b29a45200e07932ec2bd288f5ae154ca`)
-- `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.17 (64-bit, 71,119,872 bytes, about 68 MB, SHA-256 `1e668f3629aca9000b2153dde930b6be4710f95c118fa4b51df7e3c8ac561c1b`). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
-- `app/pc/FlightBull-linux-x86_64.tar.gz`: the Linux desktop app, Version 4.17 (x86_64, 83,229,944 bytes, about 79 MB, glibc 2.17 or newer, SHA-256 `e9c98dc9299d50bd93e906a93d50bc0e94d6fca8819c244e3743f4b9a02f63b5`). No installation, no Python and no FUSE needed. Unpack it, then open `FlightBull.sh` or `FlightBull.desktop`. Details are in `app/pc/README.md`.
+- `app/FlightBull.apk`: the Android app, Version 4.17 (`versionCode 37`, 585,827 bytes, about 0.6 MB, SHA-256 `9726b61ba65c1164d89664937e52f1e472df1ed66ce6f9d0f6fd79fa707a5b44`)
+- `app/pc/FlightBull.exe`: the Windows desktop app, Version 4.17 (64-bit, 71,119,872 bytes, about 68 MB, SHA-256 `67e3be9196d45f49bcb15d7d9d9580e45b8433c461364ce914ca5a62af2a9517`). No installation and no Python needed. The EXE is unsigned, so Windows may ask at the first start. Details are in `app/pc/README.md`.
+- `app/pc/FlightBull-linux-x86_64.tar.gz`: the Linux desktop app, Version 4.17 (x86_64, 83,234,316 bytes, about 79 MB, glibc 2.17 or newer, SHA-256 `1758ec5b9c61c2452dea1bbb51c037c447e0e1bae23f5780ab0a10c0d0e10439`). No installation, no Python and no FUSE needed. Unpack it, then open `FlightBull.sh` or `FlightBull.desktop`. Details are in `app/pc/README.md`.
 - macOS: no finished package yet. On a Mac, double-click `app/pc/build_macos.command` to build `FlightBull.app` (Apple Silicon or Intel); the guide in `app/pc/README.md` covers the steps and the Gatekeeper hint.
 
 No framework, no build step, no external resources. To preview locally, serve the repository root (this also makes the download links work):
@@ -40,14 +40,14 @@ Then open `http://localhost:8080` (or open `index.html` directly). To host the p
 
 ## App
 
-The FlightBull app source lives in `app/`. It is the same web app for desktop and Android, with the local server, camera scorer, Android shell, docs, store material and tests. The built PC packages are Version 4.17; the Android packages in `app/` are Version 4.15 (`versionCode 36`) until the 4.17 Android build is added.
+The FlightBull app source lives in `app/`. It is the same web app for desktop and Android, with the local server, camera scorer, Android shell, docs, store material, tests and the built packages for Version 4.17 (`versionCode 37`).
 
 - `app/web/`: HTML, CSS, JavaScript, local fonts and logo SVGs
 - `app/app.py`, `app/vision.py`, `app/scorer/`: local server and camera scorer
 - `app/handy-app/`: Android manifest, Java sources, resources, icon builder and `bauen.sh`
 - `app/designs/`, `app/store/`: screenshot gallery, brand files, store texts and screenshots
 - `app/ANLEITUNG.md`, `app/HANDOFF.md`, `app/store/store-checkliste.md`: usage, development notes and release checklist
-- `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 4.15 packages
+- `app/FlightBull.apk`, `app/FlightBull.aab`, `app/FlightBull.apk.idsig`: built Version 4.17 packages
 - `app/pc/FlightBull.exe`: built Windows desktop app, Version 4.17
 - `app/pc/FlightBull-linux-x86_64.tar.gz`: built Linux desktop app, Version 4.17
 - `app/pc/build_macos.command`: macOS build script (builds `FlightBull.app` on a Mac, not tested yet)
@@ -84,4 +84,4 @@ See [`hardware/README.md`](hardware/README.md) for setup, commands and limits.
 
 ## Status (Version 4.17, December 2026)
 
-FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 4.17 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players. Version 4.17 adds a local K.o. tournament for 4 or 8 players (humans and bots mixed, results advance through the bracket, bot-only matches run automatically), a tournament card to share (black, white, `#E63E4A`), and locally saved tournament state. The Windows and Linux packages are Version 4.17; the Android packages in this repository are still Version 4.15.
+FlightBull is not in the Play Store yet. FlightBull Pro is planned as a one-time unlock for the remaining coach lessons. Version 4.17 has no real payment flow, Pro can be enabled locally as a free test flag, and there is no price yet. Pro bots are approximations based on public statistics and are not affiliated with the named players. Version 4.17 adds a local K.o. tournament for 4 or 8 players (humans and bots mixed, results advance through the bracket, bot-only matches run automatically), a tournament card to share (black, white, `#E63E4A`), and locally saved tournament state. The Android, Windows and Linux packages are Version 4.17 (`versionCode 37`).

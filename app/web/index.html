@@ -4945,6 +4945,12 @@
   body[data-theme="flightbull"] .fb-pokal-bot-sub { font-family: var(--fb-body); font-size: 13px; color: var(--leise); }
   body[data-theme="flightbull"] .fb-pokal-bild-vorschau { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--linie2); }
   body[data-theme="flightbull"] .fb-pokal-bracket .fb-pokal-bracket-hinweis { margin: 0 0 12px; }
+  /* Ergebnis-Modal: langer Spielername bleibt einzeilig (Ellipse statt Buchstaben-Umbruch) */
+  body[data-theme="flightbull"] .modal-karte table.statistik.fb-breit tr { grid-template-columns: minmax(0, 1.7fr) minmax(0, .95fr) minmax(0, .95fr); }
+  body[data-theme="flightbull"] .modal-karte table.statistik.fb-breit td:first-child { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; word-break: normal; }
+  body[data-theme="flightbull"] .modal-karte table.statistik.fb-breit td:first-child::before { content: "# "; }
+  body[data-theme="flightbull"] .modal-karte table.statistik.fb-breit td:first-child .bot-tag,
+  body[data-theme="flightbull"] .modal-karte table.statistik.fb-breit td:first-child .du-tag { display: inline-block; margin: 0 0 0 4px; vertical-align: middle; }
 </style>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
