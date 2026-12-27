@@ -5759,6 +5759,357 @@
     return { wochenziele: wz, fortschritt: f, neuErfuellt: neuErfuellt, serie: serie, woche: w, ziel: gewaehlt };
   }
 
+  /* ---------- Saison-Liga (lokal, für Freunde) ---------- */
+
+  const SAISON_MIN_SPIELER = 2;
+  const SAISON_MAX_SPIELER = 8;
+  const SAISON_PUNKTE_SIEG = 3;
+  const SAISON_PUNKTE_UNENTSCHIEDEN = 1;
+  const SAISON_ANZAHL_MAX = 20;
+
+  function saisonDatumGueltig(s) {
+    if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const p = s.split("-").map(Number);
+    const d = new Date(p[0], p[1] - 1, p[2]);
+    return d.getFullYear() === p[0] && d.getMonth() === p[1] - 1 && d.getDate() === p[2];
+  }
+
+  function saisonNameSauber(n) {
+    return String(n == null ? "" : n).trim().replace(/\s+/g, " ").slice(0, 40);
+  }
+
+  function saisonSpielerSauber(liste) {
+    const out = [];
+    (Array.isArray(liste) ? liste : []).forEach(function (n) {
+      const name = String(n == null ? "" : n).trim().replace(/\s+/g, " ").slice(0, 18);
+      if (!name) return;
+      if (out.some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) return;
+      out.push(name);
+    });
+    return out;
+  }
+
+  // Einfache Runde (jeder gegen jeden, jeder einmal): Spieltage nach dem Kreisverfahren.
+  function saisonSpielplan(spieler) {
+    const namen = Array.isArray(spieler) ? spieler.slice() : [];
+    if (namen.length < SAISON_MIN_SPIELER) return [];
+    const liste = namen.slice(0, SAISON_MAX_SPIELER);
+    if (liste.length % 2 === 1) liste.push(null);
+    const m = liste.length;
+    const partien = [];
+    let nr = 0;
+    for (let r = 0; r < m - 1; r++) {
+      for (let i = 0; i < m / 2; i++) {
+        const a = liste[i];
+        const b = liste[m - 1 - i];
+        if (a == null || b == null) continue;
+        nr += 1;
+        const heimZuerst = (r + i) % 2 === 0;
+        partien.push({
+          id: "sp" + nr,
+          runde: r + 1,
+          heim: heimZuerst ? a : b,
+          gast: heimZuerst ? b : a,
+          ergebnis: null
+        });
+      }
+      const rest = liste.slice(1);
+      rest.unshift(rest.pop());
+      for (let k = 0; k < rest.length; k++) liste[k + 1] = rest[k];
+    }
+    return partien;
+  }
+
+  function saisonErstellen(o) {
+    o = o || {};
+    const name = saisonNameSauber(o.name);
+    if (!name) throw new Error("Bitte einen Namen für die Saison eingeben.");
+    const start = String(o.start || "").trim();
+    const ende = String(o.ende || "").trim();
+    if (!saisonDatumGueltig(start) || !saisonDatumGueltig(ende)) throw new Error("Bitte Start- und Enddatum angeben.");
+    if (ende < start) throw new Error("Das Enddatum darf nicht vor dem Startdatum liegen.");
+    const spieler = saisonSpielerSauber(o.spieler);
+    if (spieler.length < SAISON_MIN_SPIELER) throw new Error("Eine Saison braucht mindestens 2 Spieler.");
+    if (spieler.length > SAISON_MAX_SPIELER) throw new Error("Eine Saison hat höchstens 8 Spieler.");
+    return {
+      id: neueId("sa"),
+      name: name,
+      start: start,
+      ende: ende,
+      startwert: Number(o.startwert) === 301 ? 301 : 501,
+      doubleOut: o.doubleOut !== false,
+      spieler: spieler,
+      partien: saisonSpielplan(spieler),
+      erstellt: jetzt()
+    };
+  }
+
+  function saisonSchnittWert(v) {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    if (!isFinite(n) || n <= 0 || n > 180) return null;
+    return Math.round(n * 100) / 100;
+  }
+
+  function saisonZahlWert(v, max) {
+    const n = Math.floor(Number(v));
+    if (!isFinite(n) || n < 0) return 0;
+    return Math.min(max, n);
+  }
+
+  function saisonErgebnisSauber(e) {
+    if (!e || typeof e !== "object") return null;
+    const legsHeim = saisonZahlWert(e.legsHeim, 30);
+    const legsGast = saisonZahlWert(e.legsGast, 30);
+    if (legsHeim + legsGast === 0) return null;
+    return {
+      legsHeim: legsHeim,
+      legsGast: legsGast,
+      schnittHeim: saisonSchnittWert(e.schnittHeim),
+      schnittGast: saisonSchnittWert(e.schnittGast),
+      genau180Heim: saisonZahlWert(e.genau180Heim, 99),
+      genau180Gast: saisonZahlWert(e.genau180Gast, 99),
+      hoechstesFinishHeim: saisonZahlWert(e.hoechstesFinishHeim, 180),
+      hoechstesFinishGast: saisonZahlWert(e.hoechstesFinishGast, 180),
+      quelle: e.quelle === "leg" ? "leg" : "manuell",
+      spielId: typeof e.spielId === "string" && e.spielId ? e.spielId : null,
+      beendet: typeof e.beendet === "string" && e.beendet ? e.beendet : jetzt()
+    };
+  }
+
+  function normalisiereSaisons(roh) {
+    if (!Array.isArray(roh)) return [];
+    const gesehen = {};
+    const out = [];
+    roh.forEach(function (s) {
+      if (!s || typeof s !== "object") return;
+      const name = saisonNameSauber(s.name);
+      const spieler = saisonSpielerSauber(s.spieler).slice(0, SAISON_MAX_SPIELER);
+      if (!name || spieler.length < SAISON_MIN_SPIELER) return;
+      let id = typeof s.id === "string" && s.id ? s.id : neueId("sa");
+      if (gesehen[id]) id = id + "_" + out.length;
+      gesehen[id] = true;
+      let partien = [];
+      if (Array.isArray(s.partien)) {
+        s.partien.forEach(function (p, idx) {
+          if (!p || typeof p !== "object") return;
+          const heim = String(p.heim == null ? "" : p.heim);
+          const gast = String(p.gast == null ? "" : p.gast);
+          if (heim === gast || spieler.indexOf(heim) < 0 || spieler.indexOf(gast) < 0) return;
+          if (partien.some(function (x) { return x.heim === heim && x.gast === gast; })) return;
+          partien.push({
+            id: typeof p.id === "string" && p.id ? p.id : ("sp" + (idx + 1)),
+            runde: Math.max(1, Math.floor(Number(p.runde) || 1)),
+            heim: heim,
+            gast: gast,
+            ergebnis: saisonErgebnisSauber(p.ergebnis)
+          });
+        });
+      }
+      saisonSpielplan(spieler).forEach(function (std) {
+        if (!partien.some(function (x) { return (x.heim === std.heim && x.gast === std.gast) || (x.heim === std.gast && x.gast === std.heim); })) {
+          partien.push(std);
+        }
+      });
+      const ids = {};
+      partien.forEach(function (p, i) {
+        if (ids[p.id]) p.id = p.id + "_" + i;
+        ids[p.id] = true;
+      });
+      out.push({
+        id: id,
+        name: name,
+        start: saisonDatumGueltig(s.start) ? s.start : "",
+        ende: saisonDatumGueltig(s.ende) ? s.ende : "",
+        startwert: Number(s.startwert) === 301 ? 301 : 501,
+        doubleOut: s.doubleOut !== false,
+        spieler: spieler,
+        partien: partien,
+        erstellt: typeof s.erstellt === "string" && s.erstellt ? s.erstellt : jetzt()
+      });
+    });
+    return out.slice(-SAISON_ANZAHL_MAX);
+  }
+
+  function saisonSpielPasst(saison, spiel) {
+    if (!saison || !spiel || spiel.modus !== "x01") return false;
+    const sp = Array.isArray(spiel.spieler) ? spiel.spieler : [];
+    if (sp.length !== 2) return false;
+    const namen = Array.isArray(saison.spieler) ? saison.spieler : [];
+    if (sp[0].name === sp[1].name) return false;
+    if (!sp.every(function (p) { return p && !p.bot && namen.indexOf(p.name) >= 0; })) return false;
+    const e = spiel.einstellungen || {};
+    const start = Number(e.start) === 301 ? 301 : 501;
+    if (start !== (Number(saison.startwert) === 301 ? 301 : 501)) return false;
+    if ((e.doubleOut !== false) !== (saison.doubleOut !== false)) return false;
+    if (e.doubleIn === true) return false;
+    if (sp.some(function (p) { return p.extraDarts || (p.handicapStart != null && p.handicapStart !== start); })) return false;
+    return true;
+  }
+
+  function saisonErgebnisAusSpiel(saison, spiel) {
+    if (!saisonSpielPasst(saison, spiel)) return null;
+    const a = spiel.spieler[0], b = spiel.spieler[1];
+    function wert(p) {
+      const st = p.stats || {};
+      const darts = Number(st.darts) || 0;
+      const punkte = Number(st.punkte) || 0;
+      return {
+        legs: saisonZahlWert(p.legs, 30),
+        schnitt: darts > 0 ? Math.round((punkte * 3 / darts) * 100) / 100 : null,
+        genau180: saisonZahlWert(st.genau180, 99),
+        hoechstesFinish: saisonZahlWert(st.hoechstesFinish, 180)
+      };
+    }
+    return {
+      a: a.name,
+      b: b.name,
+      aWert: wert(a),
+      bWert: wert(b),
+      spielId: typeof spiel.id === "string" && spiel.id ? spiel.id : null,
+      beendet: typeof spiel.beendet === "string" && spiel.beendet ? spiel.beendet : jetzt()
+    };
+  }
+
+  function saisonErgebnisFuerPartie(saison, partieId, spiel) {
+    if (!saison || typeof saison !== "object") return null;
+    const partie = (Array.isArray(saison.partien) ? saison.partien : []).find(function (p) { return p && p.id === partieId; });
+    if (!partie) return null;
+    const roh = saisonErgebnisAusSpiel(saison, spiel);
+    if (!roh) return null;
+    const heimIstA = roh.a === partie.heim && roh.b === partie.gast;
+    const gastIstA = roh.a === partie.gast && roh.b === partie.heim;
+    if (!heimIstA && !gastIstA) return null;
+    const h = heimIstA ? roh.aWert : roh.bWert;
+    const g = heimIstA ? roh.bWert : roh.aWert;
+    return saisonErgebnisSauber({
+      legsHeim: h.legs,
+      legsGast: g.legs,
+      schnittHeim: h.schnitt,
+      schnittGast: g.schnitt,
+      genau180Heim: h.genau180,
+      genau180Gast: g.genau180,
+      hoechstesFinishHeim: h.hoechstesFinish,
+      hoechstesFinishGast: g.hoechstesFinish,
+      quelle: "leg",
+      spielId: roh.spielId,
+      beendet: roh.beendet
+    });
+  }
+
+  function saisonSpielVerwendet(saison, spielId, ausserPartieId) {
+    if (!saison || !spielId) return null;
+    const p = (Array.isArray(saison.partien) ? saison.partien : []).find(function (x) {
+      return x && x.id !== ausserPartieId && x.ergebnis && x.ergebnis.spielId === spielId;
+    });
+    return p || null;
+  }
+
+  function saisonPartieEintragen(saison, partieId, e) {
+    if (!saison || typeof saison !== "object") return null;
+    const kopie = klon(saison);
+    const partie = (Array.isArray(kopie.partien) ? kopie.partien : []).find(function (p) { return p && p.id === partieId; });
+    if (!partie) return null;
+    const clean = saisonErgebnisSauber(e);
+    if (!clean) return null;
+    partie.ergebnis = clean;
+    return kopie;
+  }
+
+  function saisonPartieLeeren(saison, partieId) {
+    if (!saison || typeof saison !== "object") return null;
+    const kopie = klon(saison);
+    const partie = (Array.isArray(kopie.partien) ? kopie.partien : []).find(function (p) { return p && p.id === partieId; });
+    if (!partie) return null;
+    partie.ergebnis = null;
+    return kopie;
+  }
+
+  function saisonFortschritt(saison) {
+    const partien = Array.isArray(saison && saison.partien) ? saison.partien : [];
+    const gespielt = partien.filter(function (p) { return p && p.ergebnis; }).length;
+    return { gesamt: partien.length, gespielt: gespielt, offen: partien.length - gespielt, fertig: partien.length > 0 && gespielt === partien.length };
+  }
+
+  // Tabelle: 3 Punkte pro Sieg, 1 pro Unentschieden. Schnitt = Mittel der eingetragenen 3-Dart-Schnitte.
+  function saisonTabelle(saison) {
+    const s = saison || {};
+    const spieler = Array.isArray(s.spieler) ? s.spieler : [];
+    const rows = {};
+    spieler.forEach(function (name) {
+      rows[name] = {
+        name: name, platz: 0, spiele: 0, siege: 0, unentschieden: 0, niederlagen: 0,
+        legsGewonnen: 0, legsVerloren: 0, legDifferenz: 0, punkte: 0,
+        schnitt: null, schnittSumme: 0, schnittAnzahl: 0, genau180: 0, hoechstesFinish: 0
+      };
+    });
+    (Array.isArray(s.partien) ? s.partien : []).forEach(function (p) {
+      const e = p && p.ergebnis;
+      if (!e) return;
+      const h = rows[p.heim], g = rows[p.gast];
+      if (!h || !g) return;
+      h.spiele += 1;
+      g.spiele += 1;
+      h.legsGewonnen += e.legsHeim;
+      h.legsVerloren += e.legsGast;
+      g.legsGewonnen += e.legsGast;
+      g.legsVerloren += e.legsHeim;
+      if (e.legsHeim > e.legsGast) {
+        h.siege += 1;
+        h.punkte += SAISON_PUNKTE_SIEG;
+        g.niederlagen += 1;
+      } else if (e.legsHeim < e.legsGast) {
+        g.siege += 1;
+        g.punkte += SAISON_PUNKTE_SIEG;
+        h.niederlagen += 1;
+      } else {
+        h.unentschieden += 1;
+        g.unentschieden += 1;
+        h.punkte += SAISON_PUNKTE_UNENTSCHIEDEN;
+        g.punkte += SAISON_PUNKTE_UNENTSCHIEDEN;
+      }
+      if (e.schnittHeim != null && isFinite(e.schnittHeim)) { h.schnittSumme += e.schnittHeim; h.schnittAnzahl += 1; }
+      if (e.schnittGast != null && isFinite(e.schnittGast)) { g.schnittSumme += e.schnittGast; g.schnittAnzahl += 1; }
+      h.genau180 += e.genau180Heim || 0;
+      g.genau180 += e.genau180Gast || 0;
+      h.hoechstesFinish = Math.max(h.hoechstesFinish, e.hoechstesFinishHeim || 0);
+      g.hoechstesFinish = Math.max(g.hoechstesFinish, e.hoechstesFinishGast || 0);
+    });
+    const liste = spieler.map(function (name) {
+      const r = rows[name];
+      r.legDifferenz = r.legsGewonnen - r.legsVerloren;
+      r.schnitt = r.schnittAnzahl > 0 ? Math.round((r.schnittSumme / r.schnittAnzahl) * 100) / 100 : null;
+      return r;
+    });
+    liste.sort(function (a, b) {
+      if (b.punkte !== a.punkte) return b.punkte - a.punkte;
+      if (b.legDifferenz !== a.legDifferenz) return b.legDifferenz - a.legDifferenz;
+      const sa = a.schnitt == null ? -1 : a.schnitt;
+      const sb = b.schnitt == null ? -1 : b.schnitt;
+      if (sb !== sa) return sb - sa;
+      if (b.legsGewonnen !== a.legsGewonnen) return b.legsGewonnen - a.legsGewonnen;
+      return a.name.localeCompare(b.name, "de");
+    });
+    liste.forEach(function (r, i) { r.platz = i + 1; });
+    return liste;
+  }
+
+  function saisonBeste(saison, tabelle) {
+    const rows = Array.isArray(tabelle) ? tabelle : saisonTabelle(saison);
+    const mitSpielen = rows.filter(function (r) { return r.spiele > 0; });
+    const beste = { meister: mitSpielen.length ? mitSpielen[0].name : "", schnitt: null, siege: null, differenz: null, max180: null, finish: null };
+    mitSpielen.forEach(function (r) {
+      if (r.schnitt != null && (!beste.schnitt || r.schnitt > beste.schnitt.wert)) beste.schnitt = { name: r.name, wert: r.schnitt };
+      if (!beste.siege || r.siege > beste.siege.wert) beste.siege = { name: r.name, wert: r.siege };
+      if (!beste.differenz || r.legDifferenz > beste.differenz.wert) beste.differenz = { name: r.name, wert: r.legDifferenz };
+    });
+    rows.forEach(function (r) {
+      if (r.genau180 > 0 && (!beste.max180 || r.genau180 > beste.max180.wert)) beste.max180 = { name: r.name, wert: r.genau180 };
+      if (r.hoechstesFinish > 0 && (!beste.finish || r.hoechstesFinish > beste.finish.wert)) beste.finish = { name: r.name, wert: r.hoechstesFinish };
+    });
+    return beste;
+  }
+
   return {
     SEGMENTE: SEGMENTE,
     CRICKET_ZAHLEN: CRICKET_ZAHLEN,
@@ -5949,6 +6300,24 @@
     wochenzielSetzen: wochenzielSetzen,
     wochenzielPruefen: wochenzielPruefen,
     wochenDavor: wochenDavor,
-    wochenDanach: wochenDanach
+    wochenDanach: wochenDanach,
+    SAISON_MIN_SPIELER: SAISON_MIN_SPIELER,
+    SAISON_MAX_SPIELER: SAISON_MAX_SPIELER,
+    SAISON_PUNKTE_SIEG: SAISON_PUNKTE_SIEG,
+    SAISON_PUNKTE_UNENTSCHIEDEN: SAISON_PUNKTE_UNENTSCHIEDEN,
+    SAISON_ANZAHL_MAX: SAISON_ANZAHL_MAX,
+    saisonDatumGueltig: saisonDatumGueltig,
+    saisonSpielplan: saisonSpielplan,
+    saisonErstellen: saisonErstellen,
+    normalisiereSaisons: normalisiereSaisons,
+    saisonSpielPasst: saisonSpielPasst,
+    saisonErgebnisAusSpiel: saisonErgebnisAusSpiel,
+    saisonErgebnisFuerPartie: saisonErgebnisFuerPartie,
+    saisonSpielVerwendet: saisonSpielVerwendet,
+    saisonPartieEintragen: saisonPartieEintragen,
+    saisonPartieLeeren: saisonPartieLeeren,
+    saisonFortschritt: saisonFortschritt,
+    saisonTabelle: saisonTabelle,
+    saisonBeste: saisonBeste
   };
 });

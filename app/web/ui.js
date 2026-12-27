@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.14";
+  const VERSION = "4.15";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -85,6 +85,7 @@
     eloSpieler: "",
     formSpieler: "",
     drills: { ansicht: "liste", drill: null, zustand: null, startZeit: 0, ergebnis: null, mult: 1, stapel: [] },
+    saison: { ansicht: "liste", detailId: null, form: null, partieId: null },
     korrektur: null,
     grossAnzeige: false,
     mehrOffen: false,
@@ -407,6 +408,7 @@
     daten.tagesziel = L.normalisiereTagesziel(daten.tagesziel);
     daten.wochenliga = L.normalisiereWochenliga(daten.wochenliga);
     daten.drills = L.normalisiereDrills(daten.drills);
+    daten.saisons = L.normalisiereSaisons(daten.saisons);
     daten.wochenziele = L.normalisiereWochenziele(daten.wochenziele);
     daten.ghosts = L.normalisiereGhosts(daten.ghosts);
     delete daten.streakFreeze;
@@ -4871,6 +4873,451 @@
       '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
   }
 
+  /* ---------- Runde 4.15: Saison-Liga für Freunde ---------- */
+
+  function saisonState() {
+    if (!S.saison || typeof S.saison !== "object") S.saison = { ansicht: "liste", detailId: null, form: null, partieId: null };
+    if (!S.saison.ansicht) S.saison.ansicht = "liste";
+    return S.saison;
+  }
+
+  function saisonListe() {
+    return S.daten && Array.isArray(S.daten.saisons) ? S.daten.saisons : [];
+  }
+
+  function saisonFinden(id) {
+    return saisonListe().find(function (s) { return s && s.id === id; }) || null;
+  }
+
+  function saisonHeuteIso() {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+
+  function saisonDatumText(iso, kurz) {
+    const s = String(iso || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return "";
+    const p = s.split("-");
+    return kurz ? (p[2] + "." + p[1] + ".") : (p[2] + "." + p[1] + "." + p[0]);
+  }
+
+  function saisonZeitraumText(s) {
+    const a = saisonDatumText(s && s.start, true);
+    const b = saisonDatumText(s && s.ende);
+    if (a && b) return a + " – " + b;
+    return b || a || "";
+  }
+
+  function saisonModusText(s) {
+    return (Number(s && s.startwert) === 301 ? "301" : "501") + (s && s.doubleOut === false ? " · ohne Double-Out" : " · Double-Out");
+  }
+
+  function saisonWerteText(v) {
+    if (v == null || !isFinite(v)) return "–";
+    return fmtZahl(v, 1);
+  }
+
+  function saisonFormNeu() {
+    const heute = new Date();
+    const ende = new Date(heute.getFullYear(), heute.getMonth(), heute.getDate() + 89);
+    const iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    return { name: "", start: iso(heute), ende: iso(ende), startwert: 501, doubleOut: true, spieler: [], neuerName: "" };
+  }
+
+  function saisonOeffnen() {
+    S.tab = "spiel";
+    S.startAnsicht = "saison";
+    S.kategorie = null;
+    S.scorerModus = false;
+    const st = saisonState();
+    if (st.ansicht === "detail" && !saisonFinden(st.detailId)) st.ansicht = "liste";
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function saisonHtml() {
+    const st = saisonState();
+    if (st.ansicht === "neu") return saisonNeuHtml();
+    if (st.ansicht === "detail") {
+      const s = saisonFinden(st.detailId);
+      if (s) return saisonDetailHtml(s);
+      st.ansicht = "liste";
+    }
+    return saisonListeHtml();
+  }
+
+  function saisonListeHtml() {
+    const liste = saisonListe();
+    const karten = liste.map(function (s) {
+      const tab = L.saisonTabelle(s);
+      const f = L.saisonFortschritt(s);
+      const fuehrung = f.gespielt > 0 && tab.length ? tab[0] : null;
+      return '<button type="button" class="fb-saison-liste-karte" data-aktion="saison-detail" data-wert="' + esc(s.id) + '">' +
+        '<span class="fb-saison-liste-kopf"><span class="fb-label">Saison</span><span class="fb-saison-chip">' + esc(f.gespielt + " / " + f.gesamt + " Partien") + '</span></span>' +
+        '<strong>' + esc(s.name) + '</strong>' +
+        '<span class="fb-saison-liste-sub">' + esc(saisonZeitraumText(s) || "Ohne Zeitraum") + ' · ' + esc(saisonModusText(s)) + ' · ' + s.spieler.length + ' Spieler</span>' +
+        '<span class="fb-saison-liste-fuss">' +
+          '<span><small>' + (f.fertig ? "Meister" : "Tabellenführung") + '</small><b>' + esc(fuehrung ? fuehrung.name : "Noch kein Spiel") + '</b></span>' +
+          '<span class="fb-saison-liste-pfeil" aria-hidden="true">Öffnen →</span>' +
+        '</span></button>';
+    }).join("");
+    return '<section class="fb-saison fb-saison-liste">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="saison-zurueck" aria-label="Zurück zur Übersicht">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Für Freunde</p><div class="titel-zeile"><h1>Saison-Liga</h1></div><p class="unter">Tabelle, Spielplan und teilbare Saison-Karte – alles lokal auf diesem Gerät.</p></div></div>' +
+      '<p class="fb-saison-hinweis">Alles bleibt lokal: kein Online-Abgleich, keine Konten. Jede Saison liegt nur in deinen Daten auf diesem Gerät.</p>' +
+      '<button type="button" class="knopf gold gross fb-saison-neu" data-aktion="saison-neu">Neue Saison anlegen</button>' +
+      (liste.length ? '<div class="fb-saison-liste-wrap">' + karten + '</div>' : '<p class="legende-klein fb-saison-leer">Noch keine Saison. Lege eine an mit Name, Zeitraum, 2 bis 8 Spielern und Modus 501 oder 301.</p>') +
+    '</section>';
+  }
+
+  function saisonNeuHtml() {
+    const st = saisonState();
+    if (!st.form) st.form = saisonFormNeu();
+    const f = st.form;
+    const namen = Array.isArray(S.daten.namen) ? S.daten.namen : [];
+    const chips = namen.map(function (n) {
+      const an = f.spieler.indexOf(n) >= 0;
+      return '<button type="button" class="chip fb-saison-chip-wahl' + (an ? " aktiv" : "") + '" data-aktion="saison-spieler" data-wert="' + esc(n) + '" aria-pressed="' + (an ? "true" : "false") + '">' + esc(n) + (an ? " ✓" : "") + '</button>';
+    }).join("");
+    const modus = [501, 301].map(function (w) {
+      return '<button type="button" class="seg ' + (Number(f.startwert) === w ? "aktiv" : "") + '" data-aktion="saison-modus" data-wert="' + w + '" aria-pressed="' + (Number(f.startwert) === w ? "true" : "false") + '">' + w + '</button>';
+    }).join("");
+    const genug = f.spieler.length >= 2 && f.spieler.length <= 8;
+    return '<section class="fb-saison fb-saison-neu-seite">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="saison-form-abbruch" aria-label="Zurück zur Saison-Liste">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Saison-Liga</p><div class="titel-zeile"><h1>Neue Saison</h1></div><p class="unter">Name, Zeitraum, Spieler und Modus festlegen.</p></div></div>' +
+      '<div class="karte fb-saison-form">' +
+        '<label class="feld"><span class="fb-label">Name der Saison</span><input id="saisonName" class="eingabe" type="text" maxlength="40" autocomplete="off" placeholder="z. B. Winterliga 2027" value="' + esc(f.name) + '"></label>' +
+        '<div class="fb-saison-form-zeile">' +
+          '<label class="feld"><span class="fb-label">Start</span><input id="saisonStart" class="eingabe" type="date" value="' + esc(f.start) + '"></label>' +
+          '<label class="feld"><span class="fb-label">Ende</span><input id="saisonEnde" class="eingabe" type="date" value="' + esc(f.ende) + '"></label>' +
+        '</div>' +
+        '<div class="optionen-zeile"><span class="label">Modus</span><div class="segmente fb-saison-seg">' + modus + '</div></div>' +
+        '<div class="optionen-zeile"><span class="label">Double-Out</span><button type="button" class="schalter ' + (f.doubleOut ? "an" : "") + '" data-aktion="saison-doubleout" aria-pressed="' + (f.doubleOut ? "true" : "false") + '"><span class="punkt"></span>' + (f.doubleOut ? "An" : "Aus") + '</button></div>' +
+        '<div class="fb-saison-spieler-kopf"><span class="fb-label">Spieler (2 bis 8)</span><span class="fb-saison-zaehler">' + f.spieler.length + ' / 8</span></div>' +
+        '<div class="fb-saison-chips">' + (chips || '<span class="legende-klein">Noch keine Namen gespeichert. Tippe unten einen Namen ein.</span>') + '</div>' +
+        '<div class="fb-saison-name-zeile"><input id="saisonNeuerSpieler" class="eingabe" type="text" maxlength="18" autocomplete="off" placeholder="Neuer Name" value="' + esc(f.neuerName || "") + '" aria-label="Neuer Spielername"><button type="button" class="knopf fb-saison-btn" data-aktion="saison-name-add">Hinzufügen</button></div>' +
+      '</div>' +
+      '<button type="button" class="knopf gold gross" data-aktion="saison-anlegen">Saison anlegen</button>' +
+      '<p class="legende-klein fb-saison-form-hinweis">' + (genug ? "Spielplan als einfache Runde: Jeder spielt einmal gegen jeden." : "Wähle mindestens 2 und höchstens 8 Spieler.") + '</p>' +
+    '</section>';
+  }
+
+  function saisonDetailHtml(s) {
+    const tab = L.saisonTabelle(s);
+    const f = L.saisonFortschritt(s);
+    const heute = saisonHeuteIso();
+    const vorbei = s.ende && s.ende < heute;
+    const fuehrung = f.gespielt > 0 && tab.length ? tab[0] : null;
+    const zeilen = tab.map(function (r) {
+      return '<tr' + (r.platz === 1 && f.gespielt > 0 ? ' class="fb-saison-erster"' : "") + '>' +
+        '<td class="fb-sz-platz">' + r.platz + '</td>' +
+        '<td class="fb-sz-name">' + esc(r.name) + '</td>' +
+        '<td>' + r.spiele + '</td>' +
+        '<td>' + r.siege + '</td>' +
+        '<td class="fb-sz-legs">' + r.legsGewonnen + ':' + r.legsVerloren + '</td>' +
+        '<td class="fb-sz-schnitt">' + (r.schnitt == null ? "–" : saisonWerteText(r.schnitt)) + '</td>' +
+        '<td>' + (r.legDifferenz > 0 ? "+" : "") + r.legDifferenz + '</td>' +
+        '<td class="fb-sz-pkt">' + r.punkte + '</td>' +
+      '</tr>';
+    }).join("");
+    const runden = {};
+    (s.partien || []).forEach(function (p) { (runden[p.runde] = runden[p.runde] || []).push(p); });
+    let spielplan = "";
+    Object.keys(runden).sort(function (a, b) { return Number(a) - Number(b); }).forEach(function (r) {
+      spielplan += '<div class="fb-saison-runde"><p class="fb-saison-runden-label">Spieltag ' + esc(r) + '</p>';
+      runden[r].forEach(function (p) {
+        const e = p.ergebnis;
+        let mitte, aktionen;
+        if (e) {
+          const siegerHeim = e.legsHeim > e.legsGast;
+          const siegerGast = e.legsGast > e.legsHeim;
+          const avg = (e.schnittHeim != null || e.schnittGast != null)
+            ? " · Ø " + (e.schnittHeim == null ? "–" : saisonWerteText(e.schnittHeim)) + " : " + (e.schnittGast == null ? "–" : saisonWerteText(e.schnittGast))
+            : "";
+          mitte = '<span class="fb-saison-paar"><span class="fb-saison-name' + (siegerHeim ? " fb-saison-sieger" : "") + '">' + esc(p.heim) + '</span>' +
+            '<span class="fb-saison-ergebnis">' + e.legsHeim + ' : ' + e.legsGast + '</span>' +
+            '<span class="fb-saison-name' + (siegerGast ? " fb-saison-sieger" : "") + '">' + esc(p.gast) + '</span></span>' +
+            '<span class="fb-saison-quelle">' + (e.quelle === "leg" ? "Aus gespieltem Leg" : "Eingetragen") + avg + '</span>';
+          aktionen = '<button type="button" class="knopf leise klein fb-saison-btn" data-aktion="saison-eintragen" data-wert="' + esc(p.id) + '">Ändern</button>' +
+            '<button type="button" class="knopf leise klein fb-saison-btn" data-aktion="saison-partie-loeschen" data-wert="' + esc(p.id) + '">Leeren</button>';
+        } else {
+          mitte = '<span class="fb-saison-paar"><span class="fb-saison-name">' + esc(p.heim) + '</span><span class="fb-saison-vs">vs</span><span class="fb-saison-name">' + esc(p.gast) + '</span></span>';
+          aktionen = '<button type="button" class="knopf klein fb-saison-btn fb-saison-btn-gold" data-aktion="saison-eintragen" data-wert="' + esc(p.id) + '">Eintragen</button>' +
+            '<button type="button" class="knopf leise klein fb-saison-btn" data-aktion="saison-aus-leg" data-wert="' + esc(p.id) + '">Aus Leg</button>';
+        }
+        spielplan += '<div class="fb-saison-partie' + (e ? " fb-saison-partie-fertig" : "") + '" data-partie="' + esc(p.id) + '">' + mitte + '<div class="fb-saison-partie-aktionen">' + aktionen + '</div></div>';
+      });
+      spielplan += '</div>';
+    });
+    let stand = f.gespielt + " von " + f.gesamt + " Partien gespielt";
+    if (f.fertig) stand = "Saison gespielt · Meister: " + (fuehrung ? fuehrung.name : "–");
+    else if (vorbei) stand += " · Zeitraum vorbei, noch " + f.offen + " offen";
+    else if (f.offen) stand += " · noch " + f.offen + " offen";
+    return '<section class="fb-saison fb-saison-detail">' +
+      '<div class="setup-kopf"><button type="button" class="zurueck" data-aktion="saison-zurueck" aria-label="Zurück zur Saison-Liste">' + ICONS.zurueck + '</button>' +
+      '<div class="setup-titel"><p class="ueber">Saison-Liga</p><div class="titel-zeile"><h1>' + esc(s.name) + '</h1></div>' +
+      '<p class="unter">' + esc(saisonZeitraumText(s) || "Ohne Zeitraum") + ' · ' + esc(saisonModusText(s)) + ' · ' + s.spieler.length + ' Spieler</p></div></div>' +
+      '<div class="fb-saison-stand"><span class="fb-saison-stand-punkt" aria-hidden="true"></span><span>' + esc(stand) + '</span></div>' +
+      (fuehrung ? '<div class="fb-saison-meister"><span class="fb-label">' + (f.fertig ? "Meister" : "Tabellenführung") + '</span>' +
+        '<strong>' + esc(fuehrung.name) + '</strong>' +
+        '<span class="fb-saison-meister-zahlen">' + fuehrung.punkte + ' Punkte · ' + (fuehrung.legDifferenz > 0 ? "+" : "") + fuehrung.legDifferenz + ' Legs · Ø ' + saisonWerteText(fuehrung.schnitt) + '</span></div>' : "") +
+      '<div class="karte fb-saison-tabelle-karte"><h2>Tabelle</h2>' +
+        '<div class="fb-saison-tabelle-rahmen"><table class="fb-saison-tabelle" aria-label="Tabelle ' + esc(s.name) + '">' +
+          '<thead><tr><th class="fb-sz-platz">Pl.</th><th class="fb-sz-name">Spieler</th><th>Sp.</th><th>S</th><th class="fb-sz-legs">Legs</th><th class="fb-sz-schnitt">Ø</th><th>Diff.</th><th class="fb-sz-pkt">Pkt.</th></tr></thead>' +
+          '<tbody>' + zeilen + '</tbody></table></div>' +
+        '<p class="legende-klein fb-saison-regeln">3 Punkte pro Sieg, 1 pro Unentschieden. Sortierung: Punkte, dann Leg-Differenz, dann 3-Dart-Schnitt (Ø).</p>' +
+      '</div>' +
+      '<div class="fb-saison-aktionen">' +
+        '<button type="button" class="knopf gold fb-saison-karte-btn" data-aktion="saison-karte" data-wert="' + esc(s.id) + '">Saison-Karte teilen</button>' +
+        '<button type="button" class="knopf leise fb-saison-loeschen-btn" data-aktion="saison-loeschen" data-wert="' + esc(s.id) + '">Saison löschen</button>' +
+      '</div>' +
+      '<div class="karte fb-saison-spielplan-karte"><h2>Spielplan</h2>' + spielplan + '</div>' +
+      '<p class="fb-saison-hinweis">Alles bleibt lokal: kein Online-Abgleich, keine Konten. Eine Partie zählt nur, wenn du sie einträgst oder aus einem gespielten Leg übernimmst. Doppelte Einträge fragen vorher nach.</p>' +
+    '</section>';
+  }
+
+  function saisonZahlAusFeld(id) {
+    const el = document.getElementById(id);
+    return el ? String(el.value == null ? "" : el.value).trim() : "";
+  }
+
+  function saisonSchnittAusFeld(id) {
+    const roh = saisonZahlAusFeld(id).replace(",", ".");
+    if (!roh) return null;
+    const n = Number(roh);
+    if (!isFinite(n) || n <= 0 || n > 180) return false;
+    return Math.round(n * 100) / 100;
+  }
+
+  function saisonNameHinzufuegen() {
+    const st = saisonState();
+    if (!st.form) return;
+    const f = st.form;
+    const input = document.querySelector("#saisonNeuerSpieler");
+    const roh = input ? input.value : (f.neuerName || "");
+    const wert = String(roh || "").trim().replace(/\s+/g, " ").slice(0, 18);
+    if (!wert) { toast("Bitte einen Namen eingeben."); return; }
+    let name = (S.daten.namen || []).find(function (n) { return n.toLowerCase() === wert.toLowerCase(); });
+    if (!name) { name = wert; S.daten.namen.push(name); }
+    if (f.spieler.indexOf(name) >= 0) { toast(name + " ist schon ausgewählt."); return; }
+    if (f.spieler.length >= 8) { toast("Höchstens 8 Spieler."); return; }
+    f.spieler.push(name);
+    f.neuerName = "";
+    speichern();
+    render();
+    fokussiere("#saisonNeuerSpieler");
+  }
+
+  function saisonEintragenOeffnen(partieId) {
+    const st = saisonState();
+    const s = saisonFinden(st.detailId);
+    if (!s) return;
+    const p = (s.partien || []).find(function (x) { return x.id === partieId; });
+    if (!p) { toast("Partie nicht gefunden."); return; }
+    st.partieId = partieId;
+    const e = p.ergebnis || {};
+    modal('<p class="ueber">Spieltag ' + esc(p.runde) + '</p><h2>' + esc(p.heim) + ' gegen ' + esc(p.gast) + '</h2>' +
+      '<p class="hinweis">Gewonnene Legs eintragen. Der 3-Dart-Schnitt ist optional und zählt nur für die Tabelle.</p>' +
+      '<div class="fb-saison-modal-zeile">' +
+        '<label class="feld"><span class="fb-label">' + esc(p.heim) + ' · Legs</span><input id="saisonLegsHeim" class="eingabe" type="number" min="0" max="30" step="1" inputmode="numeric" value="' + (e.legsHeim == null ? "" : e.legsHeim) + '"></label>' +
+        '<label class="feld"><span class="fb-label">' + esc(p.gast) + ' · Legs</span><input id="saisonLegsGast" class="eingabe" type="number" min="0" max="30" step="1" inputmode="numeric" value="' + (e.legsGast == null ? "" : e.legsGast) + '"></label>' +
+      '</div>' +
+      '<div class="fb-saison-modal-zeile">' +
+        '<label class="feld"><span class="fb-label">Ø ' + esc(p.heim) + ' (optional)</span><input id="saisonSchnittHeim" class="eingabe" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 54,3" value="' + (e.schnittHeim == null ? "" : String(e.schnittHeim).replace(".", ",")) + '"></label>' +
+        '<label class="feld"><span class="fb-label">Ø ' + esc(p.gast) + ' (optional)</span><input id="saisonSchnittGast" class="eingabe" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 48,0" value="' + (e.schnittGast == null ? "" : String(e.schnittGast).replace(".", ",")) + '"></label>' +
+      '</div>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold fb-saison-btn" data-aktion="saison-eintrag-speichern">Speichern</button><button type="button" class="knopf leise fb-saison-btn" data-aktion="modal-zu">Abbrechen</button></div>', true);
+  }
+
+  function saisonAusLegOeffnen(partieId) {
+    const st = saisonState();
+    const s = saisonFinden(st.detailId);
+    if (!s) return;
+    const p = (s.partien || []).find(function (x) { return x.id === partieId; });
+    if (!p) { toast("Partie nicht gefunden."); return; }
+    st.partieId = partieId;
+    const passende = (S.daten.verlauf || []).filter(function (g) {
+      if (!L.saisonSpielPasst(s, g)) return false;
+      const n = (g.spieler || []).map(function (x) { return x && x.name; });
+      return (n[0] === p.heim && n[1] === p.gast) || (n[0] === p.gast && n[1] === p.heim);
+    });
+    const zeilen = passende.slice(0, 20).map(function (g) {
+      const r = L.saisonErgebnisAusSpiel(s, g);
+      if (!r) return "";
+      const schonIn = L.saisonSpielVerwendet(s, g.id, partieId);
+      return '<button type="button" class="fb-saison-leg-zeile" data-aktion="saison-leg-uebernehmen" data-wert="' + esc(p.id) + '" data-spiel="' + esc(g.id || "") + '">' +
+        '<span class="fb-saison-leg-kopf"><b>' + esc(r.a) + ' ' + r.aWert.legs + ' : ' + r.bWert.legs + ' ' + esc(r.b) + '</b><small>' + esc(datum(g.beendet || g.gestartet) || "") + '</small></span>' +
+        '<span class="fb-saison-leg-sub">Ø ' + saisonWerteText(r.aWert.schnitt) + ' : ' + saisonWerteText(r.bWert.schnitt) + (schonIn ? ' · schon in Partie ' + esc(schonIn.heim + " gegen " + schonIn.gast) : "") + '</span>' +
+        '<span class="fb-saison-leg-pfeil" aria-hidden="true">Übernehmen →</span></button>';
+    }).join("");
+    modal('<p class="ueber">Aus gespieltem Leg</p><h2>' + esc(p.heim) + ' gegen ' + esc(p.gast) + '</h2>' +
+      '<p class="hinweis">Nur gespielte 501/301-Spiele von ' + esc(p.heim) + ' gegen ' + esc(p.gast) + ', ohne Bot, passend zu Modus und Double-Out der Saison.</p>' +
+      (zeilen ? '<div class="fb-saison-leg-liste">' + zeilen + '</div>' : '<p class="hinweis">Kein passendes gespieltes Leg gefunden. Spiele ' + esc(p.heim) + ' gegen ' + esc(p.gast) + ' als ' + esc(saisonModusText(s)) + ' und übernimm es danach hier.</p>') +
+      '<div class="knopfreihe"><button type="button" class="knopf leise fb-saison-btn" data-aktion="modal-zu">Schließen</button></div>', true, true);
+  }
+
+  function saisonBildZeichnen(s) {
+    const tab = L.saisonTabelle(s);
+    const f = L.saisonFortschritt(s);
+    const beste = L.saisonBeste(s, tab);
+    const c = document.createElement("canvas");
+    c.width = 1080; c.height = 1350;
+    const x = c.getContext("2d");
+    if (!x) return null;
+    const cond = '"Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+    const body = '"Segoe UI", system-ui, -apple-system, Arial, sans-serif';
+    x.textBaseline = "top";
+    x.fillStyle = "#08090a"; x.fillRect(0, 0, 1080, 1350);
+    x.strokeStyle = "rgba(255,255,255,0.05)"; x.lineWidth = 2;
+    for (let gx = 0; gx <= 1080; gx += 72) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 1350); x.stroke(); }
+    for (let gy = 0; gy <= 1350; gy += 72) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1080, gy); x.stroke(); }
+    x.fillStyle = "#e63e4a"; x.fillRect(0, 0, 1080, 16);
+    x.fillStyle = "#a8aab0"; x.font = "700 30px " + cond;
+    x.fillText("FLIGHTBULL SAISON-LIGA", 64, 56);
+    let nameGroesse = 96;
+    let nameText = String(s.name);
+    x.font = "800 " + nameGroesse + "px " + cond;
+    while (nameGroesse > 48 && x.measureText(nameText).width > 952) { nameGroesse -= 6; x.font = "800 " + nameGroesse + "px " + cond; }
+    if (x.measureText(nameText).width > 952) nameText = nameText.slice(0, 24) + "…";
+    x.fillStyle = "#f4f5f7";
+    x.fillText(nameText, 62, 92);
+    x.fillStyle = "#a8aab0"; x.font = "600 28px " + body;
+    x.fillText(saisonZeitraumText(s) + " · " + saisonModusText(s) + " · " + s.spieler.length + " Spieler", 64, 92 + nameGroesse + 8);
+    let y = 92 + nameGroesse + 62;
+    const meister = f.gespielt > 0 && tab.length ? tab[0] : null;
+    x.fillStyle = "#101113"; x.fillRect(64, y, 952, 128);
+    x.fillStyle = "#e63e4a"; x.fillRect(64, y, 8, 128);
+    x.fillStyle = "#a8aab0"; x.font = "700 26px " + cond;
+    x.fillText(f.fertig ? "MEISTER" : "TABELLENFÜHRUNG", 96, y + 16);
+    let mText = meister ? meister.name : "Noch kein Spiel";
+    let mGroesse = 64;
+    x.font = "800 " + mGroesse + "px " + cond;
+    while (mGroesse > 34 && x.measureText(mText).width > 620) { mGroesse -= 4; x.font = "800 " + mGroesse + "px " + cond; }
+    if (x.measureText(mText).width > 620) mText = mText.slice(0, 20) + "…";
+    x.fillStyle = "#f4f5f7";
+    x.fillText(mText, 94, y + 46);
+    if (meister) {
+      x.fillStyle = "#e63e4a"; x.font = "800 56px " + cond;
+      const pktText = meister.punkte + " PTS";
+      x.fillText(pktText, 1016 - x.measureText(pktText).width, y + 50);
+    }
+    y += 160;
+    x.fillStyle = "#a8aab0"; x.font = "700 24px " + cond;
+    x.fillText("PL", 68, y);
+    x.fillText("SPIELER", 136, y);
+    x.textAlign = "right";
+    x.fillText("SP", 668, y); x.fillText("S", 726, y); x.fillText("LEGS", 830, y); x.fillText("Ø", 906, y); x.fillText("DIFF", 964, y); x.fillText("PKT", 1016, y);
+    x.textAlign = "left";
+    x.fillStyle = "#26272b"; x.fillRect(64, y + 36, 952, 2);
+    y += 50;
+    const zeilenH = Math.min(84, Math.floor(470 / Math.max(1, tab.length)));
+    tab.forEach(function (r, i) {
+      const ry = y + i * zeilenH;
+      if (i === 0 && meister) {
+        x.fillStyle = "rgba(230,62,74,0.16)"; x.fillRect(64, ry, 952, zeilenH - 6);
+        x.fillStyle = "#e63e4a"; x.fillRect(64, ry, 6, zeilenH - 6);
+      }
+      const mitte = ry + (zeilenH - 6) / 2;
+      x.textBaseline = "middle";
+      x.fillStyle = i === 0 && meister ? "#f4f5f7" : "#a8aab0"; x.font = "700 34px " + cond;
+      x.fillText(String(r.platz), 78, mitte);
+      let nText = r.name;
+      x.fillStyle = "#f4f5f7"; x.font = "700 " + (tab.length > 6 ? 30 : 34) + "px " + body;
+      if (x.measureText(nText).width > 400) {
+        while (nText.length > 4 && x.measureText(nText + "…").width > 400) nText = nText.slice(0, -1);
+        nText += "…";
+      }
+      x.fillText(nText, 136, mitte);
+      x.font = "700 34px " + cond; x.fillStyle = "#f4f5f7";
+      x.textAlign = "right";
+      x.fillText(String(r.spiele), 668, mitte);
+      x.fillText(String(r.siege), 726, mitte);
+      x.fillText(r.legsGewonnen + ":" + r.legsVerloren, 830, mitte);
+      x.fillText(r.schnitt == null ? "–" : saisonWerteText(r.schnitt), 906, mitte);
+      x.fillText((r.legDifferenz > 0 ? "+" : "") + r.legDifferenz, 964, mitte);
+      x.font = "800 38px " + cond;
+      x.fillText(String(r.punkte), 1016, mitte);
+      x.textAlign = "left"; x.textBaseline = "top";
+    });
+    y += tab.length * zeilenH + 8;
+    x.fillStyle = "#26272b"; x.fillRect(64, y, 952, 2);
+    y += 20;
+    x.fillStyle = "#a8aab0"; x.font = "700 26px " + cond;
+    x.fillText("BESTE ZAHLEN", 64, y);
+    y += 40;
+    const zahlen = [];
+    if (beste.schnitt) zahlen.push(["Bester 3-Dart-Schnitt", saisonWerteText(beste.schnitt.wert), beste.schnitt.name]);
+    if (beste.siege) zahlen.push(["Meiste Siege", String(beste.siege.wert), beste.siege.name]);
+    if (beste.differenz) zahlen.push(["Beste Leg-Differenz", (beste.differenz.wert > 0 ? "+" : "") + beste.differenz.wert, beste.differenz.name]);
+    if (beste.max180) zahlen.push(["Meiste 180er", String(beste.max180.wert), beste.max180.name]);
+    if (beste.finish) zahlen.push(["Höchstes Finish", String(beste.finish.wert), beste.finish.name]);
+    const kacheln = zahlen.slice(0, 4);
+    if (kacheln.length) {
+      const bw = Math.floor((952 - (kacheln.length - 1) * 16) / kacheln.length);
+      kacheln.forEach(function (z, i) {
+        const bx = 64 + i * (bw + 16);
+        x.fillStyle = "#101113"; x.fillRect(bx, y, bw, 108);
+        x.fillStyle = "#a8aab0"; x.font = "700 20px " + cond;
+        let zl = z[0].toUpperCase();
+        if (x.measureText(zl).width > bw - 28) zl = zl.slice(0, 18);
+        x.fillText(zl, bx + 14, y + 12);
+        x.fillStyle = "#f4f5f7"; x.font = "800 46px " + cond;
+        x.fillText(z[1], bx + 14, y + 38);
+        x.fillStyle = "#a8aab0"; x.font = "600 20px " + body;
+        let zn = z[2];
+        if (x.measureText(zn).width > bw - 28) {
+          while (zn.length > 3 && x.measureText(zn + "…").width > bw - 28) zn = zn.slice(0, -1);
+          zn += "…";
+        }
+        x.fillText(zn, bx + 14, y + 82);
+      });
+    } else {
+      x.fillStyle = "#a8aab0"; x.font = "600 26px " + body;
+      x.fillText("Noch keine Partien eingetragen.", 64, y + 8);
+    }
+    x.fillStyle = "#a8aab0"; x.font = "700 24px " + cond;
+    x.fillText("FLIGHTBULL · DART SCORER", 64, 1302);
+    x.textAlign = "right";
+    x.fillText(f.gespielt + " / " + f.gesamt + " PARTIEN", 1016, 1302);
+    x.textAlign = "left";
+    return c;
+  }
+
+  async function saisonTeilen(id) {
+    const s = saisonFinden(id);
+    if (!s) { toast("Saison nicht gefunden."); return; }
+    try {
+      if (document.fonts && document.fonts.load) {
+        await Promise.all([document.fonts.load('800 100px "Barlow Condensed"'), document.fonts.load('700 30px "Barlow Condensed"')]);
+      }
+    } catch (e) {}
+    const c = saisonBildZeichnen(s);
+    if (!c) { toast("Bild konnte nicht erstellt werden."); return; }
+    const blob = await new Promise(function (res) { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
+    if (!blob) { toast("Bild konnte nicht erstellt werden."); return; }
+    const slug = String(s.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 24);
+    const name = "flightbull-saison-" + (slug || "karte") + ".png";
+    S.letztesBild = { blob: blob, name: name };
+    if (await teileBildBlob(blob, name, "FlightBull Saison " + s.name, "")) return;
+    let datei = null;
+    try { datei = new File([blob], name, { type: "image/png" }); } catch (e) { datei = null; }
+    if (datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })) {
+      try {
+        const geteilt = await Promise.race([
+          navigator.share({ files: [datei], title: "FlightBull Saison " + s.name }).then(function () { return true; }, function () { return false; }),
+          new Promise(function (res) { setTimeout(function () { res(false); }, 2500); })
+        ]);
+        if (geteilt) return;
+      } catch (e) {}
+    }
+    const url = URL.createObjectURL(blob);
+    modal('<p class="ueber">Saison-Karte</p><h2>' + esc(s.name) + '</h2>' +
+      '<img class="wr-bild-vorschau fb-saison-bild-vorschau" src="' + url + '" alt="FlightBull Saison-Karte ' + esc(s.name) + '">' +
+      '<p class="hinweis">Saison-Karte als Bild speichern oder direkt mit anderen teilen.</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold fb-saison-btn" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise fb-saison-btn" data-aktion="modal-zu">Schließen</button></div>', true, true);
+  }
+
   /* ---------- Ergebnis-Karte (PNG zum Teilen) ---------- */
 
   function ergebnisKennzahl(spiel, p) {
@@ -5473,6 +5920,7 @@
 
   function startHtml() {
     if (S.startAnsicht === "daily") return dailyHtml();
+    if (S.startAnsicht === "saison") return saisonHtml();
     if (S.startAnsicht === "drills") return drillsHtml();
     if (S.startAnsicht === "setup") return startSetupHtml();
     if (S.startAnsicht === "kat") return startKategorieHtml();
@@ -5518,6 +5966,11 @@
       '</div>' +
       '<h2 class="fb-abschnitt">Weitere Modi</h2>' +
       '<div class="home-modi fb-mehr">' +
+        '<button type="button" class="modus-zeile saison-einstieg" data-aktion="saison-oeffnen">' +
+          '<span class="mz-ico" aria-hidden="true">' + ICONS.pokal + '</span>' +
+          '<span class="mz-text"><span class="mz-titel">Saison-Liga</span><span class="mz-sub">Tabelle, Spielplan &amp; Saison-Karte für Freunde · lokal</span></span>' +
+          '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
+        '</button>' +
         '<button type="button" class="modus-zeile online-einstieg" data-aktion="online-oeffnen">' +
           '<span class="mz-ico" aria-hidden="true">' + ICONS.online + '</span>' +
           '<span class="mz-text"><span class="mz-titel">Online spielen</span><span class="mz-sub">Online-Raum &amp; Live-Lobby für die Gruppe · Beta</span></span>' +
@@ -11511,6 +11964,7 @@
         S.verlaufFilter = { spieler: "", modus: "", ergebnis: "" };
         S.statFilter = { spieler: "", dartSet: "", modus: "", zeitraum: "gesamt", gegner: "" };
         S.backupImport = null; S.korrektur = null; S.zugende = null; S.replay = null;
+        S.saison = { ansicht: "liste", detailId: null, form: null, partieId: null };
         render();
         await speichernJetzt();
         render();
@@ -11627,6 +12081,196 @@
     if (a === "wrapped-vor") { wrappedWeiter(1); return; }
     if (a === "wrapped-zurueck") { wrappedWeiter(-1); return; }
     if (a === "wrapped-teilen") { await wrappedTeilen(); return; }
+    if (a === "saison-oeffnen") { saisonOeffnen(); return; }
+    if (a === "saison-zurueck") {
+      const st = saisonState();
+      if (st.ansicht === "detail") { st.ansicht = "liste"; st.detailId = null; }
+      else if (st.ansicht === "neu") { st.ansicht = "liste"; st.form = null; }
+      else { S.startAnsicht = "home"; }
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "saison-neu") {
+      const st = saisonState();
+      st.ansicht = "neu";
+      st.form = saisonFormNeu();
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "saison-form-abbruch") {
+      const st = saisonState();
+      st.ansicht = "liste";
+      st.form = null;
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "saison-modus") {
+      const st = saisonState();
+      if (st.form) { st.form.startwert = Number(el.dataset.wert) === 301 ? 301 : 501; render(); }
+      return;
+    }
+    if (a === "saison-doubleout") {
+      const st = saisonState();
+      if (st.form) { st.form.doubleOut = !st.form.doubleOut; render(); }
+      return;
+    }
+    if (a === "saison-spieler") {
+      const st = saisonState();
+      if (!st.form) return;
+      const name = el.dataset.wert || "";
+      const i = st.form.spieler.indexOf(name);
+      if (i >= 0) st.form.spieler.splice(i, 1);
+      else if (st.form.spieler.length >= 8) { toast("Höchstens 8 Spieler."); return; }
+      else st.form.spieler.push(name);
+      render();
+      return;
+    }
+    if (a === "saison-name-add") { saisonNameHinzufuegen(); return; }
+    if (a === "saison-anlegen") {
+      const st = saisonState();
+      const f = st.form || saisonFormNeu();
+      const nameEl = document.querySelector("#saisonName");
+      const startEl = document.querySelector("#saisonStart");
+      const endeEl = document.querySelector("#saisonEnde");
+      let neu;
+      try {
+        neu = L.saisonErstellen({
+          name: nameEl ? nameEl.value : f.name,
+          start: startEl ? startEl.value : f.start,
+          ende: endeEl ? endeEl.value : f.ende,
+          startwert: f.startwert,
+          doubleOut: f.doubleOut,
+          spieler: f.spieler
+        });
+      } catch (err) {
+        toast(err && err.message ? err.message : "Bitte Eingaben prüfen.");
+        return;
+      }
+      S.daten.saisons = L.normalisiereSaisons(saisonListe().concat([neu]));
+      st.detailId = neu.id;
+      st.ansicht = "detail";
+      st.form = null;
+      speichern();
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      toast("Saison „" + neu.name + "“ angelegt: " + neu.partien.length + " Partien im Spielplan.");
+      return;
+    }
+    if (a === "saison-detail") {
+      const st = saisonState();
+      const s = saisonFinden(el.dataset.wert);
+      if (!s) { toast("Saison nicht gefunden."); return; }
+      st.detailId = s.id;
+      st.ansicht = "detail";
+      render();
+      try { window.scrollTo(0, 0); } catch (e) {}
+      return;
+    }
+    if (a === "saison-loeschen") {
+      const id = el.dataset.wert || saisonState().detailId;
+      const s = saisonFinden(id);
+      if (!s) return;
+      frage("Saison „" + s.name + "“ löschen? Tabelle und Spielplan sind dann weg.", "Löschen", function () {
+        S.daten.saisons = saisonListe().filter(function (x) { return x.id !== id; });
+        const st = saisonState();
+        st.ansicht = "liste";
+        st.detailId = null;
+        speichern();
+        render();
+        try { window.scrollTo(0, 0); } catch (e) {}
+        toast("Saison gelöscht.");
+      });
+      return;
+    }
+    if (a === "saison-eintragen") { saisonEintragenOeffnen(el.dataset.wert || ""); return; }
+    if (a === "saison-eintrag-speichern") {
+      const st = saisonState();
+      const s = saisonFinden(st.detailId);
+      const p = s && (s.partien || []).find(function (x) { return x.id === st.partieId; });
+      if (!s || !p) { schliesseModal(); return; }
+      const rohHeim = saisonZahlAusFeld("saisonLegsHeim");
+      const rohGast = saisonZahlAusFeld("saisonLegsGast");
+      if (rohHeim === "" || rohGast === "") { toast("Bitte die Legs für beide Spieler eintragen."); return; }
+      const lh = Number(rohHeim), lg = Number(rohGast);
+      if (!Number.isInteger(lh) || !Number.isInteger(lg) || lh < 0 || lg < 0 || lh > 30 || lg > 30) { toast("Bitte ganze Zahlen von 0 bis 30 eintragen."); return; }
+      if (lh + lg === 0) { toast("Ein Ergebnis braucht mindestens ein Leg."); return; }
+      const sh = saisonSchnittAusFeld("saisonSchnittHeim");
+      const sg = saisonSchnittAusFeld("saisonSchnittGast");
+      if (sh === false || sg === false) { toast("Der 3-Dart-Schnitt muss zwischen 0 und 180 liegen."); return; }
+      const ergebnis = { legsHeim: lh, legsGast: lg, schnittHeim: sh, schnittGast: sg, quelle: "manuell", spielId: null, beendet: new Date().toISOString() };
+      function anwenden() {
+        const akt = saisonFinden(st.detailId);
+        if (!akt) return;
+        const neu = L.saisonPartieEintragen(akt, st.partieId, ergebnis);
+        if (!neu) { toast("Das hat nicht geklappt."); return; }
+        S.daten.saisons = saisonListe().map(function (x) { return x.id === neu.id ? neu : x; });
+        speichern();
+        render();
+        toast("Partie gespeichert: " + p.heim + " " + lh + " : " + lg + " " + p.gast + ".");
+      }
+      if (p.ergebnis) {
+        frage("Diese Partie ist schon eingetragen (" + p.ergebnis.legsHeim + " : " + p.ergebnis.legsGast + "). Neu eintragen und ersetzen?", "Ersetzen", anwenden);
+      } else {
+        schliesseModal();
+        anwenden();
+      }
+      return;
+    }
+    if (a === "saison-aus-leg") { saisonAusLegOeffnen(el.dataset.wert || ""); return; }
+    if (a === "saison-leg-uebernehmen") {
+      const st = saisonState();
+      const s = saisonFinden(st.detailId);
+      const spielId = el.dataset.spiel || "";
+      const partieId = el.dataset.wert || st.partieId;
+      const spiel = (S.daten.verlauf || []).find(function (g) { return g.id === spielId; });
+      const p = s && (s.partien || []).find(function (x) { return x.id === partieId; });
+      if (!s || !p || !spiel) { toast("Das Leg wurde nicht gefunden."); return; }
+      const e = L.saisonErgebnisFuerPartie(s, partieId, spiel);
+      if (!e) { toast("Dieses Leg passt nicht mehr zur Saison."); return; }
+      function anwenden() {
+        const akt = saisonFinden(st.detailId);
+        if (!akt) return;
+        const neu = L.saisonPartieEintragen(akt, partieId, e);
+        if (!neu) { toast("Das hat nicht geklappt."); return; }
+        S.daten.saisons = saisonListe().map(function (x) { return x.id === neu.id ? neu : x; });
+        speichern();
+        render();
+        toast("Leg übernommen: " + p.heim + " " + e.legsHeim + " : " + e.legsGast + " " + p.gast + ".");
+      }
+      const schonAnders = L.saisonSpielVerwendet(s, spielId, partieId);
+      if (p.ergebnis && schonAnders) {
+        frage("Diese Partie ist schon eingetragen, und das Leg steckt schon in der Partie " + schonAnders.heim + " gegen " + schonAnders.gast + ". Neu eintragen und ersetzen?", "Ersetzen", anwenden);
+      } else if (schonAnders) {
+        frage("Dieses Leg steckt schon in der Partie " + schonAnders.heim + " gegen " + schonAnders.gast + ". Trotzdem noch für " + p.heim + " gegen " + p.gast + " eintragen?", "Trotzdem eintragen", anwenden);
+      } else if (p.ergebnis) {
+        frage("Diese Partie ist schon eingetragen (" + p.ergebnis.legsHeim + " : " + p.ergebnis.legsGast + "). Neu eintragen und ersetzen?", "Ersetzen", anwenden);
+      } else {
+        schliesseModal();
+        anwenden();
+      }
+      return;
+    }
+    if (a === "saison-partie-loeschen") {
+      const st = saisonState();
+      const s = saisonFinden(st.detailId);
+      const p = s && (s.partien || []).find(function (x) { return x.id === el.dataset.wert; });
+      if (!s || !p || !p.ergebnis) return;
+      frage("Ergebnis " + p.heim + " " + p.ergebnis.legsHeim + " : " + p.ergebnis.legsGast + " " + p.gast + " leeren?", "Leeren", function () {
+        const akt = saisonFinden(st.detailId);
+        if (!akt) return;
+        const neu = L.saisonPartieLeeren(akt, p.id);
+        if (!neu) return;
+        S.daten.saisons = saisonListe().map(function (x) { return x.id === neu.id ? neu : x; });
+        speichern();
+        render();
+        toast("Partie geleert.");
+      });
+      return;
+    }
+    if (a === "saison-karte") { await saisonTeilen(el.dataset.wert || saisonState().detailId); return; }
     if (a === "rekord-spieler") { S.rekordSpieler = el.dataset.wert || ""; render(); return; }
     if (a === "rekord-modus") { S.rekordModus = el.dataset.wert || ""; render(); return; }
     if (a === "rekorde-teilen") { await rekordeTeilen(); return; }
@@ -11746,7 +12390,11 @@
   }, true);
   document.addEventListener("input", function (e) {
     const id = e.target.id;
-    if (id === "neuerName") S.eingabeName = e.target.value;
+    if (id === "saisonName" && S.saison && S.saison.form) S.saison.form.name = e.target.value;
+    else if (id === "saisonStart" && S.saison && S.saison.form) S.saison.form.start = e.target.value;
+    else if (id === "saisonEnde" && S.saison && S.saison.form) S.saison.form.ende = e.target.value;
+    else if (id === "saisonNeuerSpieler" && S.saison && S.saison.form) S.saison.form.neuerName = e.target.value;
+    else if (id === "neuerName") S.eingabeName = e.target.value;
     else if (id === "neuerTurnierName") S.tuEingabe = e.target.value;
     else if (id === "turnierName") S.tuName = e.target.value;
     else if (id === "dartSetName") S.setEingabe = e.target.value;
@@ -11873,6 +12521,9 @@
     if (e.key === "Enter" && e.target && e.target.id === "neuerName") {
       e.preventDefault();
       nameHinzufuegen("start");
+    } else if (e.key === "Enter" && e.target && e.target.id === "saisonNeuerSpieler") {
+      e.preventDefault();
+      saisonNameHinzufuegen();
     } else if (e.key === "Enter" && e.target && e.target.id === "neuerTurnierName") {
       e.preventDefault();
       nameHinzufuegen("turnier");

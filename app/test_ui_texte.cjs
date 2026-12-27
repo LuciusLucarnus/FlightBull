@@ -46,13 +46,13 @@ function mit(text, muster, label) {
   assert.ok(text.includes(muster), (label || "Text") + " fehlt: " + muster);
 }
 
-test("Version 4.14 und versionCode 35 sind überall gesetzt", function () {
-  mit(ui, 'const VERSION = "4.14";', "ui.js");
-  mit(lokal, 'const VERSION = "4.14";', "lokal.js");
-  mit(index, 'id="markeVersion">V 4.14<', "index.html");
-  mit(sw, 'const CACHE = "flightbull-shell-4.14.0";', "sw.js");
-  mit(appPy, 'VERSION = "4.14"', "app.py");
-  mit(bauen, 'VERSION_NAME="4.14"\nVERSION_CODE=35', "bauen.sh");
+test("Version 4.15 und versionCode 36 sind überall gesetzt", function () {
+  mit(ui, 'const VERSION = "4.15";', "ui.js");
+  mit(lokal, 'const VERSION = "4.15";', "lokal.js");
+  mit(index, 'id="markeVersion">V 4.15<', "index.html");
+  mit(sw, 'const CACHE = "flightbull-shell-4.15.0";', "sw.js");
+  mit(appPy, 'VERSION = "4.15"', "app.py");
+  mit(bauen, 'VERSION_NAME="4.15"\nVERSION_CODE=36', "bauen.sh");
 });
 
 test("Online-Server wird nur über die zentrale Adresse gesteuert", function () {
@@ -252,6 +252,92 @@ test("Runde 4.14: CSS-Block und Drill-Ansicht ohne Kopf", function () {
   mit(index, "body[data-theme=\"flightbull\"].drill-aktiv .kopf { display: none; }");
   mit(ui, 'classList.toggle("drill-aktiv"');
   mit(logik, "summe: info.key === \"bobs\" ? 27 : 0");
+});
+
+test("Runde 4.15: Saison-Liga – Anlegen, Tabelle, Karte, ehrlich lokal", function () {
+  mit(index, '<style id="flightbull-4-15">');
+  mit(index, ".fb-saison-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed;");
+  mit(index, "grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)");
+  mit(index, ".fb-saison .chip.fb-saison-chip-wahl { min-height: 44px;");
+  mit(index, ".fb-saison-karte-btn { flex: 1 1 180px; min-height: 48px; }");
+  mit(index, ".fb-saison-leg-zeile { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 60px;");
+  const neu = holeFunktion(ui, "saisonNeuHtml");
+  mit(neu, 'id="saisonName"');
+  mit(neu, 'id="saisonStart"');
+  mit(neu, 'id="saisonEnde"');
+  mit(neu, 'data-aktion="saison-modus"');
+  mit(neu, 'data-aktion="saison-doubleout"');
+  mit(neu, "fb-saison-chip-wahl");
+  mit(neu, 'data-aktion="saison-name-add"');
+  mit(neu, 'data-aktion="saison-anlegen"');
+  mit(neu, "Jeder spielt einmal gegen jeden");
+  const detail = holeFunktion(ui, "saisonDetailHtml");
+  mit(detail, "Pl.");
+  mit(detail, "Spieler");
+  mit(detail, "Legs");
+  mit(detail, "Diff.");
+  mit(detail, "Pkt.");
+  mit(detail, "3 Punkte pro Sieg, 1 pro Unentschieden. Sortierung: Punkte, dann Leg-Differenz, dann 3-Dart-Schnitt");
+  mit(detail, 'data-aktion="saison-karte"');
+  mit(detail, "Spielplan");
+  mit(detail, "kein Online-Abgleich, keine Konten");
+  mit(ui, "Doppelte Einträge fragen vorher nach");
+  mit(ui, "Noch keine Saison");
+  mit(ui, "Alles bleibt lokal");
+  mit(ui, "Jede Saison liegt nur in deinen Daten auf diesem Gerät");
+  // Doppelt eintragen: Rückfrage über frage(...) mit Ersetzen/Trotzdem
+  const eintrag = ui.slice(ui.indexOf('if (a === "saison-eintrag-speichern")'), ui.indexOf('if (a === "saison-aus-leg")'));
+  mit(eintrag, "frage(");
+  mit(eintrag, "ist schon eingetragen");
+  mit(eintrag, "L.saisonPartieEintragen");
+  const legAktion = ui.slice(ui.indexOf('if (a === "saison-leg-uebernehmen")'), ui.indexOf('if (a === "saison-partie-loeschen")'));
+  mit(legAktion, "L.saisonSpielVerwendet");
+  mit(legAktion, "frage(");
+  mit(legAktion, "Trotzdem noch für");
+  mit(legAktion, "L.saisonErgebnisFuerPartie");
+  const legDialog = holeFunktion(ui, "saisonAusLegOeffnen");
+  mit(legDialog, "L.saisonSpielPasst");
+  mit(legDialog, "Kein passendes gespieltes Leg gefunden");
+  mit(legDialog, "n[0] === p.heim && n[1] === p.gast");
+  mit(legDialog, "schon in Partie");
+  // Karte im vorhandenen Teilen-Muster
+  const bild = holeFunktion(ui, "saisonBildZeichnen");
+  mit(bild, "c.width = 1080; c.height = 1350;");
+  mit(bild, "MEISTER");
+  mit(bild, "BESTE ZAHLEN");
+  mit(bild, "Bester 3-Dart-Schnitt");
+  mit(bild, "Meiste Siege");
+  mit(bild, "Beste Leg-Differenz");
+  mit(bild, "Meiste 180er");
+  mit(bild, "Höchstes Finish");
+  mit(bild, "FLIGHTBULL · DART SCORER");
+  const teilen = holeFunktion(ui, "saisonTeilen");
+  mit(teilen, "saisonBildZeichnen");
+  mit(teilen, "teileBildBlob");
+  mit(teilen, "navigator.share");
+  mit(teilen, "flightbull-saison-");
+  mit(teilen, "bild-speichern");
+  // Kein Online-Abgleich, keine Konten, kein Wett-/Coin-Feature im Saison-Code
+  const saisonUi = ui.slice(ui.indexOf("Runde 4.15: Saison-Liga für Freunde"), ui.indexOf("Ergebnis-Karte (PNG zum Teilen)"));
+  assert.ok(saisonUi.length > 20000, "Saison-UI-Block gefunden");
+  ["fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "/api/", "supabase", "onlineRoom", "online-raum"].forEach(function (wort) {
+    assert.strictEqual(saisonUi.indexOf(wort), -1, "Saison-Code enthält keinen Online-Aufruf (" + wort + ")");
+  });
+  ["Coin", "Wette", "Quote", "€"].forEach(function (wort) {
+    assert.strictEqual(saisonUi.indexOf(wort), -1, "Saison-Code enthält kein Wett-/Coin-Feature (" + wort + ")");
+  });
+  // Home-Einstieg und Logik-Anbindung
+  const home = holeFunktion(ui, "startHomeHtml");
+  mit(home, 'data-aktion="saison-oeffnen"');
+  mit(home, "Saison-Liga");
+  assert.ok(home.indexOf("saison-oeffnen") < home.indexOf("online-oeffnen"), "Saison-Liga steht vor Online");
+  ["L.saisonTabelle(", "L.saisonFortschritt(", "L.saisonBeste(", "L.saisonPartieEintragen(", "L.saisonErgebnisFuerPartie(", "L.saisonSpielVerwendet("].forEach(function (wort) { mit(ui, wort); });
+  ["saisonSpielplan", "saisonErstellen", "normalisiereSaisons", "saisonSpielPasst", "saisonErgebnisAusSpiel", "saisonErgebnisFuerPartie", "saisonSpielVerwendet", "saisonPartieEintragen", "saisonPartieLeeren", "saisonFortschritt", "saisonTabelle", "saisonBeste"].forEach(function (name) { mit(logik, name + ": " + name); });
+  mit(logik, "SAISON_MIN_SPIELER = 2");
+  mit(logik, "SAISON_MAX_SPIELER = 8");
+  mit(logik, "SAISON_PUNKTE_SIEG = 3");
+  mit(logik, "SAISON_PUNKTE_UNENTSCHIEDEN = 1");
+  mit(logik, "SAISON_ANZAHL_MAX = 20");
 });
 
 if (fehler) {

@@ -4784,13 +4784,122 @@
     body[data-theme="flightbull"] .fb-drill-pad .pad-modus small { font-size: 11px; }
   }
 </style>
+<style id="flightbull-4-15">
+  /* ---------- Runde 4.15: Saison-Liga für Freunde ---------- */
+  body[data-theme="flightbull"] .fb-saison { padding-bottom: 104px; }
+  body[data-theme="flightbull"] .fb-saison-hinweis { margin: 10px 0 14px; padding: 12px 14px; border: 1px solid var(--linie); border-left: 3px solid var(--rot); background: #101113; color: var(--leise); font-family: var(--fb-body); font-size: 14px; line-height: 1.45; }
+  body[data-theme="flightbull"] .fb-saison-neu { margin: 4px 0 16px; min-height: 52px; }
+  body[data-theme="flightbull"] .fb-saison-leer { margin: 4px 0 0; }
+  body[data-theme="flightbull"] .fb-saison-liste-wrap { display: flex; flex-direction: column; gap: 12px; }
+  body[data-theme="flightbull"] .fb-saison-liste-karte { display: flex; flex-direction: column; gap: 5px; width: 100%; padding: 14px 16px; text-align: left; background: #101113; border: 1px solid var(--linie); border-left: 3px solid var(--rot); color: var(--text); border-radius: 4px; cursor: pointer; }
+  body[data-theme="flightbull"] .fb-saison-liste-karte:hover { background: #15161a; border-color: var(--linie3); border-left-color: var(--rot); }
+  body[data-theme="flightbull"] .fb-saison-liste-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  body[data-theme="flightbull"] .fb-saison-liste-kopf .fb-label { font-family: var(--fb-body); font-size: 14px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-chip { font-family: var(--fb-cond); font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--leise); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-saison-liste-karte > strong { font-family: var(--fb-cond); font-size: 26px; font-weight: 800; line-height: 1.08; letter-spacing: .02em; text-transform: uppercase; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-saison-liste-sub { font-family: var(--fb-body); font-size: 14px; line-height: 1.35; color: #9a9ca2; }
+  body[data-theme="flightbull"] .fb-saison-liste-fuss { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: 4px; }
+  body[data-theme="flightbull"] .fb-saison-liste-fuss small { display: block; font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-saison-liste-fuss b { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; line-height: 1.1; text-transform: uppercase; letter-spacing: .02em; }
+  body[data-theme="flightbull"] .fb-saison-liste-pfeil { font-family: var(--fb-cond); font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
+
+  /* Formular: Neue Saison */
+  body[data-theme="flightbull"] .fb-saison-form .feld { margin-top: 10px; }
+  body[data-theme="flightbull"] .fb-saison-form .eingabe { width: 100%; min-width: 0; }
+  body[data-theme="flightbull"] .fb-saison-form-zeile { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  body[data-theme="flightbull"] .fb-saison-form-zeile .feld { min-width: 0; }
+  body[data-theme="flightbull"] .fb-saison-form-zeile input[type="date"] { padding-left: 8px; padding-right: 4px; font-size: 16px; }
+  body[data-theme="flightbull"] .fb-saison-form .optionen-zeile { margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  body[data-theme="flightbull"] .fb-saison-form .optionen-zeile .label { font-family: var(--fb-cond); font-size: 14px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-seg { flex: 0 0 auto; min-width: 150px; }
+  body[data-theme="flightbull"] .fb-saison-seg .seg { min-height: 44px; font-size: 17px; padding: 8px 16px; }
+  body[data-theme="flightbull"] .fb-saison-form .schalter { min-height: 44px; }
+  body[data-theme="flightbull"] .fb-saison-spieler-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 14px 0 8px; }
+  body[data-theme="flightbull"] .fb-saison-zaehler { font-family: var(--fb-cond); font-size: 16px; font-weight: 700; letter-spacing: .06em; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  body[data-theme="flightbull"] .fb-saison .chip.fb-saison-chip-wahl { min-height: 44px; padding: 8px 14px; font-size: 16px; cursor: pointer; }
+  body[data-theme="flightbull"] .fb-saison .chip.fb-saison-chip-wahl.aktiv { border-color: var(--rot); background: var(--rot-soft); color: #ffffff; }
+  body[data-theme="flightbull"] .fb-saison-name-zeile { display: flex; gap: 8px; margin-top: 12px; }
+  body[data-theme="flightbull"] .fb-saison-name-zeile .eingabe { flex: 1 1 auto; min-width: 0; }
+  body[data-theme="flightbull"] .fb-saison-name-zeile .knopf { flex: 0 0 auto; }
+  body[data-theme="flightbull"] .fb-saison-form-hinweis { margin: 10px 0 0; }
+
+  /* Detail: Stand, Meister, Tabelle */
+  body[data-theme="flightbull"] .fb-saison-stand { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-family: var(--fb-body); font-size: 14px; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-stand-punkt { width: 8px; height: 8px; border-radius: 50%; background: var(--rot); flex: 0 0 auto; }
+  body[data-theme="flightbull"] .fb-saison-meister { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 12px; padding: 12px 14px; background: #101113; border: 1px solid var(--linie); border-left: 3px solid var(--rot); }
+  body[data-theme="flightbull"] .fb-saison-meister .fb-label { flex: 0 0 100%; font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-saison-meister strong { font-family: var(--fb-cond); font-size: 28px; font-weight: 800; line-height: 1.05; text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-saison-meister-zahlen { font-family: var(--fb-body); font-size: 14px; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-tabelle-karte { padding: 12px 10px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle-karte h2 { margin: 0 0 6px 6px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle-rahmen { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  body[data-theme="flightbull"] .fb-saison-tabelle { width: 100%; border-collapse: collapse; table-layout: fixed; font-family: var(--fb-cond); font-variant-numeric: tabular-nums; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th,
+  body[data-theme="flightbull"] .fb-saison-tabelle td { box-sizing: border-box; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th { padding: 4px 2px 7px; font-family: var(--fb-cond); font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--leiser); text-align: right; white-space: nowrap; border-bottom: 1px solid var(--linie2); }
+  body[data-theme="flightbull"] .fb-saison-tabelle td { padding: 8px 2px; font-family: var(--fb-cond); font-size: 17px; font-weight: 700; line-height: 1.1; color: var(--text); text-align: right; white-space: nowrap; border-bottom: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-saison-tabelle tr:last-child td { border-bottom: 0; }
+  body[data-theme="flightbull"] .fb-saison-tabelle .fb-sz-platz { width: 22px; padding-left: 5px; padding-right: 1px; text-align: left; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-tabelle th.fb-sz-name,
+  body[data-theme="flightbull"] .fb-saison-tabelle td.fb-sz-name { text-align: left; padding-left: 3px; white-space: normal; overflow-wrap: anywhere; line-height: 1.1; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th:nth-child(3), body[data-theme="flightbull"] .fb-saison-tabelle td:nth-child(3) { width: 22px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th:nth-child(4), body[data-theme="flightbull"] .fb-saison-tabelle td:nth-child(4) { width: 18px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle .fb-sz-legs { width: 38px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle .fb-sz-schnitt { width: 36px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th:nth-child(7), body[data-theme="flightbull"] .fb-saison-tabelle td:nth-child(7) { width: 32px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle .fb-sz-pkt { width: 36px; padding-right: 4px; font-weight: 800; font-size: 19px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle th.fb-sz-name { font-size: 12px; }
+  body[data-theme="flightbull"] .fb-saison-tabelle tr.fb-saison-erster td { background: rgba(225,27,27,.14); }
+  body[data-theme="flightbull"] .fb-saison-tabelle tr.fb-saison-erster td:first-child { box-shadow: inset 3px 0 0 var(--rot); color: var(--text); }
+  body[data-theme="flightbull"] .fb-saison-regeln { margin: 8px 6px 0; line-height: 1.4; }
+  body[data-theme="flightbull"] .fb-saison-aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  body[data-theme="flightbull"] .fb-saison-karte-btn { flex: 1 1 180px; min-height: 48px; }
+  body[data-theme="flightbull"] .fb-saison-loeschen-btn { flex: 0 1 auto; min-height: 48px; }
+  body[data-theme="flightbull"] .fb-saison-btn { min-height: 44px; padding: 9px 14px; display: inline-flex; align-items: center; justify-content: center; }
+
+  /* Detail: Spielplan */
+  body[data-theme="flightbull"] .fb-saison-spielplan-karte { padding: 14px 14px 6px; }
+  body[data-theme="flightbull"] .fb-saison-runde + .fb-saison-runde { margin-top: 12px; }
+  body[data-theme="flightbull"] .fb-saison-runden-label { margin: 0 0 2px; font-family: var(--fb-cond); font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-saison-partie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 10px 0; border-top: 1px solid var(--linie); }
+  body[data-theme="flightbull"] .fb-saison-paar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; flex: 1 1 55%; min-width: 0; font-family: var(--fb-cond); font-size: 19px; font-weight: 700; line-height: 1.1; letter-spacing: .03em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-saison-name { overflow-wrap: anywhere; }
+  body[data-theme="flightbull"] .fb-saison-vs { font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-saison-ergebnis { padding: 2px 10px; font-family: var(--fb-cond); font-size: 24px; font-weight: 800; line-height: 1.1; color: var(--text); background: #1a1b1f; border: 1px solid var(--linie2); border-radius: 4px; }
+  body[data-theme="flightbull"] .fb-saison-sieger { color: #ffffff; font-weight: 800; text-decoration: underline; text-decoration-color: var(--rot); text-underline-offset: 4px; }
+  body[data-theme="flightbull"] .fb-saison-quelle { order: 3; flex: 1 1 100%; font-family: var(--fb-body); font-size: 13px; line-height: 1.3; color: var(--leiser); }
+  body[data-theme="flightbull"] .fb-saison-partie-aktionen { display: flex; gap: 6px; flex: 0 0 auto; margin-left: auto; }
+  body[data-theme="flightbull"] .fb-saison-partie-fertig .fb-saison-paar { color: var(--text); }
+
+  /* Dialoge: Ergebnis eintragen, Leg übernehmen */
+  body[data-theme="flightbull"] .fb-saison-modal-zeile { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  body[data-theme="flightbull"] .fb-saison-modal-zeile .feld { margin-top: 8px; }
+  body[data-theme="flightbull"] .fb-saison-modal-zeile .eingabe { width: 100%; min-width: 0; }
+  body[data-theme="flightbull"] .fb-saison-leg-liste { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; max-height: 46vh; overflow-y: auto; }
+  body[data-theme="flightbull"] .fb-saison-leg-zeile { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 60px; padding: 10px 14px; text-align: left; background: #121316; border: 1px solid var(--linie2); border-radius: 10px; color: var(--text); cursor: pointer; }
+  body[data-theme="flightbull"] .fb-saison-leg-zeile:hover { border-color: var(--rot); background: #15161a; }
+  body[data-theme="flightbull"] .fb-saison-leg-kopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  body[data-theme="flightbull"] .fb-saison-leg-kopf b { font-family: var(--fb-cond); font-size: 20px; font-weight: 800; line-height: 1.1; letter-spacing: .02em; text-transform: uppercase; }
+  body[data-theme="flightbull"] .fb-saison-leg-kopf small { font-family: var(--fb-body); font-size: 12px; color: var(--leiser); white-space: nowrap; }
+  body[data-theme="flightbull"] .fb-saison-leg-sub { font-family: var(--fb-body); font-size: 13px; color: var(--leise); }
+  body[data-theme="flightbull"] .fb-saison-leg-pfeil { font-family: var(--fb-cond); font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--rot); margin-top: 2px; }
+  body[data-theme="flightbull"] .fb-saison-bild-vorschau { display: block; max-width: 100%; height: auto; margin: 0 auto; border: 1px solid var(--linie2); }
+
+  @media (max-width: 380px) {
+    body[data-theme="flightbull"] .fb-saison-tabelle th { font-size: 11px; letter-spacing: .02em; }
+    body[data-theme="flightbull"] .fb-saison-tabelle td { font-size: 16px; padding: 7px 1px; }
+    body[data-theme="flightbull"] .fb-saison-tabelle .fb-sz-pkt { font-size: 18px; padding-right: 4px; }
+    body[data-theme="flightbull"] .fb-saison-tabelle-karte { padding: 10px 6px; }
+  }
+</style>
 </head>
 <body data-theme="flightbull" data-layout="technik">
 <div class="app">
   <header class="kopf">
     <div class="marke">
       <span class="marke-ico" aria-hidden="true"><img src="flightbull-mark-white.svg" alt=""></span>
-      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.14</small></span>
+      <span class="marke-text"><span>FLIGHTBULL</span><small class="marke-ver" id="markeVersion">V 4.15</small></span>
     </div>
     <div class="speicher" id="speicher" role="status" aria-live="polite">Lokal gespeichert</div>
   </header>

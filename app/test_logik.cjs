@@ -3868,6 +3868,247 @@ test("Wochenziele: Ziel wählen, Abschluss erkennen, Serie über Wochen", functi
   eq(r4.serie.aktuell, 3);
 });
 
+/* ---------- Saison-Liga (4.15) ---------- */
+
+function saisonTest(werte) {
+  const s = L.saisonErstellen({ name: "Testliga", start: "2027-01-01", ende: "2027-02-28", startwert: 501, doubleOut: true, spieler: ["Anna", "Ben", "Clara", "David"] });
+  Object.keys(werte || {}).forEach(function (k) { s.partien[k].ergebnis = werte[k]; });
+  return s;
+}
+
+test("Saison anlegen: Spielplan als einfache Runde, Grenzen 2 bis 8 Spieler", function () {
+  const s4 = L.saisonErstellen({ name: " Winterliga 2027 ", start: "2027-01-10", ende: "2027-03-31", startwert: 501, doubleOut: true, spieler: ["Anna", "Ben", "Clara", "David"] });
+  eq(s4.name, "Winterliga 2027");
+  eq(s4.startwert, 501);
+  eq(s4.doubleOut, true);
+  eq(s4.partien.length, 6);
+  eq(Math.max.apply(null, s4.partien.map(function (p) { return p.runde; })), 3);
+  const paare = s4.partien.map(function (p) { return [p.heim, p.gast].sort().join("|"); });
+  eq(new Set(paare).size, 6);
+  ["Anna", "Ben", "Clara", "David"].forEach(function (n) {
+    s4.spieler.filter(function (x) { return x !== n; }).forEach(function (g) {
+      assert.ok(paare.indexOf([n, g].sort().join("|")) >= 0, "Paar fehlt: " + n + " " + g);
+    });
+  });
+  const s8 = L.saisonErstellen({ name: "Acht", start: "2027-01-01", ende: "2027-02-01", startwert: 301, doubleOut: false, spieler: ["A", "B", "C", "D", "E", "F", "G", "H"] });
+  eq(s8.partien.length, 28);
+  eq(Math.max.apply(null, s8.partien.map(function (p) { return p.runde; })), 7);
+  eq(s8.startwert, 301);
+  eq(s8.doubleOut, false);
+  const s3 = L.saisonErstellen({ name: "Drei", start: "2027-01-01", ende: "2027-02-01", spieler: ["A", "B", "C"] });
+  eq(s3.partien.length, 3);
+  eq(new Set(s3.partien.map(function (p) { return [p.heim, p.gast].sort().join("|"); })).size, 3);
+  eq(L.SAISON_MIN_SPIELER, 2);
+  eq(L.SAISON_MAX_SPIELER, 8);
+  eq(L.SAISON_PUNKTE_SIEG, 3);
+  eq(L.SAISON_PUNKTE_UNENTSCHIEDEN, 1);
+  assert.throws(function () { L.saisonErstellen({ name: "", start: "2027-01-01", ende: "2027-02-01", spieler: ["A", "B"] }); }, /Namen/);
+  assert.throws(function () { L.saisonErstellen({ name: "X", start: "2027-03-01", ende: "2027-02-01", spieler: ["A", "B"] }); }, /Enddatum/);
+  assert.throws(function () { L.saisonErstellen({ name: "X", start: "2027-01-01", ende: "2027-02-01", spieler: ["A"] }); }, /2 Spieler/);
+  assert.throws(function () { L.saisonErstellen({ name: "X", start: "2027-01-01", ende: "2027-02-01", spieler: ["A", "B", "C", "D", "E", "F", "G", "H", "I"] }); }, /8 Spieler/);
+  // Doppelte Namen werden zusammengefasst, Groß/Klein zählt nicht doppelt
+  const sd = L.saisonErstellen({ name: "Doppelt", start: "2027-01-01", ende: "2027-02-01", spieler: ["Anna", "anna", "Ben"] });
+  eq(sd.spieler.length, 2);
+});
+
+test("Saison-Tabelle: 3 Punkte pro Sieg, 1 pro Unentschieden, Legs, Schnitt", function () {
+  const s = saisonTest();
+  // Partien: 0 Anna-David, 1 Clara-Ben, 2 Clara-Anna, 3 David-Ben, 4 Anna-Ben, 5 David-Clara
+  const sp = s.partien;
+  function idx(heim, gast) { return sp.findIndex(function (p) { return p.heim === heim && p.gast === gast; }); }
+  let x = L.saisonPartieEintragen(s, sp[idx("Anna", "David")].id, { legsHeim: 3, legsGast: 1, schnittHeim: 60, schnittGast: 45 });
+  x = L.saisonPartieEintragen(x, sp[idx("Clara", "Ben")].id, { legsHeim: 2, legsGast: 2 });
+  x = L.saisonPartieEintragen(x, sp[idx("Clara", "Anna")].id, { legsHeim: 3, legsGast: 1, schnittHeim: 55, schnittGast: 50 });
+  x = L.saisonPartieEintragen(x, sp[idx("David", "Ben")].id, { legsHeim: 3, legsGast: 0, schnittHeim: 40, schnittGast: 30 });
+  const tab = L.saisonTabelle(x);
+  const byName = {};
+  tab.forEach(function (r) { byName[r.name] = r; });
+  eq(byName.Anna.punkte, 3);
+  eq(byName.Anna.spiele, 2);
+  eq(byName.Anna.siege, 1);
+  eq(byName.Anna.legsGewonnen, 4);
+  eq(byName.Anna.legsVerloren, 4);
+  eq(byName.Anna.legDifferenz, 0);
+  nah(byName.Anna.schnitt, 55);
+  eq(byName.Clara.punkte, 4);
+  eq(byName.Clara.spiele, 2);
+  eq(byName.Clara.siege, 1);
+  eq(byName.Clara.unentschieden, 1);
+  eq(byName.Clara.legDifferenz, 2);
+  nah(byName.Clara.schnitt, 55);
+  eq(byName.David.punkte, 3);
+  eq(byName.David.siege, 1);
+  eq(byName.David.unentschieden, 0);
+  eq(byName.David.legDifferenz, 1);
+  eq(byName.Ben.punkte, 1);
+  eq(byName.Ben.unentschieden, 1);
+  eq(byName.Ben.legDifferenz, -3);
+  nah(byName.Ben.schnitt, 30);
+  // Sortierung: Punkte, dann Leg-Differenz, dann Schnitt
+  eq(tab[0].name, "Clara"); // 4 Punkte, +2, Schnitt 55
+  eq(tab[1].name, "David"); // 3 Punkte, +1
+  eq(tab[2].name, "Anna");  // 3 Punkte, 0
+  eq(tab[3].name, "Ben");   // 1 Punkt, -3
+  eq(tab[0].platz, 1);
+  eq(tab[3].platz, 4);
+  // 1:1-Legs zählt als Unentschieden
+  const s2 = saisonTest();
+  const y = L.saisonPartieEintragen(s2, s2.partien[0].id, { legsHeim: 1, legsGast: 1 });
+  const t2 = L.saisonTabelle(y);
+  eq(t2.find(function (r) { return r.name === "Anna"; }).punkte, 1);
+  eq(t2.find(function (r) { return r.name === "David"; }).punkte, 1);
+  // 0:0 oder 0 Legs in Summe zählt nicht als Ergebnis
+  eq(L.saisonPartieEintragen(s2, s2.partien[0].id, { legsHeim: 0, legsGast: 0 }), null);
+  // Unverändertes Original (keine Mutation)
+  eq(s2.partien[0].ergebnis, null);
+});
+
+test("Saison-Tabelle: gleiche Punkte und Leg-Differenz entscheidet der 3-Dart-Schnitt", function () {
+  const s = L.saisonErstellen({ name: "Schnitt", start: "2027-01-01", ende: "2027-02-01", spieler: ["A", "B", "C"] });
+  const sp = s.partien;
+  function id(a, b) { const p = sp.find(function (x) { return (x.heim === a && x.gast === b) || (x.heim === b && x.gast === a); }); return p; }
+  const pAB = id("A", "B"), pBC = id("B", "C"), pCA = id("C", "A");
+  function eintragen(saison, p, sieger, schnittSieger, schnittVerlierer) {
+    const heimGewinnt = p.heim === sieger;
+    return L.saisonPartieEintragen(saison, p.id, { legsHeim: heimGewinnt ? 2 : 1, legsGast: heimGewinnt ? 1 : 2, schnittHeim: heimGewinnt ? schnittSieger : schnittVerlierer, schnittGast: heimGewinnt ? schnittVerlierer : schnittSieger });
+  }
+  let x = eintragen(s, pAB, "A", 55, 60);
+  x = eintragen(x, pBC, "B", 60, 50);
+  x = eintragen(x, pCA, "C", 50, 55);
+  const tab = L.saisonTabelle(x);
+  tab.forEach(function (r) { eq(r.punkte, 3); eq(r.legDifferenz, 0); });
+  // Schnitt: B = 60 (gegen A), A = 55 (gegen C), C = 50 (gegen B)
+  eq(tab[0].name, "B");
+  eq(tab[1].name, "A");
+  eq(tab[2].name, "C");
+  // Ohne Schnitt-Spalte (nur manuelle Legs) bleibt die Reihenfolge stabil
+  const s3 = L.saisonErstellen({ name: "Ohne Schnitt", start: "2027-01-01", ende: "2027-02-01", spieler: ["A", "B", "C"] });
+  function paar(saison, a, b) { return saison.partien.find(function (x) { return (x.heim === a && x.gast === b) || (x.heim === b && x.gast === a); }); }
+  function sieg(saison, a, b, sieger) {
+    const p = paar(saison, a, b);
+    const hg = p.heim === sieger;
+    return L.saisonPartieEintragen(saison, p.id, { legsHeim: hg ? 2 : 1, legsGast: hg ? 1 : 2 });
+  }
+  let y = sieg(s3, "A", "B", "A");
+  y = sieg(y, "B", "C", "B");
+  y = sieg(y, "C", "A", "C");
+  const t3 = L.saisonTabelle(y);
+  t3.forEach(function (r) { eq(r.punkte, 3); eq(r.legDifferenz, 0); eq(r.schnitt, null); });
+});
+
+test("Saison: aus gespieltem Leg übernehmen (nur passende 501/301-Spiele ohne Bot)", function () {
+  const s = L.saisonErstellen({ name: "Liga", start: "2027-01-01", ende: "2027-02-01", startwert: 501, doubleOut: true, spieler: ["Anna", "Ben", "Clara"] });
+  const spiel = {
+    id: "g1", modus: "x01", beendet: "2027-01-05T20:00:00.000Z",
+    einstellungen: { start: 501, doubleOut: true, doubleIn: false },
+    spieler: [
+      { name: "Anna", bot: false, legs: 3, stats: { darts: 60, punkte: 1200, genau180: 2, hoechstesFinish: 64 } },
+      { name: "Ben", bot: false, legs: 1, stats: { darts: 54, punkte: 900, genau180: 0, hoechstesFinish: 40 } }
+    ]
+  };
+  eq(L.saisonSpielPasst(s, spiel), true);
+  const roh = L.saisonErgebnisAusSpiel(s, spiel);
+  eq(roh.a, "Anna");
+  eq(roh.b, "Ben");
+  eq(roh.aWert.legs, 3);
+  nah(roh.aWert.schnitt, 60);
+  nah(roh.bWert.schnitt, 50);
+  eq(roh.aWert.genau180, 2);
+  eq(roh.aWert.hoechstesFinish, 64);
+  const partie = s.partien.find(function (p) { return (p.heim === "Anna" && p.gast === "Ben") || (p.heim === "Ben" && p.gast === "Anna"); });
+  const e = L.saisonErgebnisFuerPartie(s, partie.id, spiel);
+  eq(e.quelle, "leg");
+  eq(e.spielId, "g1");
+  if (partie.heim === "Anna") { eq(e.legsHeim, 3); eq(e.legsGast, 1); nah(e.schnittHeim, 60); nah(e.schnittGast, 50); }
+  else { eq(e.legsHeim, 1); eq(e.legsGast, 3); nah(e.schnittHeim, 50); nah(e.schnittGast, 60); }
+  const neu = L.saisonPartieEintragen(s, partie.id, e);
+  const t = L.saisonTabelle(neu);
+  const anna = t.find(function (r) { return r.name === "Anna"; });
+  eq(anna.siege, 1);
+  eq(anna.punkte, 3);
+  eq(anna.genau180, 2);
+  eq(anna.hoechstesFinish, 64);
+  nah(anna.schnitt, 60);
+  // Doppelte Verwendung erkennen (außer der eigenen Partie)
+  const benutzt = L.saisonSpielVerwendet(neu, "g1");
+  eq(benutzt.id, partie.id);
+  eq(L.saisonSpielVerwendet(neu, "g1", partie.id), null);
+  // Nicht passende Spiele
+  function klonSpiel(aenderung) { const g = JSON.parse(JSON.stringify(spiel)); aenderung(g); return g; }
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.spieler[1].bot = true; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.spieler[0].name = "Fremd"; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.einstellungen.start = 301; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.einstellungen.doubleOut = false; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.einstellungen.doubleIn = true; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.modus = "cricket"; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.spieler.push({ name: "Clara", bot: false, legs: 0, stats: {} }); })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.spieler[0].handicapStart = 400; })), false);
+  eq(L.saisonSpielPasst(s, klonSpiel(function (g) { g.spieler[0].extraDarts = 1; })), false);
+  // 301-Saison ohne Double-Out passt zu einem 301-Spiel ohne Double-Out
+  const s301 = L.saisonErstellen({ name: "301", start: "2027-01-01", ende: "2027-02-01", startwert: 301, doubleOut: false, spieler: ["Anna", "Ben"] });
+  eq(L.saisonSpielPasst(s301, spiel), false);
+  const sp301 = klonSpiel(function (g) { g.einstellungen.start = 301; g.einstellungen.doubleOut = false; });
+  eq(L.saisonSpielPasst(s301, sp301), true);
+  eq(L.saisonErgebnisFuerPartie(s301, "fehlt", sp301), null);
+});
+
+test("Saison: Normalisierung, Leeren, Fortschritt und beste Zahlen", function () {
+  eq(L.normalisiereSaisons(null).length, 0);
+  eq(L.normalisiereSaisons([{}, { name: "X", spieler: ["nur einer"] }, "kaputt"]).length, 0);
+  const roh = {
+    id: "sa-1", name: "  Kaputte Liga ", start: "2027-01-01", ende: "2027-13-99", startwert: 999, doubleOut: "ja",
+    spieler: ["A", "B", "C", "A", ""],
+    partien: [
+      { id: "sp1", runde: 1, heim: "A", gast: "B", ergebnis: { legsHeim: 3, legsGast: 0, schnittHeim: 70, schnittGast: 0, quelle: "leg", spielId: "g9" } },
+      { id: "sp2", runde: 1, heim: "A", gast: "C", ergebnis: { legsHeim: 0, legsGast: 0 } },
+      { id: "sp3", runde: 2, heim: "X", gast: "B", ergebnis: null },
+      { id: "sp4", runde: 2, heim: "A", gast: "B", ergebnis: { legsHeim: 9, legsGast: 9 } }
+    ]
+  };
+  const n = L.normalisiereSaisons([roh]);
+  eq(n.length, 1);
+  const s = n[0];
+  eq(s.name, "Kaputte Liga");
+  eq(s.ende, "");
+  eq(s.startwert, 501);
+  eq(s.doubleOut, true);
+  eq(s.spieler.length, 3);
+  eq(s.partien.length, 3);
+  const p1 = s.partien.find(function (p) { return p.id === "sp1"; });
+  eq(p1.ergebnis.legsHeim, 3);
+  eq(p1.ergebnis.schnittHeim, 70);
+  eq(p1.ergebnis.schnittGast, null); // 0 ist kein gültiger Schnitt
+  eq(p1.ergebnis.quelle, "leg");
+  eq(p1.ergebnis.spielId, "g9");
+  // Doppeltes Paar (sp4 = A gegen B noch einmal) wird verworfen, fehlendes Paar (B gegen C) ergänzt
+  eq(s.partien.some(function (p) { return p.id === "sp4"; }), false);
+  eq(s.partien.some(function (p) { return (p.heim === "B" && p.gast === "C") || (p.heim === "C" && p.gast === "B"); }), true);
+  eq(L.saisonFortschritt(s).gesamt, 3);
+  eq(L.saisonFortschritt(s).gespielt, 1);
+  eq(L.saisonFortschritt(s).offen, 2);
+  eq(L.saisonFortschritt(s).fertig, false);
+  const leer = L.saisonPartieLeeren(s, "sp1");
+  eq(leer.partien.find(function (p) { return p.id === "sp1"; }).ergebnis, null);
+  eq(s.partien.find(function (p) { return p.id === "sp1"; }).ergebnis.legsHeim, 3);
+  eq(L.saisonPartieLeeren(s, "fehlt"), null);
+  // Beste Zahlen
+  let x = L.saisonErstellen({ name: "Best", start: "2027-01-01", ende: "2027-02-01", spieler: ["Anna", "Ben"] });
+  let y = L.saisonPartieEintragen(x, x.partien[0].id, { legsHeim: 3, legsGast: 1, schnittHeim: 61.4, schnittGast: 48.2 });
+  x = L.saisonPartieEintragen(y, y.partien[0].id, { legsHeim: 3, legsGast: 1, schnittHeim: 61.4, schnittGast: 48.2, quelle: "leg", spielId: "g7", genau180Heim: 3, hoechstesFinishHeim: 82 });
+  const tab = L.saisonTabelle(x);
+  const b = L.saisonBeste(x, tab);
+  eq(b.meister, x.partien[0].heim);
+  eq(b.schnitt.wert, 61.4);
+  eq(b.siege.wert, 1);
+  eq(b.differenz.wert, 2);
+  eq(b.max180.wert, 3);
+  eq(b.finish.wert, 82);
+  const leerB = L.saisonBeste({ spieler: ["A", "B"], partien: [{ id: "sp1", heim: "A", gast: "B", ergebnis: null }] });
+  eq(leerB.meister, "");
+  eq(leerB.schnitt, null);
+  eq(L.saisonFortschritt({ partien: [{ id: "sp1", ergebnis: { legsHeim: 1, legsGast: 0 } }] }).fertig, true);
+});
+
 if (fehler) {
   console.error("\n" + fehler + " Test(s) fehlgeschlagen, " + anzahl + " bestanden.");
   process.exit(1);
