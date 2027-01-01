@@ -1,6 +1,6 @@
 # Datenschutzerklärung / Privacy Policy – FlightBull
 
-Stand: 17. Dezember 2026 · Last updated: 17 December 2026
+Stand: 28. Dezember 2026 · Last updated: 28 December 2026
 
 ## Deutsch
 
@@ -13,7 +13,7 @@ Spiele, Spielernamen, Statistiken, Fortschritt, Einstellungen und Backups werden
 Es gibt keine Registrierung, keine Anmeldung, keine Werbe- oder Analyse-SDKs, keine Crash-Berichte und keine externen Schriftarten oder CDNs. Die App lädt keine Inhalte von uns.
 
 **Online-Spiel, Online-Liga, Live-Lobby und Zuschauer-Seite**
-Diese Funktionen sind in Version 4.9 noch nicht freigeschaltet. Die App zeigt „Server noch nicht online“ und sendet keine Online-Anfragen. Es gibt kein Feld für eine Server-Adresse mehr. Sobald der Server verfügbar ist, wird seine Adresse fest in der App hinterlegt; dann verbindet sich die App nur mit diesem Server. Räume und Liga-Tabellen liegen im Speicher dieses Servers; lokal gespeicherte Tabellen bleiben auf deinem Gerät. Es gibt keinen zentralen FlightBull-Server und keine Cloud.
+Diese Funktionen sind in Version 4.18 noch nicht freigeschaltet. Die App zeigt „Server noch nicht online“ und sendet keine Online-Anfragen. Es gibt kein Feld für eine Server-Adresse mehr. Sobald der Server verfügbar ist, wird seine Adresse fest in der App hinterlegt; dann verbindet sich die App nur mit diesem Server. Räume und Liga-Tabellen liegen im Speicher dieses Servers; lokal gespeicherte Tabellen bleiben auf deinem Gerät. Es gibt keinen zentralen FlightBull-Server und keine Cloud.
 
 **Kamera und Auto-Scoring**
 Die Kamera wird nur fürs Auto-Scoring und die Board-Einrichtung verwendet. Der Live-Scanner nutzt die gewählte Kamera (Handy-Kamera, Laptop-Webcam oder USB-Webcam) als laufendes Bild; die Auswertung passiert auf deinem Gerät, das Live-Bild wird nicht aufgenommen, nicht gespeichert und nicht hochgeladen. Kalibrierung und das Referenzbild des leeren Boards werden mit der Kamera-Kennung lokal gespeichert, damit die Einrichtung beim nächsten Start wiederverwendet wird. In der Android-App fragt FlightBull dafür nach der Kamera-Berechtigung. Foto-Scannen bleibt als Rückfallebene: Dafür öffnet die Android-App die Kamera-App des Systems und hält das Foto nur vorübergehend im App-Cache. Eine IP-Kamera-Adresse oder einen Kamera-Scorer-Dienst gibt es in der Oberfläche nicht mehr.
@@ -44,7 +44,7 @@ Matches, player names, statistics, progress, settings and backups are stored loc
 There is no registration, no sign-in, no advertising or analytics SDKs, no crash reports and no external fonts or CDNs. The app does not load any content from us.
 
 **Online play, online league, live lobby and spectator page**
-These features are not yet enabled in version 4.9. The app shows “Server not online yet” and sends no online requests. There is no field for a server address any more. Once the server is available, its address is fixed in the app; the app then connects only to that server. Rooms and league tables are kept in the memory of this server; locally stored tables stay on your device. There is no central FlightBull server and no cloud.
+These features are not yet enabled in version 4.18. The app shows “Server not online yet” and sends no online requests. There is no field for a server address any more. Once the server is available, its address is fixed in the app; the app then connects only to that server. Rooms and league tables are kept in the memory of this server; locally stored tables stay on your device. There is no central FlightBull server and no cloud.
 
 **Camera and auto-scoring**
 The camera is used only for auto-scoring and board setup. The live scanner uses the selected camera (phone camera, laptop webcam or USB webcam) as a continuous image; evaluation happens on your device, and the live image is not recorded, saved or uploaded. The calibration and the reference image of the empty board are stored locally together with the camera identifier so that setup can be reused on the next start. In the Android app, FlightBull asks for camera permission for this. Photo scanning remains as a fallback: for this, the Android app opens the system camera app and keeps the photo only temporarily in the app cache. There is no IP camera address or camera scorer service in the interface any more.

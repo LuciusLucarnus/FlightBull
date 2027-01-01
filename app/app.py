@@ -69,7 +69,7 @@ QUELLE_DATEI = KAMERA / "quelle.json"
 LETZTES_BILD = KAMERA / "letzte-aufnahme.jpg"
 LOG = BASIS / "fehler.log"
 TITEL = "FlightBull"
-VERSION = "4.17"
+VERSION = "4.18"
 PORT = 42712
 MAX_BODY = 8 * 1024 * 1024
 KAMERA_INDEX_MAX = 5  # Kamera 1 bis 5 werden bei der Suche geprüft
@@ -1633,6 +1633,7 @@ class Handler(BaseHTTPRequestHandler):
             "/logik.js": ("logik.js", "text/javascript; charset=utf-8"),
             "/lokal.js": ("lokal.js", "text/javascript; charset=utf-8"),
             "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
+            "/wurf.js": ("wurf.js", "text/javascript; charset=utf-8"),
             "/zuschauer": ("zuschauer.html", "text/html; charset=utf-8"),
             "/zuschauer.html": ("zuschauer.html", "text/html; charset=utf-8"),
             "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
@@ -1655,6 +1656,48 @@ class Handler(BaseHTTPRequestHandler):
                 daten = ziel.read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "font/woff2")
+                self.send_header("Content-Length", str(len(daten)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                try:
+                    self.wfile.write(daten)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
+            self._fehler("Nicht gefunden.", 404)
+            return
+        if not eintrag and pfad.startswith("/avatars/"):
+            basis = (WEB / "avatars").resolve()
+            ziel = (basis / unquote(pfad[len("/avatars/"):])).resolve()
+            if basis in ziel.parents and ziel.is_file() and ziel.suffix.lower() == ".svg" and ".." not in ziel.parts[len(basis.parts):]:
+                daten = ziel.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/svg+xml")
+                self.send_header("Content-Length", str(len(daten)))
+                self.send_header("Cache-Control", "public, max-age=86400")
+                self.end_headers()
+                try:
+                    self.wfile.write(daten)
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                return
+            self._fehler("Nicht gefunden.", 404)
+            return
+        if not eintrag and pfad.startswith("/pose/"):
+            # Lokale Pose-Erkennung für die Wurf-Analyse (MediaPipe Tasks Vision).
+            basis = (WEB / "pose").resolve()
+            ziel = (basis / unquote(pfad[len("/pose/"):])).resolve()
+            typen = {
+                ".mjs": "text/javascript; charset=utf-8",
+                ".js": "text/javascript; charset=utf-8",
+                ".wasm": "application/wasm",
+                ".task": "application/octet-stream",
+                ".txt": "text/plain; charset=utf-8",
+            }
+            if basis in ziel.parents and ziel.is_file() and ziel.suffix.lower() in typen and ".." not in ziel.parts[len(basis.parts):]:
+                daten = ziel.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", typen[ziel.suffix.lower()])
                 self.send_header("Content-Length", str(len(daten)))
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self.end_headers()

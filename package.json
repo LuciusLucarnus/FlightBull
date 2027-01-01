@@ -1,0 +1,10 @@
+{
+  "name": "flightbull",
+  "version": "4.18.0",
+  "private": true,
+  "description": "FlightBull Dart Scorer – Web-App, Desktop-Server und Android-Hülle",
+  "scripts": {
+    "check": "node --check app/web/logik.js && node --check app/web/lokal.js && node --check app/web/ui.js && node --check app/web/wurf.js && node --check app/web/sw.js && python3 -c \"import ast; ast.parse(open('app/app.py', encoding='utf-8').read())\" && bash -n app/handy-app/bauen.sh && node app/test_logik.cjs && node app/test_lokal.cjs && node app/test_ui_texte.cjs",
+    "test": "node app/test_logik.cjs && node app/test_lokal.cjs && node app/test_ui_texte.cjs"
+  }
+}

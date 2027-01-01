@@ -2586,6 +2586,17 @@ test("Jahresrückblick: bester Leg, häufigste Zahl, 180er, Doppel, Bot, Streak"
   eq(r.lieblingsBot.bot, "Milo Mücke");
   eq(r.laengsteStreak.name, "Anna");
   eq(r.laengsteStreak.tage, 1);
+  eq(r.legs, 1);
+  eq(r.average, 120);
+  eq(r.besteAufnahme, 120);
+  eq(r.trefferquote.prozent, 100);
+  eq(r.trefferquote.treffer, 1);
+  eq(r.trefferquote.versuche, 1);
+  eq(r.trefferquote.art, "doppel");
+  eq(r.besterMonat.monat, 5);
+  eq(r.besterMonat.name, "Juni");
+  eq(r.besterMonat.spiele, 1);
+  eq(r.besterMonat.legs, 1);
   assert.ok(L.jahresrueckblickText(r).indexOf("Jahresrückblick 2026") >= 0);
   eq(L.jahresrueckblick([], {}, 2026).leer, true);
 });
@@ -3048,29 +3059,69 @@ test("Live-Lobby: Punkte mit Schnelligkeitsbonus und Rangliste", function () {
   eq(rang[2].platz, 3);
 });
 
-test("Wrapped: bis zu 8 Folien, meistgespielter Modus, Jahresmotto und Teilen-Text", function () {
+test("Wrapped 4.18: Legs, Average, Bestleistung, Modus, Serie, Doppel, Trefferquote, Monat, Motto", function () {
   const a = L.aktivitaetErfassen({}, "Anna", "2026-06-15", { aufnahmen: 2, darts: 9, legs: 1 });
-  const r = L.jahresrueckblick([archivB, archivA], a, 2026);
+  const daten = [archivB, archivA];
+  const r = L.jahresrueckblick(daten, a, 2026);
+  eq(r.spiele, 2);
+  eq(r.legs, 2);
+  eq(r.average, 150.3);
+  eq(r.besteAufnahme, 180);
   eq(r.meistgespielterModus.name, "501/301");
   eq(r.meistgespielterModus.spiele, 2);
+  eq(r.trefferquote.prozent, 100);
+  eq(r.trefferquote.treffer, 2);
+  eq(r.trefferquote.versuche, 2);
+  eq(r.trefferquote.art, "doppel");
+  eq(r.besterMonat.name, "Juni");
+  eq(r.besterMonat.spiele, 1);
+  eq(r.besterMonat.legs, 1);
   assert.ok(r.motto && r.motto.text.length > 0, "Jahresmotto vorhanden");
   const folien = L.wrappedFolien(r);
-  assert.ok(folien.length <= 8 && folien.length >= 1);
-  eq(folien.map(function (f) { return f.key; }).join(","), "besterLeg,haeufigsteZahl,meiste180,lieblingsdoppel,lieblingsBot,laengsteStreak,meistgespielterModus,motto");
-  eq(folien.length, 8);
-  eq(folien[0].wert, "9");
-  eq(folien[0].einheit, "Darts");
-  eq(folien[6].wert, "501/301");
-  eq(folien[7].key, "motto");
-  eq(folien[7].motto, true);
+  assert.ok(folien.length <= 9 && folien.length >= 1);
+  eq(folien.map(function (f) { return f.key; }).join(","), "legs,average,besterLeg,meistgespielterModus,laengsteStreak,lieblingsdoppel,trefferquote,besterMonat,motto");
+  eq(folien.length, 9);
+  eq(folien[0].wert, "2");
+  eq(folien[0].einheit, "Legs");
+  eq(folien[0].text, "2 Spiele · 20 Darts · 4 180er");
+  eq(L.wrappedFolien(L.jahresrueckblick([Object.assign({}, archivA, { id: "viel", spieler: archivA.spieler.map(function (p, i) { return i === 0 ? Object.assign({}, p, { stats: Object.assign({}, p.stats, { darts: 1200 }) }) : p; }) })], a, 2026))[0].text.indexOf("1.200 Darts") > 0, true, "Tausenderpunkt im deutschen Text");
+  eq(folien[1].wert, "150,3");
+  eq(folien[1].text, "Beste Aufnahme: 180");
+  eq(folien[2].wert, "9");
+  eq(folien[2].einheit, "Darts");
+  eq(folien[3].wert, "501/301");
+  eq(folien[5].wert, "D12");
+  eq(folien[6].wert, "100 %");
+  eq(folien[6].text, "Doppel: 2 von 2");
+  eq(folien[7].wert, "Juni");
+  eq(folien[8].key, "motto");
+  eq(folien[8].motto, true);
   eq(L.wrappedFolien(L.jahresrueckblick([], {}, 2026)).length, 0);
   const text = L.jahresrueckblickText(r);
   assert.ok(text.indexOf("Meistgespielter Modus: 501/301") >= 0);
+  assert.ok(text.indexOf("Trefferquote: 100 %") >= 0);
+  assert.ok(text.indexOf("Bester Monat: Juni") >= 0);
   assert.ok(text.indexOf("Jahresmotto: ") >= 0);
-  // Weniger Daten → weniger Folien (bis zu 8), Motto bleibt am Ende.
+  // Englische Folien: eigene Labels, Monatsnamen und Dezimalpunkt.
+  const en = L.wrappedFolien(r, "en");
+  eq(en.map(function (f) { return f.key; }).join(","), "legs,average,besterLeg,meistgespielterModus,laengsteStreak,lieblingsdoppel,trefferquote,besterMonat,motto");
+  eq(en[0].text, "2 games · 20 darts · 4 180s");
+  eq(en[1].wert, "150.3");
+  eq(en[1].einheit, "3-dart avg");
+  eq(en[2].label, "BEST RESULT");
+  eq(en[6].label, "HIT RATE");
+  eq(en[6].text, "Doubles: 2 of 2");
+  eq(en[7].wert, "June");
+  eq(en[7].label, "BEST MONTH");
+  eq(en[8].label, "YEAR MOTTO");
+  const textEn = L.jahresrueckblickText(r, "en");
+  assert.ok(textEn.indexOf("FlightBull Wrapped 2026") >= 0);
+  assert.ok(textEn.indexOf("Most played mode: 501/301") >= 0);
+  assert.ok(textEn.indexOf("Best month: June") >= 0);
+  // Weniger Daten → weniger Folien, Motto bleibt am Ende.
   const kurz = L.jahresrueckblick([archivA], {}, 2026);
   const f2 = L.wrappedFolien(kurz);
-  assert.ok(f2.length < 8 && f2[f2.length - 1].key === "motto");
+  assert.ok(f2.length < 9 && f2[f2.length - 1].key === "motto");
 });
 
 /* ---------- Runde 2.6: Trainingsplan, persönlicher Checkout, Head-to-Head, Backup, QR ---------- */
@@ -4346,6 +4397,599 @@ test("4.16 K.o.-Turnier: Normalisierung, Speichern-Grenze, kompletter Ablauf", f
   // Doppelte IDs werden ersetzt
   const doppelt = L.normalisierePokale([p, L.klon(p)]);
   eq(doppelt.length, 2); eq(doppelt[0].id !== doppelt[1].id, true);
+});
+
+/* ---------- Runde 4.19: Free/Pro, Avatare, Coach-Auffüllung, Export ---------- */
+
+test("4.19 Free/Pro: nur Luke Littler ist als Pro-Bot frei, die übrigen Profis brauchen Pro", function () {
+  eq(L.PRO_FREIER_BOT, "Luke Littler");
+  eq(L.proBots().length, 12);
+  eq(L.proBots().filter(function (b) { return b.name === L.PRO_FREIER_BOT; }).length, 1);
+  eq(L.botGesperrt("Luke Littler", false), false);
+  eq(L.botGesperrt("Luke Humphries", false), true);
+  eq(L.botGesperrt("Luke Humphries", true), false);
+  eq(L.botGesperrt("Milo Mücke", false), false);
+  eq(L.botReihe().every(function (b) { return L.botGesperrt(b.name, false) === false; }), true);
+});
+
+test("4.19 Avatare: jeder Bot und der Coach hat eine eigene lokale SVG-Datei", function () {
+  const fs = require("fs");
+  const path = require("path");
+  const ordner = path.join(__dirname, "web/avatars");
+  const dateien = fs.readdirSync(ordner).filter(function (f) { return f.endsWith(".svg"); });
+  L.setzeEigeneBots([{ id: "e1", name: "Mein Bot", avg: 60 }]);
+  const namen = L.botReihe().map(function (b) { return b.name; }).concat(L.proBots().map(function (b) { return b.name; })).concat(["Bot Leicht", "Bot Mittel", "Bot Stark", "Mein Bot"]);
+  const pfade = namen.map(function (n) { return L.botAvatar(n); });
+  pfade.forEach(function (p, i) {
+    assert.ok(p.indexOf("avatars/") === 0, "Avatar-Pfad lokal: " + namen[i] + " → " + p);
+    const datei = path.join(__dirname, "web", p);
+    assert.ok(fs.existsSync(datei), "Avatar-Datei fehlt: " + p);
+    const svg = fs.readFileSync(datei, "utf8");
+    assert.ok(svg.indexOf("<svg") >= 0 && svg.indexOf("</svg>") > 0, "gültiges SVG: " + p);
+    const ohneNs = svg.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, "");
+    assert.strictEqual(/https?:\/\//.test(ohneNs), false, "keine externen Links: " + p);
+    assert.strictEqual(/<script|<image|xlink:href|href=/i.test(svg), false, "kein Script oder eingebettetes Bild: " + p);
+  });
+  eq(new Set(pfade).size, namen.length, "jeder Bot hat eine eigene Figur");
+  eq(L.coachAvatar(), "avatars/coach.svg");
+  assert.ok(fs.existsSync(path.join(__dirname, "web", L.coachAvatar())));
+  eq(dateien.length, 29);
+  eq(L.botAvatar("Bot Mittel 3"), "avatars/bot-mittel.svg");
+  eq(L.botAvatar("Unbekannt"), "");
+  L.setzeEigeneBots([]);
+});
+
+test("4.19 Eigene Bots: bauen, Grenzen, Normalisieren, ohne Pro gesperrt", function () {
+  L.setzeEigeneBots([]);
+  const r = L.eigeneBotBauen("Mein Trainingsbot", 62.5, []);
+  eq(r.ok, true);
+  eq(r.bot.avg, 62.5);
+  eq(L.eigeneBotBauen("A", 60, []).ok, false);
+  eq(L.eigeneBotBauen("Milo Mücke", 60, []).ok, false);
+  eq(L.eigeneBotBauen("Zu stark", 121, []).ok, false);
+  eq(L.eigeneBotBauen("Zu schwach", 29, []).ok, false);
+  eq(L.eigeneBotBauen("Komma", "60,5", []).bot.avg, 60.5);
+  eq(L.eigeneBotBauen("Luke Littler", 60, []).ok, false);
+  const norm = L.normalisiereEigeneBots([{ name: "Mein Bot", avg: 200 }, { name: "Mein Bot", avg: 40 }, { name: "Zweiter", avg: "x" }, null]);
+  eq(norm.length, 2);
+  eq(norm[0].avg, 120);
+  eq(norm[1].avg, 60);
+  L.setzeEigeneBots(norm);
+  eq(L.istEigenerBot("Mein Bot"), true);
+  eq(L.botInfo("Mein Bot").eigene, true);
+  eq(L.botGesperrt("Mein Bot", false), true);
+  eq(L.botGesperrt("Mein Bot", true), false);
+  eq(L.botAvatar("Mein Bot"), "avatars/eigener-bot.svg");
+  assert.ok(L.eigeneBotDaten(90).elo > L.eigeneBotDaten(50).elo, "höherer Average ist stärker");
+  L.setzeEigeneBots([]);
+  eq(L.istEigenerBot("Mein Bot"), false);
+});
+
+test("4.19 Coach: wöchentliche Auffüllung, voll passiert nichts, Pro umgeht das Limit", function () {
+  const leer = L.normalisiereCoach(null);
+  eq(leer.frei.verbraucht && typeof leer.frei.verbraucht === "object", true);
+  eq(L.coachFreiStand(leer).verfuegbar, 5);
+  eq(L.coachFreiStand(leer).voll, true);
+  const voll = L.coachAuffuellen(leer, "2027-01-01T00:00:00.000Z");
+  eq(voll.aufgefuellt, 0);
+  eq(voll.geaendert, false);
+  eq(L.coachFreiStand(voll.coach).naechste, null);
+  // Alle fünf freien Lektionen verbrauchen
+  let c = leer;
+  L.COACH_FREI_IDS.forEach(function (id) {
+    const r = L.coachVerbrauchen(c, id, "2026-12-01T10:00:00.000Z", false);
+    eq(r.verbraucht, true, "Verbrauch " + id);
+    c = r.coach;
+  });
+  const stand = L.coachFreiStand(c);
+  eq(stand.verfuegbar, 0);
+  eq(stand.naechste, "2026-12-08T10:00:00.000Z");
+  // Vor Ablauf passiert nichts
+  eq(L.coachAuffuellen(c, "2026-12-07T10:00:00.000Z").aufgefuellt, 0);
+  // Genau eine Woche später kommt genau eine Lektion zurück
+  const r1 = L.coachAuffuellen(c, "2026-12-08T10:00:00.000Z");
+  eq(r1.aufgefuellt, 1);
+  eq(r1.lektionId, "g-stand");
+  eq(r1.coach.frei.letzteAuffuellung, "2026-12-08T10:00:00.000Z");
+  const s1 = L.coachFreiStand(r1.coach);
+  eq(s1.verfuegbar, 1);
+  eq(s1.naechste, "2026-12-15T10:00:00.000Z");
+  // Auch nach drei Wochen kommt pro Aufruf nur eine Lektion
+  const r2 = L.coachAuffuellen(r1.coach, "2026-12-29T10:00:00.000Z");
+  eq(r2.aufgefuellt, 1);
+  eq(L.coachFreiStand(r2.coach).verfuegbar, 2);
+  // Pro verbraucht keine Lektion
+  eq(L.coachVerbrauchen(leer, "g-stand", "2026-12-01T10:00:00.000Z", true).verbraucht, false);
+  // Offen/gesperrt: verbrauchte freie gesperrt, Pro öffnet auch Verbrauchtes und Pro-Lektionen
+  const l = L.COACH_LEKTIONEN.find(function (x) { return x.id === "g-stand"; });
+  const proL = L.COACH_LEKTIONEN.find(function (x) { return x.pro; });
+  const c1 = L.coachVerbrauchen(leer, "g-stand", "2026-12-01T10:00:00.000Z", false).coach;
+  eq(L.coachLektionOffen(l, false, c1), false);
+  eq(L.coachLektionOffen(l, true, c1), true);
+  eq(L.coachLektionOffen(l, false, leer), true);
+  eq(L.coachLektionOffen(proL, false, leer), false);
+  eq(L.coachLektionOffen(proL, true, leer), true);
+});
+
+test("4.19 Du gegen Littler, CSV- und PDF-Export", function () {
+  const basis = require("./designs/_daten.json").basis;
+  const v = L.duGegenLittler(basis.verlauf, "Anna");
+  eq(v.gegner, "Luke Littler");
+  eq(v.verfuegbar, true);
+  eq(v.werte.length, 4);
+  eq(v.werte[0].key, "average");
+  eq(v.werte[0].littler, 101.04);
+  eq(v.werte[1].littler, 43.9);
+  eq(v.werte[2].littler, 0.445);
+  assert.ok(v.werte[0].du > 0, "eigener Average im Vergleich");
+  const leer = L.duGegenLittler(basis.verlauf, "Niemand");
+  eq(leer.verfuegbar, false);
+  eq(leer.werte[0].du, null);
+  const csv = L.exportCsv(basis.verlauf, { spieler: "Anna" });
+  eq(csv.charCodeAt(0), 0xFEFF);
+  assert.ok(csv.indexOf("Datum;Modus;Spieler;Gegner;Ergebnis;Legs;3-Dart-Average;Checkout-Quote;180er") >= 0);
+  assert.ok(csv.indexOf(";Anna;") >= 0);
+  eq(csv.indexOf(";Milo Mücke;"), -1);
+  eq(csv.split("\r\n").length > 3, true);
+  const alle = L.exportCsv(basis.verlauf, {});
+  assert.ok(alle.indexOf(";Anna;") >= 0, "ohne Filter ist Anna dabei");
+  assert.ok(alle.split("\r\n").length >= csv.split("\r\n").length, "ohne Filter sind mindestens so viele Zeilen dabei");
+  eq(alle.indexOf(";Milo Mücke;"), -1, "Bots stehen nicht als Spieler in der CSV");
+  const pdf = L.exportPdf(basis.verlauf, { spieler: "Anna" });
+  eq(pdf.indexOf("%PDF-1.4"), 0);
+  assert.ok(pdf.indexOf("%%EOF") > 0);
+  eq(/[^\x00-\x7F]/.test(pdf), false, "PDF ist reines ASCII");
+  assert.ok(pdf.indexOf("Anna") >= 0);
+  assert.ok(pdf.indexOf("Checkout-Quote") >= 0);
+  const m = /startxref\n(\d+)/.exec(pdf);
+  eq(pdf.slice(Number(m[1]), Number(m[1]) + 4), "xref");
+  const pdf2 = L.exportPdf([], { spieler: "Jörg (Test)\\Weg" });
+  eq(/[^\x00-\x7F]/.test(pdf2), false);
+  assert.ok(pdf2.indexOf("Joerg \\(Test\\)\\\\Weg") >= 0, "Sonderzeichen escaped");
+});
+
+test("4.19 Wrapped Pro: Monats-Chart und Littler-Vergleich nur mit Pro", function () {
+  const basis = require("./designs/_daten.json").basis;
+  const r = L.jahresrueckblick(basis.verlauf, basis.aktivitaet, 2026);
+  eq(Array.isArray(r.monate), true);
+  eq(r.monate.length, 12);
+  eq(r.monate[10].name, "November");
+  const frei = L.wrappedFolien(r, "de");
+  eq(frei.every(function (f) { return f.key !== "chart" && f.key !== "vergleich"; }), true);
+  assert.ok(frei.length <= 9);
+  const opt = { pro: true, vergleich: L.duGegenLittler(basis.verlauf, "Anna") };
+  const pro = L.wrappedFolien(r, "de", opt);
+  const keys = pro.map(function (f) { return f.key; });
+  assert.ok(keys.indexOf("chart") >= 0);
+  assert.ok(keys.indexOf("vergleich") >= 0);
+  assert.ok(pro.length <= 12);
+  const chart = pro.find(function (f) { return f.key === "chart"; });
+  assert.ok(chart.chart.length >= 1);
+  eq(chart.chart.every(function (m) { return m.spiele > 0 || m.average != null; }), true);
+  eq(pro.find(function (f) { return f.key === "vergleich"; }).vergleich.length, 4);
+  eq(L.wrappedFolien(r, "en", opt).find(function (f) { return f.key === "vergleich"; }).label, "YOU VS LITTLER");
+  eq(L.wrappedFolien(r, "de", { pro: false, vergleich: opt.vergleich }).every(function (f) { return f.key !== "chart" && f.key !== "vergleich"; }), true);
+});
+
+/* ---------- Runde 4.21: Weiterspielen nach dem Spielgewinn ---------- */
+
+test("Weiterspielen: nächster Leg mit Startscore, Legs, Statistik und Average über alle Legs", function () {
+  let spiel = L.neuesSpiel({ modus: "x01", spieler: ["Anna", "Ben"], start: 60, doubleOut: true, legs: 2 });
+  // Leg 1: Anna checkt mit 2 Darts (60 -> 0), Leg 2 beginnt Ben
+  spiel = L.wurf(spiel, { segment: 20, mult: 1 }).spiel;
+  spiel = L.wurf(spiel, { segment: 20, mult: 2 }).spiel;
+  eq(spiel.leg, 2);
+  eq(spiel.sieger, null);
+  eq(spiel.aktiv, 1);
+  // Leg 2: Ben checkt mit 2 Darts, Leg 3 beginnt Anna
+  spiel = L.wurf(spiel, { segment: 20, mult: 1 }).spiel;
+  spiel = L.wurf(spiel, { segment: 20, mult: 2 }).spiel;
+  eq(spiel.leg, 3);
+  eq(spiel.aktiv, 0);
+  // Leg 3: Anna gewinnt das Spiel 2:1
+  spiel = L.wurf(spiel, { segment: 20, mult: 1 }).spiel;
+  spiel = L.wurf(spiel, { segment: 20, mult: 2 }).spiel;
+  eq(spiel.sieger, 0);
+  eq(spiel.spieler[0].legs, 2);
+  eq(spiel.einstellungen.legs, 2);
+  eq(spiel.spieler[0].stats.darts, 4);
+  eq(spiel.spieler[0].stats.punkte, 120);
+  eq(spiel.spieler[0].stats.checkouts, 2);
+  const vorher = L.klon(spiel);
+  const neu = L.weiterSpielen(spiel);
+  // Das Ausgangsspiel bleibt unverändert
+  eq(spiel.sieger, 0);
+  eq(spiel.leg, 3);
+  // Nächster Leg: gleiche Spieler und Einstellungen, Ziel wächst auf 3
+  eq(neu.sieger, null);
+  eq(neu.beendet, null);
+  eq(neu.leg, 4);
+  eq(neu.einstellungen.legs, 3);
+  eq(neu.legsBasis, 2);
+  eq(neu.modus, "x01");
+  eq(neu.einstellungen.start, 60);
+  eq(neu.einstellungen.doubleOut, true);
+  eq(neu.spieler.length, 2);
+  eq(neu.spieler[0].name, "Anna");
+  eq(neu.spieler[1].name, "Ben");
+  // Restscore zurück auf Start, Starter ist der Spieler nach dem Gewinner
+  eq(neu.spieler[0].punkte, 60);
+  eq(neu.spieler[1].punkte, 60);
+  eq(neu.aktiv, 1);
+  eq(neu.aufnahmeStart.punkte, 60);
+  eq(neu.spieler[0].legs, 2);
+  eq(neu.spieler[1].legs, 1);
+  eq(neu.hinweis.art, "leg");
+  eq(neu.hinweis.gewinner, 0);
+  eq(neu.hinweis.leg, 3);
+  eq(neu.aufnahme.length, 0);
+  // Statistik und Average laufen über alle Legs weiter, Leg-Verlauf bekommt den neuen Leg
+  eq(neu.spieler[0].stats.darts, 4);
+  eq(neu.spieler[0].stats.punkte, 120);
+  eq(neu.spieler[0].stats.checkouts, 2);
+  eq(neu.spieler[1].stats.darts, 2);
+  eq(neu.spieler[1].stats.punkte, 60);
+  eq(neu.legVerlauf.length, 3);
+  eq(neu.legVerlauf[2].gewinner, "Anna");
+  eq(neu.legVerlauf[2].spieler[0].darts, 2);
+  eq(neu.legBasis[0].darts, 4);
+  // Leg 4: Ben gleicht aus, Leg 5: Anna gewinnt das Spiel bei Ziel 3
+  let s = L.wurf(neu, { segment: 20, mult: 1 }).spiel;
+  s = L.wurf(s, { segment: 20, mult: 2 }).spiel;
+  eq(s.sieger, null);
+  eq(s.leg, 5);
+  eq(s.aktiv, 0);
+  eq(s.spieler[0].legs, 2);
+  eq(s.spieler[1].legs, 2);
+  s = L.wurf(s, { segment: 20, mult: 1 }).spiel;
+  s = L.wurf(s, { segment: 20, mult: 2 }).spiel;
+  eq(s.sieger, 0);
+  eq(s.spieler[0].legs, 3);
+  eq(s.spieler[1].legs, 2);
+  eq(s.spieler[0].stats.darts, 6);
+  eq(s.spieler[0].stats.punkte, 180);
+  eq(s.spieler[0].stats.checkouts, 3);
+  eq(s.spieler[1].stats.darts, 4);
+  eq(s.spieler[1].stats.punkte, 120);
+  eq(s.legVerlauf.length, 5);
+  eq(s.einstellungen.legs, 3);
+  eq(s.legsBasis, 2);
+  eq(vorher.sieger, 0);
+  eq(vorher.leg, 3);
+});
+
+test("Weiterspielen: Teams, Handicap und Rückstand behalten Startwerte und Rotation", function () {
+  // Teams: 4 Spieler, Team A gewinnt Leg 1, weiter geht es mit Team B
+  let team = L.neuesSpiel({ modus: "x01-teams", spieler: ["A1", "B1", "A2", "B2"], start: 40, doubleOut: true, legs: 1 });
+  team = L.wurf(team, { segment: 20, mult: 2 }).spiel;
+  eq(team.sieger, 0);
+  eq(team.spieler[0].legs, 1);
+  team = L.weiterSpielen(team);
+  eq(team.sieger, null);
+  eq(team.leg, 2);
+  eq(team.einstellungen.legs, 2);
+  eq(team.einstellungen.start, 40);
+  eq(team.aktiv, 1);
+  [0, 1, 2, 3].forEach(function (i) { eq(team.spieler[i].punkte, 40, "Team-Spieler " + i); });
+  eq(team.spieler[0].legs, 1);
+  team = L.wurf(team, { segment: 20, mult: 2 }).spiel;
+  eq(team.sieger, null);
+  eq(team.leg, 3);
+  eq(team.aktiv, 2);
+  eq(team.spieler[1].legs, 1);
+  team = L.wurf(team, { segment: 20, mult: 2 }).spiel;
+  eq(team.sieger, 2);
+  eq(team.spieler[0].legs, 1);
+  eq(team.spieler[2].legs, 1);
+  eq(team.legsBasis, 1);
+  team = L.weiterSpielen(team);
+  eq(team.einstellungen.legs, 3);
+  eq(team.legsBasis, 1);
+  eq(team.leg, 4);
+  eq(team.aktiv, 3);
+  eq(team.spieler[0].legs, 1);
+  eq(team.spieler[1].legs, 1);
+  eq(team.spieler[2].legs, 1);
+  // Handicap: Anna startet mit 40 statt 501, nach dem Gewinn steht sie wieder auf 40
+  let hc = L.neuesSpiel({ modus: "x01", spieler: [{ name: "Anna", handicapStart: 40 }, { name: "Ben" }], start: 501, doubleOut: true, legs: 1 });
+  eq(hc.spieler[0].punkte, 40);
+  hc = L.wurf(hc, { segment: 20, mult: 2 }).spiel;
+  eq(hc.sieger, 0);
+  hc = L.weiterSpielen(hc);
+  eq(hc.sieger, null);
+  eq(hc.leg, 2);
+  eq(hc.einstellungen.legs, 2);
+  eq(hc.aktiv, 1);
+  eq(hc.spieler[0].punkte, 40);
+  eq(hc.spieler[1].punkte, 501);
+  eq(hc.spieler[0].handicapStart, 40);
+  eq(hc.aufnahmeStart.punkte, 501);
+});
+
+test("Weiterspielen: Cricket startet ohne Marks und Punkte in den nächsten Leg", function () {
+  let spiel = L.neuesSpiel({ modus: "cricket", spieler: ["Anna", "Ben"], legs: 1 });
+  ["15", "16", "17", "18", "19", "20"].forEach(function (k) { spiel.spieler[0].marks[k] = 3; });
+  spiel.spieler[0].marks["25"] = 2;
+  spiel.spieler[0].punkte = 40;
+  spiel = L.wurf(spiel, { segment: 25, mult: 1 }).spiel;
+  eq(spiel.sieger, 0);
+  eq(spiel.spieler[0].legs, 1);
+  const weiter = L.weiterSpielen(spiel);
+  eq(weiter.sieger, null);
+  eq(weiter.leg, 2);
+  eq(weiter.einstellungen.legs, 2);
+  eq(weiter.aktiv, 1);
+  eq(weiter.spieler[0].legs, 1);
+  eq(weiter.spieler[0].punkte, 0);
+  eq(weiter.spieler[0].marks["20"], 0);
+  eq(weiter.spieler[0].marks["25"], 0);
+  eq(weiter.spieler[1].marks["20"], 0);
+  eq(weiter.spieler[0].stats.darts, 1);
+  eq(weiter.aufnahme.length, 0);
+});
+
+test("Weiterspielen: ohne Spielgewinn keine Änderung, Best of 5 wächst auf Ziel 4", function () {
+  const frisch = L.neuesSpiel({ modus: "x01", spieler: ["Anna", "Ben"], start: 501, legs: 3 });
+  eq(L.weiterSpielen(frisch), frisch);
+  let spiel = L.neuesSpiel({ modus: "x01", spieler: ["Anna", "Ben"], start: 40, doubleOut: true, legs: 3 });
+  for (let i = 0; i < 5; i++) {
+    spiel = L.wurf(spiel, { segment: 20, mult: 2 }).spiel;
+    if (i < 4) eq(spiel.sieger, null, "Leg " + (i + 1));
+  }
+  eq(spiel.sieger, 0);
+  eq(spiel.spieler[0].legs, 3);
+  eq(spiel.spieler[1].legs, 2);
+  eq(spiel.einstellungen.legs, 3);
+  const neu = L.weiterSpielen(spiel);
+  eq(neu.einstellungen.legs, 4);
+  eq(neu.legsBasis, 3);
+  eq(neu.leg, 6);
+  eq(neu.aktiv, 1);
+  eq(neu.spieler[0].punkte, 40);
+  eq(neu.spieler[1].punkte, 40);
+  eq(neu.spieler[0].legs, 3);
+  eq(neu.spieler[1].legs, 2);
+  eq(neu.spieler[0].stats.darts, 3);
+  eq(neu.spieler[1].stats.darts, 2);
+  // Bei Ziel 4: Ben gewinnt Leg 6, Anna gewinnt Leg 7 und damit das Spiel
+  let s = L.wurf(neu, { segment: 20, mult: 2 }).spiel;
+  eq(s.sieger, null);
+  eq(s.leg, 7);
+  eq(s.spieler[1].legs, 3);
+  s = L.wurf(s, { segment: 20, mult: 2 }).spiel;
+  eq(s.sieger, 0);
+  eq(s.spieler[0].legs, 4);
+  eq(s.spieler[0].stats.darts, 4);
+  eq(s.spieler[0].stats.punkte, 160);
+  eq(s.legVerlauf.length, 7);
+});
+
+/* ---------- Runde 4.22: Wurf-Analyse ---------- */
+
+/* Baut Pose-Frames (33 Punkte, normiert) aus einem Pixelpfad des rechten Handgelenks.
+   Bild 640x480, 25 fps. opt.sicht = Sichtbarkeit der Messpunkte, opt.beugung = 0 gerade, 0.6 stark gebeugt. */
+function wurfTestFrames(pfad, opt) {
+  const o = opt || {};
+  const B = 640, H = 480;
+  const vis = o.sicht == null ? 0.95 : o.sicht;
+  const beugung = o.beugung || 0;
+  const messPunkte = [0, 11, 12, 14, 16];
+  const basis = [];
+  for (let i = 0; i < 33; i++) basis.push([300, 300]);
+  basis[0] = [290, 140];
+  basis[11] = [250, 200]; basis[12] = [330, 200];
+  basis[23] = [260, 300]; basis[24] = [320, 300];
+  basis[25] = [265, 400]; basis[26] = [315, 400];
+  basis[27] = [265, 465]; basis[28] = [315, 465];
+  basis[13] = [235, 265]; basis[15] = [225, 330];
+  return pfad.map(function (p, k) {
+    const sx = basis[12][0], sy = basis[12][1];
+    const dx = p[0] - sx, dy = p[1] - sy;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    const b = beugung * len * 0.5;
+    const punkte = basis.map(function (q, i) {
+      const v = (o.alle || messPunkte.indexOf(i) >= 0) ? vis : 0.95;
+      return [q[0] / B, q[1] / H, v];
+    });
+    punkte[14] = [(sx + dx * 0.5 + nx * b) / B, (sy + dy * 0.5 + ny * b) / H, vis];
+    punkte[16] = [p[0] / B, p[1] / H, vis];
+    return { t: k * 40, punkte: punkte };
+  });
+}
+
+/* Sauberer Wurf: Ausholen unten, ein Zug nach oben bis ueber Augenhöhe, Nachschwingen nach vorn. */
+const WURF_GUT = [[350, 420], [385, 450], [400, 430], [408, 390], [402, 330], [390, 270], [378, 210], [370, 150], [382, 105], [405, 130], [432, 168], [455, 212], [478, 255], [492, 295]];
+/* Schlechter Wurf: Wellen im Pfad, nur bis unter die Schulter, gebeugter Ellbogen, kaum Nachschwingen. */
+const WURF_SCHLECHT = [[350, 420], [385, 450], [460, 430], [480, 410], [440, 390], [380, 370], [350, 350], [380, 330], [440, 310], [480, 290], [440, 270], [380, 250], [390, 230], [388, 242], [386, 254]];
+const WURF_OPTS = { breite: 640, hoehe: 480 };
+
+test("Wurf-Analyse: sauberer Wurf wird erkannt", function () {
+  const r = L.wurfAuswerten(wurfTestFrames(WURF_GUT), WURF_OPTS);
+  eq(r.ok, true, "ok");
+  eq(r.grund, "");
+  eq(r.sicher, true, "sicher");
+  eq(r.wurfhand, "rechts");
+  assert.ok(r.sichtbarkeit > 0.9, "Sichtbarkeit " + r.sichtbarkeit);
+  eq(r.knicke, 0);
+  eq(r.gleichmaessig, 1);
+  eq(r.releaseHoehe, "ueberAuge");
+  assert.ok(r.ellbogen > 170, "Ellbogen " + r.ellbogen);
+  assert.ok(r.laengeSb > 3, "Pfadlänge " + r.laengeSb);
+  assert.ok(r.umweg < 1.1, "Umweg " + r.umweg);
+  assert.ok(r.tempoAnteil >= 0.65, "Tempoanteil " + r.tempoAnteil);
+  assert.ok(r.nachschwingen > 0.5, "Nachschwingen " + r.nachschwingen);
+  eq(r.releaseT, 320);
+  eq(r.dauerMs, 280);
+  assert.ok(r.pfad.length >= 8 && r.skelett.length === 33, "Pfad und Skelett");
+  assert.ok(r.tipps.length >= 4, "Tipps " + r.tipps.length);
+  const gleich = r.tipps.filter(function (x) { return x.bereich === "gleichmaessig"; })[0];
+  eq(gleich.gut, true);
+  eq(r.tipps.filter(function (x) { return !x.gut; }).length, 0, "keine Warnung beim sauberen Wurf");
+});
+
+test("Wurf-Analyse: Zickzack, gebeugter Arm, tiefer Release und fehlendes Nachschwingen geben Tipps", function () {
+  const r = L.wurfAuswerten(wurfTestFrames(WURF_SCHLECHT, { beugung: 0.6 }), WURF_OPTS);
+  eq(r.ok, true);
+  eq(r.sicher, true);
+  assert.ok(r.knicke >= 3, "Knicke " + r.knicke);
+  assert.ok(r.gleichmaessig < 0.6, "Gleichmäßigkeit " + r.gleichmaessig);
+  eq(r.releaseHoehe, "unterSchulter");
+  assert.ok(r.ellbogen < 140, "Ellbogen " + r.ellbogen);
+  function note(bereich) {
+    return r.tipps.filter(function (x) { return x.bereich === bereich && !x.gut; })[0];
+  }
+  assert.ok(note("gleichmaessig"), "Tipp Gleichmäßigkeit");
+  assert.ok(note("handgelenk"), "Tipp Handgelenk");
+  assert.ok(note("arm"), "Tipp Armhaltung");
+  assert.ok(note("vorne"), "Tipp Nach vorne");
+  assert.ok(note("gleichmaessig").de.indexOf("Richtungswechsel") >= 0);
+  assert.ok(note("arm").de.indexOf("gebeugt") >= 0);
+  assert.ok(note("vorne").de.indexOf("Nach dem Release") >= 0);
+  assert.ok(r.tipps.some(function (x) { return x.bereich === "handgelenk" && !x.gut && x.de.indexOf("unter die Schulter") >= 0; }), "Release unter Schulter");
+  assert.ok(r.tipps.some(function (x) { return x.bereich === "handgelenk" && !x.gut && x.de.indexOf("wieder langsamer") >= 0; }), "Tempo vor Release");
+});
+
+test("Wurf-Analyse: unsichere Sichtbarkeit wird ehrlich gemeldet", function () {
+  const r = L.wurfAuswerten(wurfTestFrames(WURF_GUT, { sicht: 0.36 }), WURF_OPTS);
+  eq(r.ok, true);
+  eq(r.sicher, false);
+  assert.ok(r.sichtbarkeit < 0.75, "Sichtbarkeit " + r.sichtbarkeit);
+  const hinweis = r.tipps.filter(function (x) { return x.bereich === "hinweis"; })[0];
+  assert.ok(hinweis, "Unsicherheits-Hinweis fehlt");
+  eq(hinweis.gut, false);
+  assert.ok(hinweis.de.indexOf("unsicher") >= 0);
+  assert.ok(hinweis.en.indexOf("uncertain") >= 0);
+});
+
+test("Wurf-Analyse: zu kurz, keine Pose und keine Bewegung werden unterschieden", function () {
+  eq(L.wurfAuswerten([], WURF_OPTS).grund, "zu_kurz");
+  eq(L.wurfAuswerten(wurfTestFrames(WURF_GUT).slice(0, 3), WURF_OPTS).grund, "zu_kurz");
+  const blind = L.wurfAuswerten(wurfTestFrames(WURF_GUT, { sicht: 0.2, alle: true }), WURF_OPTS);
+  eq(blind.ok, false);
+  eq(blind.grund, "keine_pose");
+  const ruhig = [];
+  for (let i = 0; i < 12; i++) ruhig.push([350, 420]);
+  const still = L.wurfAuswerten(wurfTestFrames(ruhig), WURF_OPTS);
+  eq(still.ok, false);
+  eq(still.grund, "keine_bewegung");
+});
+
+test("Wurf-Analyse: Vergleich findet Unterschiede und bestätigt gleiche Würfe", function () {
+  const gut = L.wurfAuswerten(wurfTestFrames(WURF_GUT), WURF_OPTS);
+  const schlecht = L.wurfAuswerten(wurfTestFrames(WURF_SCHLECHT, { beugung: 0.6 }), WURF_OPTS);
+  const v = L.wurfVergleichen(schlecht, gut);
+  eq(v.ok, true);
+  assert.ok(v.tipps.length >= 4, "Vergleichstipps " + v.tipps.length);
+  assert.ok(v.abstandSb > 0.5, "Abstand " + v.abstandSb);
+  assert.ok(v.tipps.filter(function (x) { return !x.gut; }).length >= 3, "mehrere Unterschiede");
+  assert.ok(v.tipps.filter(function (x) { return x.bereich === "gleichmaessig" && !x.gut; }).length === 1, "Richtungswechsel");
+  assert.ok(v.tipps.filter(function (x) { return x.bereich === "arm" && !x.gut; }).length === 1, "Armhaltung");
+  const lage = v.tipps.filter(function (x) { return x.bereich === "vorne" && x.de.indexOf("tiefer") >= 0; })[0];
+  const sb = (gut.schulterBreite + schlecht.schulterBreite) / 2;
+  const dy = (gut.releaseBild[1] - schlecht.releaseBild[1]) / sb;
+  const erwartet = Math.abs(dy).toFixed(1).replace(".", ",") + " Schulterbreiten tiefer";
+  assert.ok(lage, "Release-Lage im Vergleich fehlt");
+  assert.ok(dy < -0.2 && lage.de.indexOf(erwartet) >= 0, "Release-Lage im Vergleich: " + erwartet + " in " + lage.de);
+  assert.ok(lage.de.indexOf("Achte auf denselben Stand") >= 0, "Stand-Hinweis");
+  const gleich = L.wurfVergleichen(gut, gut);
+  eq(gleich.ok, true);
+  eq(gleich.abstandSb, 0);
+  eq(gleich.tipps.filter(function (x) { return !x.gut; }).length, 0, "gleiche Würfe ohne Warnung");
+  eq(L.wurfVergleichen(schlecht, null).ok, false);
+  eq(L.wurfVergleichen(schlecht, null).tipps.length, 0);
+});
+
+test("Wurf-Analyse: bester Wurf ist der gleichmäßigste", function () {
+  const wuerfe = [
+    { ok: true, gleichmaessig: 0.5 },
+    { ok: false, gleichmaessig: 1 },
+    { ok: true, gleichmaessig: 0.9 },
+    { ok: true, gleichmaessig: 0.7 }
+  ];
+  eq(L.wurfBester(wuerfe), 2);
+  eq(L.wurfBester([]), -1);
+  eq(L.wurfBester([{ ok: true, gleichmaessig: 0.25 }, { ok: true, gleichmaessig: 0.75 }]), 1);
+});
+
+test("Wurf-Analyse: alle Tipps auf Deutsch und Englisch, ohne erfundene Werte", function () {
+  const gut = L.wurfAuswerten(wurfTestFrames(WURF_GUT), WURF_OPTS);
+  const schlecht = L.wurfAuswerten(wurfTestFrames(WURF_SCHLECHT, { beugung: 0.6 }), WURF_OPTS);
+  const unsicher = L.wurfAuswerten(wurfTestFrames(WURF_GUT, { sicht: 0.36 }), WURF_OPTS);
+  const alle = gut.tipps.concat(schlecht.tipps, unsicher.tipps, L.wurfVergleichen(schlecht, gut).tipps);
+  assert.ok(alle.length >= 12, "Tippmenge " + alle.length);
+  alle.forEach(function (x) {
+    assert.ok(x.de && x.de.length > 20, "DE fehlt: " + JSON.stringify(x));
+    assert.ok(x.en && x.en.length > 20, "EN fehlt: " + JSON.stringify(x));
+    assert.ok(x.de !== x.en, "DE und EN identisch");
+    assert.ok(!/(Handgelenk|Schulter|Pfad|Wurf|gleichm|Richtungswechsel|Nachschwing)/.test(x.en), "Deutsch im EN-Tipp: " + x.en);
+    assert.ok(!/\b(the|and|your)\b/.test(x.de), "Englisch im DE-Tipp: " + x.de);
+    assert.ok(!/—/.test(x.de + x.en), "Gedankenstrich im Tipp");
+  });
+  assert.ok(gut.tipps.some(function (x) { return x.bereich === "handgelenk" && x.gut && x.de.indexOf("Schulterbreiten pro Sekunde") >= 0; }), "Tempo-Tipp mit Schulterbreiten");
+  assert.ok(gut.tipps.some(function (x) { return x.bereich === "vorne" && x.gut && x.de.indexOf("Schulterbreiten") >= 0; }), "Nachschwing-Tipp mit Schulterbreiten");
+});
+
+/* ---------- Runde 4.23: Rollende Ziffern (Odometer) ---------- */
+test("Runde 4.23: Ziffern-Zerlegung rollt nur geänderte Ziffern in passender Richtung", function () {
+  assert.equal(typeof L.rollZerlegen, "function");
+  assert.ok(L.ROLL_DAUER_MS >= 300 && L.ROLL_DAUER_MS <= 450, "Roll-Dauer 300-450 ms: " + L.ROLL_DAUER_MS);
+  // 501 -> 441: Hunderter und Zehner rollen, Einer bleibt stehen
+  let r = L.rollZerlegen(501, 441);
+  assert.equal(r.richtung, "runter");
+  assert.equal(r.alt, "501");
+  assert.equal(r.neu, "441");
+  assert.deepEqual(r.ziffern, [
+    { alt: "5", neu: "4", rollt: true },
+    { alt: "0", neu: "4", rollt: true },
+    { alt: "1", neu: "1", rollt: false }
+  ]);
+  // 180 -> 140: nur die mittlere Ziffer rollt
+  r = L.rollZerlegen("180", "140");
+  assert.equal(r.richtung, "runter");
+  assert.deepEqual(r.ziffern.map(function (z) { return z.rollt; }), [false, true, false]);
+  // 40 -> 100: neue führende Ziffer kommt dazu, Richtung hoch
+  r = L.rollZerlegen(40, 100);
+  assert.equal(r.richtung, "hoch");
+  assert.deepEqual(r.ziffern, [
+    { alt: null, neu: "1", rollt: true },
+    { alt: "4", neu: "0", rollt: true },
+    { alt: "0", neu: "0", rollt: false }
+  ]);
+  // 100 -> 99: Ziffer wird weniger, rechtsbündig; die alte Hunderterstelle rollt weg
+  r = L.rollZerlegen(100, 99);
+  assert.equal(r.richtung, "runter");
+  assert.deepEqual(r.ziffern, [
+    { alt: "1", neu: "", rollt: true },
+    { alt: "0", neu: "9", rollt: true },
+    { alt: "0", neu: "9", rollt: true }
+  ]);
+  // 40 -> 0: die alte Zehnerstelle rollt weg, der Einer bleibt stehen
+  r = L.rollZerlegen(40, 0);
+  assert.equal(r.richtung, "runter");
+  assert.deepEqual(r.ziffern, [
+    { alt: "4", neu: "", rollt: true },
+    { alt: "0", neu: "0", rollt: false }
+  ]);
+  // 0 -> 40: neue Zehnerstelle rollt herein
+  r = L.rollZerlegen("0", "40");
+  assert.equal(r.richtung, "hoch");
+  assert.deepEqual(r.ziffern, [
+    { alt: null, neu: "4", rollt: true },
+    { alt: "0", neu: "0", rollt: false }
+  ]);
+  // Gleiche Zahl, keine Zahl oder kaputte Werte: kein Roll
+  assert.equal(L.rollZerlegen(180, 180), null);
+  assert.equal(L.rollZerlegen("040", "40"), null);
+  assert.equal(L.rollZerlegen(40, "✓"), null);
+  assert.equal(L.rollZerlegen("✕", 40), null);
+  assert.equal(L.rollZerlegen(null, 40), null);
+  assert.equal(L.rollZerlegen(40, ""), null);
+  // Lange Zahlen: nur die letzte Ziffer rollt
+  r = L.rollZerlegen(123456789, 123456780);
+  assert.equal(r.richtung, "runter");
+  assert.equal(r.ziffern.length, 9);
+  assert.deepEqual(r.ziffern.map(function (z) { return z.rollt; }), [false, false, false, false, false, false, false, false, true]);
 });
 
 if (fehler) {

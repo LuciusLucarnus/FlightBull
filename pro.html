@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FlightBull: Kostenlos oder Pro</title>
-  <meta name="description" content="FlightBull ist kostenlos. FlightBull Pro kommt einmalig ohne Abo: 10 Coach-Lektionen, keine Werbung, kein Tracking. Noch nicht kaufbar.">
+  <meta name="description" content="FlightBull bleibt kostenlos. Pro kommt als Abo mit einem Tarif: Profi-Bots, Wurfbild, tiefere Statistik, Coach ohne Limit, eigene Bots, Jahres-Rückblick, Export. In 4.18 lokal testbar, keine Zahlung.">
   <meta name="theme-color" content="#0c0d0f">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="FlightBull">
   <meta property="og:title" content="FlightBull: Kostenlos oder Pro">
-  <meta property="og:description" content="Kostenlos spielen. Pro kommt einmalig ohne Abo. Noch nicht kaufbar.">
+  <meta property="og:description" content="Kostenlos spielen. Pro mit einem Tarif: Profi-Bots, Wurfbild, Coach ohne Limit. In 4.18 lokal testbar, keine Zahlung.">
   <meta property="og:image" content="app/store/feature-grafik.png">
   <meta property="og:image:width" content="1024">
   <meta property="og:image:height" content="500">
@@ -19,8 +19,8 @@
   <link rel="icon" type="image/svg+xml" href="assets/brand/flightbull-app-icon.svg">
   <link rel="preload" href="assets/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="app.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -51,29 +51,112 @@
         <div class="price-card">
           <div class="price-col">
             <h2>Kostenlos</h2>
-            <p class="price-state">Jetzt spielbar</p>
-            <p class="price-line">Spielen, trainieren, auswerten.</p>
+            <p class="price-state">Für immer</p>
+            <p class="price-line">Spielen. Trainieren. Auswerten.</p>
             <ul class="pro-chips" aria-label="In Kostenlos enthalten">
-              <li>Windows</li>
-              <li>Android</li>
-              <li>Linux</li>
+              <li>Scoring</li>
+              <li>Ein Leg</li>
+              <li>Average</li>
+              <li>Normale Bots</li>
+              <li>Basis-Statistik</li>
+              <li>5 Coach-Lektionen</li>
             </ul>
+            <p class="price-note">Luke Littler als Profi-Bot gratis testen. Beim Coach sind 5 Lektionen frei, jede Woche kommt eine zurück.</p>
+            <div class="price-actions">
+              <a class="button button--dark" href="app/FlightBull.apk" download>APK holen</a>
+            </div>
           </div>
 
           <div class="price-col price-col--pro">
             <div class="price-head">
               <h2>FlightBull Pro</h2>
-              <span class="tag">Noch nicht kaufbar</span>
+              <span class="tag">Ein Tarif</span>
             </div>
-            <p class="price-line">Einmalig. Kein Abo.</p>
+            <p class="price-state">Abo</p>
+            <p class="price-line">Mehr Tiefe. Alle Extras.</p>
             <ul class="pro-chips" aria-label="In Pro enthalten">
-              <li>10 Coach-Lektionen</li>
-              <li>Keine Werbung</li>
-              <li>Kein Tracking</li>
+              <li>12 Profi-Bots</li>
+              <li>Wurfbild</li>
+              <li>Tiefere Statistik</li>
+              <li>Coach ohne Limit</li>
+              <li>Eigene Bots</li>
+              <li>Jahres-Rückblick</li>
+              <li>Export &amp; H2H</li>
             </ul>
-            <p class="price-note">In 4.17 lokales Testkennzeichen. Keine Bezahlung, kein Preis.</p>
+            <p class="price-note">Ein Abo, ein Tarif. Preis folgt zum Store-Start. In 4.18 lokal in der App testbar, keine Zahlung, kein Konto.</p>
+            <div class="price-actions">
+              <a class="button" href="download.html">App holen und testen</a>
+            </div>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section class="pro-features" id="pro-features" aria-labelledby="features-title">
+      <div class="shell">
+        <header class="section-top">
+          <h1 id="features-title">Was Pro bringt</h1>
+          <p>Antippen und ansehen.</p>
+        </header>
+
+        <div class="feature-tabs" role="tablist" aria-label="Pro-Features">
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-0" aria-selected="true" aria-controls="feature-panel" tabindex="0" data-feature="0">Profi-Bots</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-1" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="1">Wurfbild</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-2" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="2">Statistik</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-3" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="3">Coach</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-4" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="4">Eigene Bots</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-5" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="5">Rückblick</button>
+          <button class="feature-tab" type="button" role="tab" id="feature-tab-6" aria-selected="false" aria-controls="feature-panel" tabindex="-1" data-feature="6">Export</button>
+        </div>
+
+        <div class="feature-panel" id="feature-panel" role="tabpanel" aria-labelledby="feature-tab-0" tabindex="0">
+          <div class="feature-info">
+            <p class="feature-line" id="feature-line">12 Profis. Echte Stats.</p>
+            <ul class="chip-row" id="feature-chips" aria-label="Details">
+              <li>Luke Littler</li>
+              <li>Luke Humphries</li>
+              <li>Gerwyn Price</li>
+              <li>Michael van Gerwen</li>
+              <li>Gratis-Test</li>
+            </ul>
+            <p class="feature-note" id="feature-note">Luke Littler bleibt für alle spielbar. Die übrigen Profis öffnen sich mit Pro.</p>
+          </div>
+          <figure class="feature-figure">
+            <a class="shot-link" id="feature-link" href="app/store/screenshots/02-bots.png" data-shot="1" aria-label="Screenshot groß öffnen: Bots">
+              <img id="feature-img" src="app/store/screenshots/02-bots.png" width="1080" height="1920" alt="Bot-Liste von FlightBull 4.18: Profi-Bots mit Figuren. Luke Littler trägt das Kennzeichen Gratis-Test, die übrigen Profis ein Pro-Schild." loading="lazy" decoding="async">
+            </a>
+            <figcaption id="feature-cap">Profi-Bots</figcaption>
+          </figure>
+        </div>
+
+        <div class="coach-week" role="group" aria-label="Wöchentliche Coach-Auffüllung">
+          <span class="coach-week-slots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <div class="coach-week-text">
+            <b>Coach: 5 frei. Jede Woche +1.</b>
+            <span>Ist der Vorrat voll, passiert nichts. Eine verbrauchte Lektion kommt nach einer Woche zurück. Mit Pro sind alle 15 Lektionen ohne Limit offen.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="figures" id="figuren" aria-labelledby="figures-title">
+      <div class="shell">
+        <header class="section-top">
+          <h1 id="figures-title">Figuren</h1>
+          <p>Jeder Bot und der Coach.</p>
+        </header>
+        <ul class="figure-row" aria-label="Avatare von Bots und Coach">
+          <li class="figure"><img src="app/web/avatars/coach.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Coach</span><span class="figure-role">Lektionen &amp; Übungen</span></li>
+          <li class="figure"><img src="app/web/avatars/luke-littler.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Luke Littler</span><span class="figure-role">Profi-Bot · Gratis-Test</span></li>
+          <li class="figure"><img src="app/web/avatars/luke-humphries.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Luke Humphries</span><span class="figure-role">Profi-Bot · Pro</span></li>
+          <li class="figure"><img src="app/web/avatars/gian-van-veen.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Gian van Veen</span><span class="figure-role">Profi-Bot · Pro</span></li>
+          <li class="figure"><img src="app/web/avatars/gerwyn-price.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Gerwyn Price</span><span class="figure-role">Profi-Bot · Pro</span></li>
+          <li class="figure"><img src="app/web/avatars/milo-meucke.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Milo Mücke</span><span class="figure-role">Bot</span></li>
+          <li class="figure"><img src="app/web/avatars/ida-eisern.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Ida Eisern</span><span class="figure-role">Bot</span></li>
+          <li class="figure"><img src="app/web/avatars/lena-locker.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Lena Locker</span><span class="figure-role">Bot</span></li>
+          <li class="figure"><img src="app/web/avatars/bot-mittel.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Bot Mittel</span><span class="figure-role">Bot</span></li>
+          <li class="figure"><img src="app/web/avatars/eigener-bot.svg" width="96" height="96" alt="" loading="lazy"><span class="figure-name">Eigen</span><span class="figure-role">Eigener Bot</span></li>
+        </ul>
       </div>
     </section>
   </main>
@@ -94,7 +177,7 @@
       </div>
 
       <div class="footer-meta">
-        <p>Android 4.17 · Windows 4.17 · Linux 4.17 · kein Play Store</p>
+        <p>Android 4.18 · Windows 4.18 · Linux 4.18 · kein Play Store</p>
         <p>Profi-Bots: Näherungswerte, keine Verbindung zu den Spielern.</p>
       </div>
     </div>
@@ -116,7 +199,26 @@
       <a href="pro.html" aria-current="page">Pro</a>
       <a href="download.html">Download</a>
     </nav>
-    <p class="menu-foot">Android 4.17 · Windows 4.17 · Linux 4.17</p>
+    <p class="menu-foot">Android 4.18 · Windows 4.18 · Linux 4.18</p>
+  </dialog>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
+    <div class="lightbox-inner">
+      <header class="lightbox-bar">
+        <h2 class="lightbox-title" id="lightbox-title">Spiel</h2>
+        <div class="lightbox-tools">
+          <p class="lightbox-count" id="lightbox-count">1 / 10</p>
+          <button class="lightbox-close" type="button" data-lightbox-close>Schließen</button>
+        </div>
+      </header>
+      <div class="lightbox-stage">
+        <img class="lightbox-img" id="lightbox-img" src="app/store/screenshots/01-spiel.png" width="1080" height="1920" alt="Spielansicht von FlightBull 4.18: Anna ist am Zug und hat 401, Luke Littler 361.">
+      </div>
+      <footer class="lightbox-foot">
+        <button class="lightbox-nav" type="button" data-lightbox-prev>Zurück</button>
+        <button class="lightbox-nav" type="button" data-lightbox-next>Weiter</button>
+      </footer>
+    </div>
   </dialog>
 </body>
 </html>

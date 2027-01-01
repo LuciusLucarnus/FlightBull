@@ -1,0 +1,19 @@
+FlightBull – lokale Pose-Erkennung für die Wurf-Analyse
+=======================================================
+
+Diese Dateien liegen direkt in der App (web/pose/) und werden nur auf dem
+Gerät ausgeführt. Es gibt keinen Server, keine IP-Adresse, keine Zusatzsoftware
+und keine Kalibrierung. Beim ersten Öffnen der Wurf-Analyse lädt der Browser
+die Dateien vom eigenen App-Server (Desktop/Web) bzw. aus dem App-Paket.
+
+Inhalt und Herkunft
+- vision_bundle.mjs und wasm/*: MediaPipe Tasks Vision 0.10.14
+  (npm-Paket @mediapipe/tasks-vision, https://github.com/google-ai-edge/mediapipe)
+  Lizenz: Apache License 2.0 (siehe LICENSE-APACHE-2.0.txt)
+- pose_landmarker_lite.task: MediaPipe Pose Landmarker (Lite, float16, Version 1)
+  von Google, https://storage.googleapis.com/mediapipe-models/pose_landmarker/
+  pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+  Lizenz: Apache License 2.0 (Modellkarte von MediaPipe)
+
+Die Wurf-Analyse speichert keine Videos und lädt nichts hoch. Die erkannten
+Körperpunkte bleiben nur im Arbeitsspeicher der laufenden Sitzung.

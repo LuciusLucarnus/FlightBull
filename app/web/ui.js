@@ -8,7 +8,7 @@
   const KEY = "dart-abend-v1";
   const KEY_LAUFEND = "dart-abend-laufend-v1";
   const APP_NAME = "FlightBull";
-  const VERSION = "4.17";
+  const VERSION = "4.18";
   const SPIEL_MODI = ["x01", "cricket", "clock", "killer", "elimination", "shanghai", "bobs27", "catch40", "training121", "x01-teams"];
 
   /* ---------- Design: ein einziges Design (FlightBull, Schwarz/Weiß/Rot) ---------- */
@@ -162,6 +162,9 @@
     daily: { ansicht: "liste", stufe: "leicht", darts: [], mult: 1, ergebnis: null },
     geistWahl: "",
     wrapped: null,
+    proSeite: false,
+    proFokus: "",
+    exportInfo: null,
     rekordSpieler: "",
     rekordModus: "",
     neueRekorde: null,
@@ -398,10 +401,8 @@
     daten.aufwaermBerichte = Array.isArray(daten.aufwaermBerichte) ? daten.aufwaermBerichte.slice(0, 10) : [];
     const proRoh = daten.pro && typeof daten.pro === "object" ? daten.pro : {};
     daten.pro = { aktiv: proRoh.aktiv === true, seit: typeof proRoh.seit === "string" ? proRoh.seit : null };
-    const coachRoh = daten.coach && typeof daten.coach === "object" ? daten.coach : {};
-    daten.coach = {
-      erledigt: coachRoh.erledigt && typeof coachRoh.erledigt === "object" && !Array.isArray(coachRoh.erledigt) ? coachRoh.erledigt : {}
-    };
+    daten.coach = L.normalisiereCoach(daten.coach);
+    daten.eigeneBots = L.setzeEigeneBots(daten.eigeneBots);
     daten.trainingsplan = L.normalisiereTrainingsplan(daten.trainingsplan);
     delete daten.wetten;
     daten.daily = L.normalisiereDaily(daten.daily);
@@ -498,28 +499,175 @@
   /* ---------- 4.1: kurze Haptik, Ansichtswechsel, Zahlen-Tick, Tabellen ---------- */
   let fbAnsichtTimer = null;
   const fbWertSnap = { schluessel: "" };
-  const spSpielSnap = { schluessel: "", aktiv: -1 };
-  function spSpielAnimieren(wurzel, laufend) {
-    if (!wurzel || !laufend || !wurzel.querySelector(".spiel.sp-kompakt")) { spSpielSnap.schluessel = ""; spSpielSnap.aktiv = -1; return; }
-    const leiste = wurzel.querySelector(".spiel.sp-kompakt .spieler-leiste, .spiel.sp-kompakt .team-leiste");
-    if (!leiste) return;
+  const spSpielSnap = { schluessel: "", aktiv: -1, vorher: null };
+  const SP_STAPEL_X = 8;
+  const SP_STAPEL_Y = 5;
+
+  // Weiche, kritisch gedämpfte Feder (Apple-Prinzip: damping 1.0, response ~0.4 s) als Keyframes.
+  function spFederZustand(von, nach, s) {
+    return {
+      x: von.x + (nach.x - von.x) * s,
+      y: von.y + (nach.y - von.y) * s,
+      sx: von.sx + (nach.sx - von.sx) * s,
+      sy: von.sy + (nach.sy - von.sy) * s
+    };
+  }
+
+  function spFeder(el, von, nach, opt) {
+    if (!el || typeof el.animate !== "function") return;
+    opt = opt || {};
+    const dauer = opt.dauer || 560;
+    const response = opt.response || 0.4;
+    const w = (2 * Math.PI) / response;
+    const schritte = 24;
+    const frames = [];
+    for (let i = 0; i <= schritte; i++) {
+      const anteil = i / schritte;
+      const t = (dauer / 1000) * anteil;
+      const s = 1 - (1 + w * t) * Math.exp(-w * t);
+      const z = spFederZustand(von, nach, s);
+      const frame = {
+        offset: anteil,
+        transform: "translate(" + z.x.toFixed(2) + "px," + z.y.toFixed(2) + "px) scale(" + z.sx.toFixed(4) + "," + z.sy.toFixed(4) + ")"
+      };
+      if (typeof opt.opacity === "function") frame.opacity = String(Math.max(0, Math.min(1, opt.opacity(s))));
+      frames.push(frame);
+    }
+    try {
+      const anim = el.animate(frames, { duration: dauer, delay: opt.verzoegerung || 0, easing: "linear", fill: "both" });
+      if (anim && anim.finished && anim.finished.then) {
+        anim.finished.then(function () { try { anim.cancel(); } catch (e) {} }, function () {});
+      }
+    } catch (e) {}
+  }
+
+  function spMasse(el) {
+    const r = el.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
+  // Zieht die neue aktive Karte aus dem Stapel nach vorne links; die alte Karte wandert zurück.
+  function spZonenZug(zone, aktiv, neu, wechsel, altDaten) {
+    const aktivEl = zone.querySelector(".spieler-chip.aktiv");
+    const stapel = zone.querySelector(".spieler-stapel");
+    if (!aktivEl || !stapel) return;
+    const oberste = stapel.querySelector(".spieler-chip");
+    const ziel = spMasse(aktivEl);
+    const stapelM = oberste ? spMasse(oberste) : null;
+    if (!ziel.w) return;
+    const altRects = (altDaten && altDaten.rects) || {};
+    const altAktiv = altDaten && altDaten.aktiv != null ? String(altDaten.aktiv) : null;
+    // Nach der Zug-Ende-Anzeige stand die neue Karte schon im alten DOM: dann frisch aus dem Stapel ziehen.
+    const schonAktiv = altAktiv === String(aktiv);
+
+    // 1. Die neue aktive Karte kommt aus dem Stapel (FLIP von der alten Stapelposition).
+    const quelle = schonAktiv ? stapelM : (altRects[String(aktiv)] || stapelM);
+    if (quelle) {
+      const von = { x: quelle.x - ziel.x, y: quelle.y - ziel.y, sx: quelle.w / ziel.w, sy: quelle.h / ziel.h };
+      spFeder(aktivEl, von, { x: 0, y: 0, sx: 1, sy: 1 }, {
+        dauer: neu ? 600 : 560,
+        verzoegerung: neu ? 80 : 0,
+        response: 0.42,
+        opacity: function (s) { return 0.55 + 0.45 * Math.min(1, s * 2.2); }
+      });
+    }
+
+    // 2. Stapelkarten gleiten an ihre neuen Plätze; neue Karten kommen von rechts dazu.
+    const stapelKarten = Array.prototype.slice.call(stapel.querySelectorAll(".spieler-chip[data-spieler]"));
+    stapelKarten.forEach(function (karte, i) {
+      const tiefe = Number(karte.dataset.tiefe) || 0;
+      const basis = { x: -SP_STAPEL_X * tiefe, y: SP_STAPEL_Y * tiefe, sx: 1, sy: 1 };
+      const neuM = spMasse(karte);
+      const layout = { x: neuM.x - basis.x, y: neuM.y - basis.y };
+      const alt = altRects[String(karte.dataset.spieler)];
+      if (schonAktiv) {
+        // Stapel stand schon an seinem Platz, nur die aktive Karte wurde gerade gezogen.
+      } else if (alt) {
+        spFeder(karte, { x: alt.x - layout.x, y: alt.y - layout.y, sx: alt.w / neuM.w, sy: alt.h / neuM.h }, basis, { dauer: 480, response: 0.34 });
+      } else if (neu || wechsel) {
+        spFeder(karte, { x: basis.x + 20, y: basis.y - 2, sx: 0.9, sy: 0.9 }, basis, {
+          dauer: 460, response: 0.34, verzoegerung: 30 + i * 40,
+          opacity: function (s) { return Math.min(1, s * 1.8); }
+        });
+      }
+    });
+
+    // 3. Die alte aktive Karte fliegt als Geist zurück in den Stapel, wenn sie dort nicht mehr sichtbar ist.
+    if (!schonAktiv && altAktiv != null && altDaten.html && !zone.querySelector('.spieler-stapel .spieler-chip[data-spieler="' + altAktiv + '"]')) {
+      const r = altRects[altAktiv];
+      const zielStapel = stapelM ? { x: stapelM.x - 16, y: stapelM.y + 10, w: stapelM.w, h: stapelM.h } : null;
+      if (r && zielStapel) {
+        const huelle = document.createElement("div");
+        huelle.innerHTML = altDaten.html;
+        const geist = huelle.firstElementChild;
+        if (geist) {
+          geist.classList.add("sp-flug");
+          const zug = geist.querySelector(".chip-zug");
+          if (zug) zug.remove();
+          geist.style.cssText = "position:fixed;left:" + r.x + "px;top:" + r.y + "px;width:" + r.w + "px;height:" + r.h + "px;margin:0;z-index:70;pointer-events:none;transform-origin:0 0;";
+          zone.appendChild(geist);
+          spFeder(geist, { x: 0, y: 0, sx: 1, sy: 1 }, { x: zielStapel.x - r.x, y: zielStapel.y - r.y, sx: zielStapel.w / r.w, sy: zielStapel.h / r.h }, {
+            dauer: 520, response: 0.4,
+            opacity: function (s) { return 1 - Math.max(0, (s - 0.55) / 0.45); }
+          });
+          setTimeout(function () { try { geist.remove(); } catch (e) {} }, 720);
+        }
+      }
+    }
+
+    // 4. Der Pfeil deutet den Weg einmal kurz an.
+    const pfeil = zone.querySelector(".sp-pfeil");
+    if (pfeil && typeof pfeil.animate === "function") {
+      try {
+        pfeil.animate([
+          { opacity: 0.2, transform: "translate(3px,-2px)" },
+          { opacity: 0.9, transform: "none" }
+        ], { duration: 380, easing: "cubic-bezier(.22,1,.36,1)" });
+      } catch (e) {}
+    }
+  }
+
+  function spSpielAnimieren(wurzel, laufend, altDaten) {
+    const kompakt = wurzel && laufend ? wurzel.querySelector(".spiel.sp-kompakt") : null;
+    if (!kompakt) { spSpielSnap.schluessel = ""; spSpielSnap.aktiv = -1; spSpielSnap.vorher = null; return; }
+    // Während der Zug-Ende-Anzeige nichts animieren und den Stand nicht einfrieren:
+    // beim Schließen wird die Karte dann sichtbar aus dem Stapel gezogen.
+    if (S.zugende) return;
+    const zone = kompakt.querySelector(".spieler-zone");
+    const team = kompakt.querySelector(".team-leiste");
     const schluessel = String(laufend.id || "") + "|" + String(laufend.leg || 1);
     const aktiv = Number(laufend.aktiv) || 0;
     const neu = schluessel !== spSpielSnap.schluessel;
-    const wechsel = !neu && aktiv !== spSpielSnap.aktiv;
-    const chips = Array.prototype.slice.call(leiste.querySelectorAll(".spieler-chip, .team-karte"));
+    let wechsel = !neu && aktiv !== spSpielSnap.aktiv;
     const ruhig = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (!ruhig && neu) {
-      leiste.classList.add("sp-ein");
-      chips.forEach(function (c, i) { c.style.setProperty("--sp-i", String(i)); });
-    } else if (!ruhig && wechsel) {
-      leiste.classList.add("sp-wechsel");
-      leiste.style.setProperty("--sp-von", aktiv > spSpielSnap.aktiv ? "-18px" : "18px");
+    if (zone) {
+      let alt = altDaten;
+      if (spSpielSnap.aktiv === -1 && spSpielSnap.vorher) {
+        // Die Zug-Ende-Anzeige ist zu: mit den Massen von vor dem Zug nachholen,
+        // damit die alte Karte zurueckwandert und die neue aus dem Stapel kommt.
+        const v = spSpielSnap.vorher;
+        spSpielSnap.vorher = null;
+        if (!neu && v.schluessel === schluessel && v.aktiv !== aktiv) { alt = v; wechsel = true; }
+      } else if (wechsel && spSpielSnap.aktiv >= 0 && altDaten && altDaten.rects) {
+        // Fuer den Fall, dass gleich die Zug-Ende-Anzeige kommt: Stand vor dem Zug merken.
+        spSpielSnap.vorher = { schluessel: schluessel, aktiv: spSpielSnap.aktiv, html: altDaten.html || "", rects: altDaten.rects };
+      } else if (spSpielSnap.aktiv !== -1) {
+        spSpielSnap.vorher = null;
+      }
+      if (!ruhig && (neu || wechsel)) spZonenZug(zone, aktiv, neu, wechsel, alt);
+      spSpielSnap.schluessel = schluessel;
+      spSpielSnap.aktiv = aktiv;
+      return;
     }
-    const aktivChip = leiste.querySelector(".spieler-chip.aktiv, .team-karte.aktiv");
-    if (aktivChip && leiste.scrollWidth > leiste.clientWidth + 1) {
-      const ziel = Math.max(0, aktivChip.offsetLeft - (leiste.clientWidth - aktivChip.offsetWidth) / 2);
-      try { leiste.scrollTo({ left: ziel, behavior: ruhig ? "auto" : "smooth" }); } catch (e) { leiste.scrollLeft = ziel; }
+    spSpielSnap.vorher = null;
+    if (team) {
+      if (!ruhig && neu) {
+        team.classList.add("sp-ein");
+        Array.prototype.forEach.call(team.querySelectorAll(".team-karte"), function (c, i) { c.style.setProperty("--sp-i", String(i)); });
+      } else if (!ruhig && wechsel) {
+        team.classList.add("sp-wechsel");
+        team.style.setProperty("--sp-von", aktiv > spSpielSnap.aktiv ? "-18px" : "18px");
+      }
     }
     spSpielSnap.schluessel = schluessel;
     spSpielSnap.aktiv = aktiv;
@@ -617,6 +765,8 @@
     if (S.liveKamera) liveKameraStoppen(true);
     const el = $("#modal");
     const warOffen = !el.hidden;
+    const altSchalter = fbSchalterZustand(el);
+    const altFokusSchalter = fbFokusSchalter(document.activeElement, el);
     const kopf = schliessbar !== false
       ? '<button type="button" class="modal-griff" data-aktion="modal-zu" aria-label="Dialog schließen"><span></span></button>' +
         '<button type="button" class="modal-x" data-aktion="modal-zu" aria-label="Dialog schließen">×</button>'
@@ -635,6 +785,7 @@
       if (!karte.hasAttribute("tabindex")) karte.setAttribute("tabindex", "-1");
     }
     fbTabellenAnpassen(el);
+    fbSchalterAnimieren(el, altSchalter, altFokusSchalter);
     S.modalSchliessbar = schliessbar !== false;
     if (!warOffen) {
       S.modalFokusVorher = document.activeElement && document.activeElement.focus ? document.activeElement : null;
@@ -647,9 +798,12 @@
     wakeLockAktualisieren();
     setTimeout(function () {
       if (el.hidden) return;
-      const liste = modalFokusElemente().filter(function (b) { return !b.classList.contains("modal-x") && !b.classList.contains("modal-griff"); });
-      const f = liste[0] || karte;
-      if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+      // Nach einem Schalter-Umschalten bleibt der Fokus auf genau diesem Schalter.
+      if (!(altFokusSchalter && el.contains(document.activeElement))) {
+        const liste = modalFokusElemente().filter(function (b) { return !b.classList.contains("modal-x") && !b.classList.contains("modal-griff"); });
+        const f = liste[0] || karte;
+        if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
+      }
       if (karte) karte.scrollTop = 0;
     }, 40);
   }
@@ -1680,7 +1834,7 @@
           (modus === "x01-teams"
             ? '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen</span><span class="legende-klein">Team-Spiel: immer ohne Elo, zählt nicht in Spielerstatistik und Rangliste.</span></div>'
             : '<div class="optionen-zeile online-elo-zeile"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
-              '<button type="button" class="schalter ' + (o.elo ? "an" : "") + '" data-aktion="online-elo" aria-pressed="' + !!o.elo + '"' + gesperrt + '><span class="punkt"></span>' + (o.elo ? "An" : "Aus") + "</button></div>") +
+              schalterHtml(!!o.elo, "online-elo", { label: "Elo zählen", gesperrt: gesperrt }) + '</div>') +
           '<p class="hinweis">' + (modus === "x01-teams" || !o.elo ? "Ohne Elo: Das Ergebnis kommt in deinen Verlauf, aber nicht in die Rangliste." : "Mit Elo: Dein Ergebnis verändert nach dem Speichern deine Rangliste.") +
             (modus === "x01" ? ' <span class="legende-klein">Handicap für einzelne Spieler stellst du nach dem Erstellen im Wartebereich ein – das Spiel ist dann ohne Elo.</span>' : "") + "</p>" +
           '<button type="button" class="knopf gold gross" data-aktion="online-erstellen" ' + ((o.busy || !bereit) ? "disabled" : "") + '>Raum erstellen</button>' +
@@ -3050,7 +3204,7 @@
     if (zugendeFuerErgebnis(letztes)) { /* Zug-Ende-Anzeige */ }
     else if (letztes.ereignis === "bust") toast("Bust – der Punktestand bleibt. Mit „Korrigieren“ geht es zurück.");
     else if (letztes.ereignis === "leg") zeigeLeg(letztes);
-    else if (letztes.ereignis === "spiel") zeigeSieg();
+    else if (letztes.ereignis === "spiel") zeigeGewinn();
   }
 
   function sprachBustAusfuehren(beschreibung) {
@@ -3077,7 +3231,7 @@
     render();
     if (!zugendeFuerErgebnis(r)) {
       if (r.ereignis === "leg" || (r.ergebnis && r.ergebnis.ereignis === "leg")) zeigeLeg(r.ergebnis || r);
-      else if (r.ereignis === "spiel") zeigeSieg();
+      else if (r.ereignis === "spiel") zeigeGewinn();
       else toast("Bust – der Punktestand bleibt. Mit „Korrigieren“ geht es zurück.");
     }
   }
@@ -3537,16 +3691,234 @@
     }
   }
 
+  /* ---------- Runde 4.24: Ein Schiebeschalter für die ganze App ----------
+     Pille mit gleitendem Knopf: an = Akzentfarbe #E63E4A, Knopf rechts;
+     aus = neutrales Grau, Knopf links. role="switch" und aria-checked sagen den
+     Zustand, das Tap-Ziel ist mindestens 44 px hoch. Der Zustand steht sofort
+     im DOM; weil render() neu aufbaut, gleitet der Knopf danach per Web
+     Animations von der alten in die neue Lage (220 ms, leichtes Einrasten). */
+
+  const FB_SW_WEG = 20;
+  const FB_SW_AN = "#E63E4A";
+  const FB_SW_AUS = "#3a3c43";
+
+  function schalterHtml(an, aktion, opt) {
+    opt = opt || {};
+    const ein = !!an;
+    const tag = aktion ? "button" : "span";
+    let attr = ' class="fb-sw' + (ein ? " an" : "") + '" role="switch" aria-checked="' + (ein ? "true" : "false") + '"';
+    if (opt.label) attr += ' aria-label="' + esc(opt.label) + '"';
+    if (opt.titel) attr += ' title="' + esc(opt.titel) + '"';
+    if (aktion) {
+      attr += ' type="button" data-aktion="' + esc(aktion) + '"';
+      if (opt.wert != null) attr += ' data-wert="' + esc(opt.wert) + '"';
+      if (opt.gesperrt === true) attr += " disabled";
+      else if (typeof opt.gesperrt === "string") attr += opt.gesperrt;
+    } else {
+      attr += ' aria-disabled="true"';
+    }
+    return "<" + tag + attr + '><span class="fb-sw-spur" aria-hidden="true"><span class="fb-sw-knopf"></span></span></' + tag + ">";
+  }
+
+  function fbSchalterSchluessel(el) {
+    return (el.dataset.aktion || "") + "|" + (el.dataset.wert || "");
+  }
+
+  function fbSchalterZustand(wurzel) {
+    if (!wurzel) return [];
+    return Array.prototype.map.call(wurzel.querySelectorAll(".fb-sw"), function (el) {
+      return [fbSchalterSchluessel(el), el.getAttribute("aria-checked") === "true"];
+    });
+  }
+
+  function fbFokusSchalter(aktiv, wurzel) {
+    if (!aktiv || !wurzel || !aktiv.classList || !aktiv.classList.contains("fb-sw")) return null;
+    return wurzel.contains(aktiv) ? fbSchalterSchluessel(aktiv) : null;
+  }
+
+  function fbSchalterGleiten(el, altAn, neuAn) {
+    if (fbRollRuhig() || !el || typeof el.animate !== "function") return;
+    const knopf = el.querySelector(".fb-sw-knopf");
+    const spur = el.querySelector(".fb-sw-spur");
+    if (!knopf || !spur) return;
+    try {
+      const von = altAn ? FB_SW_WEG : 0;
+      const nach = neuAn ? FB_SW_WEG : 0;
+      knopf.animate(
+        [{ transform: "translateX(" + von + "px)" }, { transform: "translateX(" + nach + "px)" }],
+        { duration: 220, easing: "cubic-bezier(.34, 1.22, .64, 1)" }
+      );
+      spur.animate(
+        [{ backgroundColor: altAn ? FB_SW_AN : FB_SW_AUS }, { backgroundColor: neuAn ? FB_SW_AN : FB_SW_AUS }],
+        { duration: 200, easing: "ease-out" }
+      );
+    } catch (e) {}
+  }
+
+  function fbSchalterAnimieren(wurzel, vorher, fokusSchluessel) {
+    if (!wurzel) return;
+    const jetzt = Array.prototype.slice.call(wurzel.querySelectorAll(".fb-sw"));
+    const altMap = {};
+    (vorher || []).forEach(function (eintrag) {
+      const k = eintrag[0];
+      if (!altMap[k]) altMap[k] = [];
+      altMap[k].push(eintrag[1]);
+    });
+    const zaehler = {};
+    let fokusZiel = null;
+    jetzt.forEach(function (el) {
+      const k = fbSchalterSchluessel(el);
+      const idx = zaehler[k] || 0;
+      zaehler[k] = idx + 1;
+      if (fokusSchluessel && k === fokusSchluessel && !fokusZiel) fokusZiel = el;
+      const an = el.getAttribute("aria-checked") === "true";
+      const alt = altMap[k] ? altMap[k][idx] : undefined;
+      if (alt !== undefined && alt !== an) fbSchalterGleiten(el, alt, an);
+    });
+    if (fokusZiel) {
+      try { fokusZiel.focus({ preventScroll: true }); } catch (e) { try { fokusZiel.focus(); } catch (e2) {} }
+    }
+  }
+
+  /* ---------- Runde 4.23: Rollende Ziffern (Odometer) ----------
+     Nach dem Neuaufbau des Inhalts bekommen geänderte Punktzahlen einen kurzen
+     Roll-Effekt: nur die Ziffern, die sich ändern, rollen in Richtung der
+     Veränderung (weniger = runter, mehr = hoch). Die neue Zahl steht sofort im
+     DOM; nach 380 ms wird der Roll durch den reinen Zahlentext ersetzt.
+     Bei prefers-reduced-motion wird gar nicht gerollt. */
+
+  function fbRollRuhig() {
+    try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
+  }
+
+  function fbRollBauen(el, ziffern, richtung, neu) {
+    const cs = window.getComputedStyle(el);
+    let h = parseFloat(cs.lineHeight);
+    if (!isFinite(h) || h <= 0) h = (parseFloat(cs.fontSize) || 16) * 1.2;
+    h = Math.round(h * 100) / 100;
+    const runter = richtung === "runter";
+    const bau = document.createElement("span");
+    bau.className = "fb-roll";
+    bau.setAttribute("data-richtung", richtung);
+    bau.style.setProperty("--fb-roll-h", h + "px");
+    ziffern.forEach(function (z) {
+      const zelle = document.createElement("span");
+      if (!z.rollt) {
+        zelle.className = "fb-roll-zelle fb-roll-stand";
+        zelle.textContent = z.neu;
+        bau.appendChild(zelle);
+        return;
+      }
+      zelle.className = "fb-roll-zelle";
+      const zug = document.createElement("span");
+      zug.className = "fb-roll-zug";
+      const neuEl = document.createElement("span");
+      neuEl.className = "fb-roll-ziffer";
+      neuEl.textContent = z.neu;
+      const altEl = document.createElement("span");
+      altEl.className = "fb-roll-ziffer fb-roll-alt";
+      altEl.setAttribute("aria-hidden", "true");
+      altEl.textContent = z.alt == null ? "" : z.alt;
+      if (runter) { zug.appendChild(neuEl); zug.appendChild(altEl); } else { zug.appendChild(altEl); zug.appendChild(neuEl); }
+      zelle.appendChild(zug);
+      bau.appendChild(zelle);
+    });
+    el.textContent = "";
+    el.appendChild(bau);
+    let fertig = false;
+    const ende = function () {
+      if (fertig) return;
+      fertig = true;
+      el.textContent = neu;
+    };
+    bau.addEventListener("animationend", ende);
+    setTimeout(ende, (L.ROLL_DAUER_MS || 380) + 80);
+  }
+
+  function fbRollZahl(el, altText, neuText) {
+    if (!el) return;
+    const alt = String(altText == null ? "" : altText).trim();
+    const neu = String(neuText == null ? el.textContent : neuText).trim();
+    if (!alt || alt === neu) return;
+    const daten = L.rollZerlegen(alt, neu);
+    if (!daten) return;
+    if (fbRollRuhig() || el.getClientRects().length === 0) return;
+    fbRollBauen(el, daten.ziffern, daten.richtung, neu);
+  }
+
+  // Leg-Anzeige (Punkte ●○): neu gefüllte Punkte rollen wie eine Walze nach oben,
+  // verlorene nach unten. Unveränderte Punkte bleiben stehen.
+  function fbRollPips(el, altText, neuText) {
+    if (!el) return;
+    const alt = String(altText == null ? "" : altText).trim();
+    const neu = String(neuText == null ? el.textContent : neuText).trim();
+    if (!alt || !neu || alt === neu) return;
+    if (fbRollRuhig() || el.getClientRects().length === 0) return;
+    const laenge = Math.max(alt.length, neu.length);
+    const ziffern = [];
+    let rollt = false;
+    for (let i = 0; i < laenge; i++) {
+      const a = i < alt.length ? alt[i] : null;
+      const n = i < neu.length ? neu[i] : "";
+      if (a !== n) rollt = true;
+      ziffern.push({ alt: a, neu: n, rollt: a !== n });
+    }
+    if (!rollt) return;
+    const voll = function (t) { return (t.match(/●/g) || []).length; };
+    fbRollBauen(el, ziffern, voll(neu) >= voll(alt) ? "hoch" : "runter", neu);
+  }
+
+  function fbRollen(wurzel, alt) {
+    if (!wurzel || !alt) return;
+    // Hauptscore im Team-Modus: nur rollen, wenn derselbe Spieler am Zug bleibt.
+    const rest = wurzel.querySelector(".rest-zahl");
+    if (rest && alt.rest && rest.dataset.spieler != null && rest.dataset.spieler === alt.rest.dataset.spieler) {
+      fbRollZahl(rest, alt.rest.textContent, rest.textContent);
+    }
+    // Spielerkarten (aktive Karte und Stapel): Zuordnung über data-spieler.
+    Array.prototype.forEach.call(wurzel.querySelectorAll(".spieler-chip[data-spieler]"), function (karte) {
+      const id = karte.dataset.spieler;
+      const wert = karte.querySelector(".wert");
+      if (wert && alt.werte && alt.werte[id] !== undefined) fbRollZahl(wert, alt.werte[id], wert.textContent);
+      const legs = karte.querySelector(".legs");
+      if (legs && alt.legs && alt.legs[id] !== undefined) fbRollPips(legs, alt.legs[id], legs.textContent);
+    });
+    // Team-Karten: Punkte rollen, Leg-Punkte (●○) rollen wie eine Walze.
+    const teams = wurzel.querySelectorAll(".team-punkte");
+    if (alt.team && teams.length === alt.team.length) {
+      Array.prototype.forEach.call(teams, function (el, i) { fbRollZahl(el, alt.team[i], el.textContent); });
+    }
+    const teamLegs = wurzel.querySelectorAll(".team-legs");
+    if (alt.teamLegs && teamLegs.length === alt.teamLegs.length) {
+      Array.prototype.forEach.call(teamLegs, function (el, i) { fbRollPips(el, alt.teamLegs[i], el.textContent); });
+    }
+    // Große Anzeige: Hauptzahl nur beim selben Spieler, kleine Karten über data-spieler.
+    const gross = wurzel.querySelector(".gross-zahl");
+    if (gross && alt.gross && gross.dataset.spieler != null && gross.dataset.spieler === alt.gross.dataset.spieler) {
+      fbRollZahl(gross, alt.gross.textContent, gross.textContent);
+    }
+    Array.prototype.forEach.call(wurzel.querySelectorAll(".gross-chip[data-spieler]"), function (chip) {
+      const b = chip.querySelector("b");
+      const id = chip.dataset.spieler;
+      if (b && alt.grossChips && alt.grossChips[id] !== undefined) fbRollZahl(b, alt.grossChips[id], b.textContent);
+    });
+    // Leg-Anzeige: die Ziffern der Leg-Nummer rollen mit.
+    if (alt.leg != null) {
+      Array.prototype.forEach.call(wurzel.querySelectorAll(".fb-leg-nr"), function (el) { fbRollZahl(el, alt.leg, el.textContent); });
+    }
+  }
+
   function render() {
     if (!S.daten) return;
     clearTimeout(S.botTimer);
     S.botTimer = null;
     designAnwenden();
+    document.body.classList.toggle("pro-seite-aktiv", !!S.proSeite);
     const imOnline = !!S.online;
     const liveAktiv = !!(S.live && S.live.raum);
     document.body.classList.toggle("live-aktiv", liveAktiv);
     const lokalSichtbar = !!(S.daten.laufendesSpiel && !S.fortsetzen);
-    const startAktiv = !liveAktiv && S.tab === "spiel" && (imOnline ? S.online.ansicht !== "spiel" : !lokalSichtbar);
+    const startAktiv = !S.proSeite && !liveAktiv && S.tab === "spiel" && (imOnline ? S.online.ansicht !== "spiel" : !lokalSichtbar);
     document.body.classList.toggle("start-theme", startAktiv);
     document.body.classList.toggle("home-aktiv", startAktiv && S.startAnsicht === "home" && !imOnline);
     document.body.classList.toggle("drill-aktiv", startAktiv && S.startAnsicht === "drills" && !imOnline);
@@ -3557,12 +3929,13 @@
     if (S.grossAnzeige && !(S.tab === "spiel" && laufend)) S.grossAnzeige = false;
     const grossAktiv = !!(S.grossAnzeige && S.tab === "spiel" && laufend);
     document.body.classList.toggle("gross-aktiv", grossAktiv);
-    const spielAktiv = !liveAktiv && !S.aufwaermAktiv && !grossAktiv && S.tab === "spiel" && (imOnline ? (S.online.ansicht === "spiel" && !!laufend) : lokalSichtbar);
+    const spielAktiv = !S.proSeite && !liveAktiv && !S.aufwaermAktiv && !grossAktiv && S.tab === "spiel" && (imOnline ? (S.online.ansicht === "spiel" && !!laufend) : lokalSichtbar);
     document.body.classList.toggle("spiel-aktiv", spielAktiv);
     if (!laufend) S.mehrOffen = false;
     renderNav();
     let html = "";
-    if (liveAktiv) html = liveHtml();
+    if (S.proSeite) html = proHtml();
+    else if (liveAktiv) html = liveHtml();
     else if (S.aufwaermAktiv && S.aufwaerm) html = aufwaermHtml();
     else if (grossAktiv) html = grossAnzeigeHtml(laufend);
     else if (S.tab === "spiel") html = imOnline ? onlineHtml() : (lokalSichtbar ? spielHtml() : startHtml());
@@ -3575,24 +3948,49 @@
     const warnung = S.info && S.info.warnung ? '<div class="warnung">' + esc(S.info.warnung) + "</div>" : "";
     const weiterOben = S.fortsetzen && !(S.tab === "spiel" && !imOnline && S.startAnsicht === "home") ? weiterKarteHtml() : "";
     const alterInhalt = $("#inhalt");
+    const altSchalter = fbSchalterZustand(alterInhalt);
+    const altFokusSchalter = fbFokusSchalter(document.activeElement, alterInhalt);
     const altRest = alterInhalt.querySelector(".rest-zahl");
-    const altChips = Array.prototype.slice.call(alterInhalt.querySelectorAll(".spieler-chip .wert, .team-punkte"));
+    const altTeam = Array.prototype.map.call(alterInhalt.querySelectorAll(".team-punkte"), function (el) { return el.textContent; });
+    const altWerte = {};
+    Array.prototype.forEach.call(alterInhalt.querySelectorAll(".spieler-chip[data-spieler]"), function (chip) {
+      const w = chip.querySelector(".wert");
+      if (w) altWerte[chip.dataset.spieler] = w.textContent;
+    });
+    const altGrossChips = {};
+    Array.prototype.forEach.call(alterInhalt.querySelectorAll(".gross-chip[data-spieler]"), function (chip) {
+      const b = chip.querySelector("b");
+      if (b) altGrossChips[chip.dataset.spieler] = b.textContent;
+    });
+    const altLegs = {};
+    Array.prototype.forEach.call(alterInhalt.querySelectorAll(".spieler-chip[data-spieler]"), function (chip) {
+      const l = chip.querySelector(".legs");
+      if (l) altLegs[chip.dataset.spieler] = l.textContent;
+    });
+    const altTeamLegs = Array.prototype.map.call(alterInhalt.querySelectorAll(".team-legs"), function (el) { return el.textContent; });
+    const altLegEl = alterInhalt.querySelector(".fb-leg-nr");
+    const altLeg = altLegEl ? altLegEl.textContent : null;
+    const altSp = alterInhalt.querySelector(".spiel.sp-kompakt");
+    let spAltDaten = null;
+    if (altSp) {
+      const rects = {};
+      Array.prototype.forEach.call(altSp.querySelectorAll(".spieler-zone .spieler-chip[data-spieler]"), function (el) {
+        const r = el.getBoundingClientRect();
+        rects[el.dataset.spieler] = { x: r.left, y: r.top, w: r.width, h: r.height };
+      });
+      const ak = altSp.querySelector(".spieler-zone .spieler-chip.aktiv");
+      spAltDaten = { rects: rects, aktiv: ak ? ak.dataset.spieler : null, html: ak ? ak.outerHTML : "" };
+    }
     const altGross = alterInhalt.querySelector(".gross-zahl");
     const snapSchluessel = laufend ? (S.tab + "|" + (imOnline ? "online" : "lokal") + "|" + (laufend.id || laufend.gestartet || laufend.modus || "")) : "";
     alterInhalt.innerHTML = warnung + weiterOben + html;
     fbTabellenAnpassen(alterInhalt);
-    const neueRest = alterInhalt.querySelector(".rest-zahl");
-    const neueChips = Array.prototype.slice.call(alterInhalt.querySelectorAll(".spieler-chip .wert, .team-punkte"));
-    const neuesGross = alterInhalt.querySelector(".gross-zahl");
+    fbSchalterAnimieren(alterInhalt, altSchalter, altFokusSchalter);
     if (laufend && snapSchluessel && snapSchluessel === fbWertSnap.schluessel) {
-      if (neueRest && altRest && neueRest.textContent !== altRest.textContent) neueRest.classList.add("fb-tick");
-      if (neueChips.length && neueChips.length === altChips.length) {
-        neueChips.forEach(function (chip, i) { if (chip.textContent !== altChips[i].textContent) chip.classList.add("fb-tick"); });
-      }
-      if (neuesGross && altGross && neuesGross.textContent !== altGross.textContent) neuesGross.classList.add("fb-tick");
+      fbRollen(alterInhalt, { rest: altRest, werte: altWerte, legs: altLegs, team: altTeam, teamLegs: altTeamLegs, gross: altGross, grossChips: altGrossChips, leg: altLeg });
     }
     fbWertSnap.schluessel = laufend ? snapSchluessel : "";
-    spSpielAnimieren(alterInhalt, laufend);
+    spSpielAnimieren(alterInhalt, laufend, spAltDaten);
     setStatus(S.status, S.statusZustand);
     $("#fussStatus").textContent = S.info && S.info.pfad ? "Daten: " + S.info.pfad : (S.api ? "" : "Browser-Speicher");
     planeBot();
@@ -3609,6 +4007,7 @@
     }
     if (tab === "spiel") S.tabVerlauf = [];
     S.mehrOffen = false;
+    S.proSeite = false;
     versteckeZugende();
     wrappedSchliessen();
     if (S.live) liveBeendenLokal();
@@ -3907,6 +4306,8 @@
 
   function avatarHtml(p, i) {
     if (!spielOption("bilder")) return "";
+    const av = p && p.bot ? L.botAvatar(p.name) : "";
+    if (av) return '<span class="avatar avatar-bot" aria-hidden="true"><img src="' + esc(av) + '" alt=""></span>';
     return '<span class="avatar av-' + (i % 4) + '" aria-hidden="true">' + esc(initialen(p.name)) + "</span>";
   }
 
@@ -3988,7 +4389,7 @@
     return '<div class="hc-box"><div class="hc-kopf"><strong>Handicap</strong><span class="legende-klein">Startrest senken oder zusätzliche Darts pro Aufnahme geben – z. B. 501 gegen 401. Handicap-Spiele sind immer ohne Elo.</span></div>' +
       '<div class="hc-auto" data-hc-auto="' + (autoAn ? "an" : "aus") + '">' +
         '<div class="hc-auto-kopf"><div><strong>Automatisch aus Elo</strong><small>Vorgabe aus dem Elo-Unterschied der Spieler</small></div>' +
-          '<button type="button" class="schalter ' + (autoAn ? "an" : "") + '" data-aktion="hc-auto" aria-pressed="' + autoAn + '" aria-label="Automatisches Handicap aus Elo"><span class="punkt"></span>' + (autoAn ? "An" : "Aus") + '</button></div>' +
+          schalterHtml(autoAn, "hc-auto", { label: "Automatisches Handicap aus Elo" }) + '</div>' +
         '<p class="hinweis hc-auto-text" data-hc-auto-text>' + esc(hcVorschlagText(v)) + '</p>' +
       '</div>' +
       zeilen + '</div>';
@@ -3998,7 +4399,7 @@
     if (!wurfbildErlaubt(S.modus)) return "";
     const an = !!(S.daten && S.daten.einstellungen && S.daten.einstellungen.wurfbild);
     return '<div class="optionen-zeile"><span class="label">Wurfbild-Aufzeichnung <small class="legende-klein">(Verteilung in der Statistik)</small></span>' +
-      '<button type="button" class="schalter ' + (an ? "an" : "") + '" data-aktion="wurfbild-toggle" aria-pressed="' + an + '"><span class="punkt"></span>' + (an ? "An" : "Aus") + '</button></div>' +
+      schalterHtml(an, "wurfbild-toggle", { label: "Wurfbild-Aufzeichnung" }) + '</div>' +
       '<p class="hinweis wb-hinweis">' + (an
         ? "An: Jeder eingegebene Dart wird mit Zahl und Ring gespeichert – ohne extra Tipp. In der Statistik siehst du das Wurfbild und die Trefferquote je Zahl. Wer sie nicht nutzt, hat keine Nachteile."
         : "Optional: Jeder eingegebene Dart wird mit Zahl und Ring für das Wurfbild gespeichert – ohne extra Tipp. Standard ist Aus.") + '</p>';
@@ -4050,29 +4451,58 @@
     }).join("") : '<span class="leer">Noch keine Namen gespeichert.</span>';
     const botHtml = S.auswahl.map(function (p, i) {
       if (!p.bot) return "";
+      const av = L.botAvatar(p.name);
       return '<button type="button" class="fb-sp-row fb-sp-bot an" data-aktion="bot-entfernen" data-wert="' + esc(p.name) + '" title="Bot entfernen" aria-pressed="true">' +
-        '<span class="fb-sp-av" aria-hidden="true">' + ICONS.bot + '</span>' +
-        '<span class="fb-sp-name">' + esc(p.name) + '<small>Bot · Wurf ' + (i + 1) + ' · entfernen</small></span>' +
+        '<span class="fb-sp-av fb-sp-av-bot" aria-hidden="true">' + (av ? '<img src="' + esc(av) + '" alt="">' : ICONS.bot) + '</span>' +
+        '<span class="fb-sp-name">' + esc(p.name) + '<small>' + esc(botArtText(p.name)) + ' · Wurf ' + (i + 1) + ' · entfernen</small></span>' +
         '<span class="fb-sp-wert klein">BOT</span></button>';
     }).join("");
     return menschHtml + botHtml;
   }
 
+  function botArtText(name) {
+    const info = L.botInfo(name);
+    if (!info) return "Bot";
+    if (info.eigene) return "Eigener Bot";
+    if (info.pro) return "Profi-Bot";
+    return "Bot";
+  }
+
   function botLeiste(ziel) {
     const reihe = L.botReihe();
-    const pro = L.proBots();
+    const proBots = L.proBots();
+    const pro = proAktiv();
     function gewaehlt(name) {
       if (ziel === "turnier") return S.tuAuswahl.indexOf(name) >= 0;
       return S.auswahl.some(function (p) { return p.bot && p.name === name; });
     }
     function chip(b) {
       const an = gewaehlt(b.name);
+      const gesperrt = L.botGesperrt(b.name, pro);
       const wert = b.pro
         ? "Ø " + fmtZahl(b.avg, 1) + (b.naeherung ? " ≈" : "") + " · Checkout " + fmtZahl(b.checkoutQuote, 1) + " %" + (b.naeherung ? " ≈" : "")
-        : "Elo " + b.elo + " · ±" + b.sigma + " mm";
-      return '<button type="button" class="chip bot-kat-chip ' + (an ? "an" : "") + '" data-aktion="bot-waehlen" data-ziel="' + ziel + '" data-wert="' + esc(b.name) + '" aria-pressed="' + an + '" title="' + esc(b.profil + (b.naeherungHinweis ? " · " + b.naeherungHinweis : "")) + '">' +
-        '<span class="haken">' + (an ? "✓" : "+") + '</span><span class="bot-kat-text"><strong>' + esc(b.name) + '</strong><small>' + esc(wert) + '</small></span></button>';
+        : (b.eigene ? "Ø " + fmtZahl(b.avg, 1) + " · Elo " + b.elo : "Elo " + b.elo + " · ±" + b.sigma + " mm");
+      const schild = b.pro
+        ? (b.name === L.PRO_FREIER_BOT
+          ? (pro ? '' : '<span class="fb-pro-schild test">Gratis-Test</span>')
+          : (pro ? '' : '<span class="fb-pro-schild">Pro</span>'))
+        : (b.eigene ? '<span class="fb-pro-schild eigene">Eigen</span>' : "");
+      const av = L.botAvatar(b.name);
+      const titel = gesperrt ? "Pro-Bot – mit FlightBull Pro spielbar" : (b.profil + (b.naeherungHinweis ? " · " + b.naeherungHinweis : ""));
+      return '<button type="button" class="chip bot-kat-chip ' + (an ? "an " : "") + (gesperrt ? "gesperrt " : "") + '" data-aktion="bot-waehlen" data-ziel="' + ziel + '" data-wert="' + esc(b.name) + '" aria-pressed="' + an + '"' + (gesperrt ? ' aria-label="' + esc(b.name + " – Pro-Bot, mit Pro spielbar") + '"' : "") + ' title="' + esc(titel) + '">' +
+        '<span class="bot-kat-av" aria-hidden="true">' + (av ? '<img src="' + esc(av) + '" alt="">' : ICONS.bot) + '</span>' +
+        '<span class="bot-kat-text"><strong>' + esc(b.name) + '</strong><small>' + esc(wert) + '</small>' + schild + '</span>' +
+        '<span class="haken">' + (an ? "✓" : "+") + '</span></button>';
     }
+    const eigene = L.eigeneBots().map(function (b) { return L.botInfo(b.name); }).filter(Boolean);
+    const eigeneHtml = pro
+      ? (eigene.length
+          ? eigene.map(function (info) {
+              return '<div class="bot-eigen-zeile">' + chip(info) + '<button type="button" class="bot-eigen-weg" data-aktion="eigener-bot-loeschen" data-wert="' + esc(info.name) + '" aria-label="' + esc(info.name + " löschen") + '" title="Bot löschen">×</button></div>';
+            }).join("")
+          : '<p class="bot-pro-hinweis">Noch keine eigenen Bots. Baue einen Bot mit deinem Wunsch-Average von 30 bis 120.</p>') +
+        '<button type="button" class="knopf klein bot-eigen-neu" data-aktion="eigener-bot-neu">+ Eigener Bot bauen</button>'
+      : '<div class="bot-eigen-gesperrt"><span class="bot-eigen-text"><strong>Eigene Bots bauen</strong><small>Bot mit frei gewähltem Average von 30 bis 120 zum Üben.</small></span><button type="button" class="knopf klein" data-aktion="eigener-bot-neu"><span class="fb-pro-schild">Pro</span> Bauen</button></div>';
     return '<div class="bot-box">' +
       '<div class="bot-kopf"><span class="label">Bots</span><span class="legende-klein">Spielen automatisch mit</span></div>' +
       '<div class="bot-zeile">' +
@@ -4088,9 +4518,11 @@
         '<div class="bot-katalog-inhalt">' +
           '<div class="bot-katalog-kopf"><span class="fb-label">Bot-Reihe</span><span class="legende-klein">' + reihe.length + ' Bots · von sehr leicht bis sehr stark</span></div>' +
           '<div class="bot-katalog-liste">' + reihe.map(chip).join("") + '</div>' +
-          '<div class="bot-katalog-kopf pro-kopf"><span class="fb-label">Profi-Bots</span><span class="legende-klein">Echte Profis · sortiert nach Stärke</span></div>' +
-          '<div class="bot-katalog-liste pro-liste">' + pro.map(chip).join("") + '</div>' +
+          '<div class="bot-katalog-kopf pro-kopf"><span class="fb-label">Profi-Bots</span><span class="legende-klein">Echte Profis · ' + (pro ? "alle offen" : "Luke Littler gratis testen") + '</span></div>' +
+          '<div class="bot-katalog-liste pro-liste">' + proBots.map(chip).join("") + '</div>' +
           '<p class="bot-pro-hinweis">' + esc(L.PRO_BOT_HINWEIS) + ' ≈ = Näherung, wo kein exakter Saisonwert vorlag.</p>' +
+          '<div class="bot-katalog-kopf pro-kopf"><span class="fb-label">Eigene Bots</span><span class="legende-klein">' + (pro ? L.EIGENE_BOTS_MAX + " Plätze" : "Mit Pro") + '</span></div>' +
+          '<div class="bot-eigen-liste">' + eigeneHtml + '</div>' +
         '</div>' +
       '</details>' +
     '</div>';
@@ -4714,6 +5146,73 @@
       '<div class="knopfreihe"><button type="button" class="knopf" data-aktion="wochenliga-oeffnen">Wochenliga ansehen</button></div></div>';
   }
 
+  const WRAPPED_UI = {
+    de: {
+      kopf: "FLIGHTBULL JAHRESRÜCKBLICK",
+      folie: "FOLIE",
+      zu: "Jahresrückblick schließen",
+      sprache: "Sprache des Rückblicks",
+      zurueck: "ZURÜCK",
+      weiter: "WEITER",
+      teilen: "ALS BILD TEILEN",
+      teilenTitel: "FlightBull Jahresrückblick ",
+      bildFehler: "Bild konnte nicht erstellt werden.",
+      alsBild: "Als Bild teilen",
+      ober: "Jahresrückblick ",
+      hinweis: "Bild speichern oder direkt mit anderen teilen.",
+      speichern: "Bild speichern",
+      schliessen: "Schließen",
+      alt: "FlightBull Jahresrückblick ",
+      keinSpiel: "Noch keine Spiele in ",
+      keinSpielEnde: " – der Rückblick kommt mit dem ersten Spiel.",
+      zeile: function (r) { return fmtZahl(r.spiele, 0) + " Spiele · " + fmtZahl(r.darts, 0) + " Darts · " + fmtZahl(r.genau180, 0) + " 180er"; }
+    },
+    en: {
+      kopf: "FLIGHTBULL WRAPPED",
+      folie: "SLIDE",
+      zu: "Close wrapped",
+      sprache: "Wrapped language",
+      zurueck: "BACK",
+      weiter: "NEXT",
+      teilen: "SHARE AS IMAGE",
+      teilenTitel: "FlightBull Wrapped ",
+      bildFehler: "Could not create the image.",
+      alsBild: "Share as image",
+      ober: "Wrapped ",
+      hinweis: "Save the image or share it directly.",
+      speichern: "Save image",
+      schliessen: "Close",
+      alt: "FlightBull Wrapped ",
+      keinSpiel: "No games yet in ",
+      keinSpielEnde: " – your wrapped starts with the first game.",
+      zeile: function (r) { return fmtZahl(r.spiele, 0) + " games · " + fmtZahl(r.darts, 0) + " darts · " + fmtZahl(r.genau180, 0) + " 180s"; }
+    }
+  };
+
+  function wrappedSpracheWahl() {
+    if (S.wrappedSprache !== "en" && S.wrappedSprache !== "de") {
+      let gespeichert = "";
+      try { gespeichert = localStorage.getItem("flightbull-wrapped-sprache") || ""; } catch (e) {}
+      S.wrappedSprache = gespeichert === "en" ? "en" : "de";
+    }
+    return S.wrappedSprache;
+  }
+
+  function wrappedSpracheSetzen(sp) {
+    S.wrappedSprache = sp === "en" ? "en" : "de";
+    try { localStorage.setItem("flightbull-wrapped-sprache", S.wrappedSprache); } catch (e) {}
+    if (S.wrapped) {
+      S.wrapped.folien = L.wrappedFolien(S.wrapped.daten, S.wrappedSprache, wrappedProOpt());
+      S.wrapped.index = Math.max(0, Math.min(S.wrapped.folien.length - 1, S.wrapped.index));
+      wrappedZeichne();
+    }
+  }
+
+  function wrappedProOpt() {
+    if (!proAktiv()) return { pro: false };
+    return { pro: true, vergleich: L.duGegenLittler(S.daten.verlauf || [], aktiverSpielerName()) };
+  }
+
   function wrappedAnzahlSpiele() {
     const jahr = new Date().getFullYear();
     return (S.daten && Array.isArray(S.daten.verlauf) ? S.daten.verlauf : []).filter(function (g) {
@@ -4724,28 +5223,32 @@
 
   function wrappedEinstiegHtml() {
     const anzahl = wrappedAnzahlSpiele();
-    if (anzahl < 3) return "";
+    if (anzahl < 1) return "";
     const jahr = new Date().getFullYear();
+    const pro = proAktiv();
     return '<button type="button" class="fb-wrapped-einstieg" data-aktion="wrapped-oeffnen">' +
-      '<span class="fb-wrapped-einstieg-text"><span class="fb-label">JAHRESRÜCKBLICK ' + jahr + '</span><strong>Dein Dart-Jahr in Folien</strong><small>' + anzahl + ' Spiele · bis zu 8 Folien · am Ende als Bild teilen</small></span>' +
+      '<span class="fb-wrapped-einstieg-text"><span class="fb-label">JAHRESRÜCKBLICK ' + jahr + '</span><strong>Dein Dart-Jahr in Zahlen</strong><small>' + anzahl + (anzahl === 1 ? ' Spiel' : ' Spiele') + ' · ' + (pro ? 'bis zu 12 Folien · Chart und Littler-Vergleich' : 'bis zu 9 Folien') + ' · Deutsch / English · am Ende als Bild teilen</small></span>' +
       '<span class="fb-pfeil" aria-hidden="true">→</span></button>';
   }
 
   function wrappedKarteHtml() {
     const jahr = new Date().getFullYear();
     const anzahl = wrappedAnzahlSpiele();
-    return '<div class="karte fb-wrapped-start"><span class="fb-label">JAHRESRÜCKBLICK ' + jahr + '</span><h2>Dein Dart-Jahr in Folien</h2>' +
-      '<p class="hinweis">Bis zu 8 große Folien: bester Leg, häufigste Zahl, 180er, Lieblingsdoppel, Lieblings-Bot, längste Serie, meistgespielter Modus und dein Jahresmotto – am Ende als Bild teilbar.</p>' +
+    const pro = proAktiv();
+    return '<div class="karte fb-wrapped-start"><span class="fb-label">JAHRESRÜCKBLICK ' + jahr + '</span><h2>Dein Dart-Jahr in Zahlen</h2>' +
+      '<p class="hinweis">Bis zu 9 große Folien: Legs, Average, Bestleistung, meistgespielter Modus, längste Serie, Lieblings-Doppel, Trefferquote, bester Monat und dein Jahresmotto.' + (pro ? ' Mit Pro sind es bis zu 12 Folien: dazu kommen ein Monats-Chart und der Vergleich „Du gegen Littler“.' : ' Mit Pro kommen ein Monats-Chart und der Vergleich „Du gegen Littler“ dazu.') + ' Am Ende teilst du alles als Bild, auf Deutsch oder Englisch.</p>' +
       (anzahl
         ? '<button type="button" class="knopf gold" data-aktion="wrapped-oeffnen">Jahresrückblick öffnen · ' + anzahl + (anzahl === 1 ? ' Spiel' : ' Spiele') + '</button>'
-        : '<p class="legende-klein">Sobald du in diesem Jahr gespielt hast, erscheint hier dein Rückblick.</p>') + '</div>';
+        : '<p class="legende-klein">Sobald du in diesem Jahr gespielt hast, erscheint hier dein Rückblick.</p>') +
+      (!pro ? '<div class="knopfreihe"><button type="button" class="knopf leise" data-aktion="wrapped-pro">Pro: Chart &amp; Littler-Vergleich</button></div>' : '') + '</div>';
   }
 
   function wrappedOeffnen() {
     const jahr = new Date().getFullYear();
+    const sp = wrappedSpracheWahl();
     const r = L.jahresrueckblick(S.daten.verlauf, S.daten.aktivitaet, jahr);
-    const folien = L.wrappedFolien(r);
-    if (!folien.length) { toast("Noch keine Spiele in " + jahr + " – der Rückblick kommt mit dem ersten Spiel."); return; }
+    const folien = L.wrappedFolien(r, sp, wrappedProOpt());
+    if (!folien.length) { toast(WRAPPED_UI[sp].keinSpiel + jahr + WRAPPED_UI[sp].keinSpielEnde); return; }
     S.wrapped = { daten: r, folien: folien, index: 0 };
     document.body.classList.add("wrapped-aktiv");
     wrappedZeichne();
@@ -4763,6 +5266,8 @@
     const w = S.wrapped;
     if (!el) return;
     if (!w || !w.folien || !w.folien.length) { el.hidden = true; el.innerHTML = ""; return; }
+    const sp = wrappedSpracheWahl();
+    const T = WRAPPED_UI[sp];
     const i = Math.max(0, Math.min(w.folien.length - 1, w.index));
     w.index = i;
     const f = w.folien[i];
@@ -4770,25 +5275,56 @@
     const r = w.daten;
     const punkte = w.folien.map(function (x, k) { return '<i class="' + (k === i ? "an" : k < i ? "war" : "") + '"></i>'; }).join("");
     const wertKlasse = "wr-wert" + (f.motto ? " wr-wert-motto" : (String(f.wert).length > 9 ? " wr-wert-lang" : ""));
+    el.setAttribute("aria-label", T.kopf);
     el.innerHTML =
-      '<div class="wr-kopf"><span class="fb-label">FLIGHTBULL JAHRESRÜCKBLICK <b>' + esc(r.jahr) + '</b></span>' +
-        '<button type="button" class="wr-zu" data-aktion="wrapped-zu" aria-label="Jahresrückblick schließen">×</button></div>' +
+      '<div class="wr-kopf"><span class="fb-label">' + esc(T.kopf) + ' <b>' + esc(r.jahr) + '</b></span>' +
+        '<div class="wr-rechts">' +
+          (proAktiv() ? '' : '<button type="button" class="wr-lang wr-pro-knopf" data-aktion="wrapped-pro" aria-label="FlightBull Pro ansehen">PRO</button>') +
+          '<div class="wr-sprache" role="group" aria-label="' + esc(T.sprache) + '">' +
+            '<button type="button" class="wr-lang' + (sp === "de" ? " aktiv" : "") + '" data-aktion="wrapped-sprache" data-wert="de" aria-pressed="' + (sp === "de") + '">DE</button>' +
+            '<button type="button" class="wr-lang' + (sp === "en" ? " aktiv" : "") + '" data-aktion="wrapped-sprache" data-wert="en" aria-pressed="' + (sp === "en") + '">EN</button>' +
+          '</div>' +
+          '<button type="button" class="wr-zu" data-aktion="wrapped-zu" aria-label="' + esc(T.zu) + '">×</button>' +
+        '</div></div>' +
       '<div class="wr-fortschritt" aria-hidden="true">' + punkte + '</div>' +
-      '<div class="wr-folie' + (f.motto ? " wr-rot" : "") + '" data-folie="' + esc(f.key) + '">' +
-        '<span class="wr-nr">FOLIE ' + (i + 1) + ' / ' + w.folien.length + '</span>' +
+      '<div class="wr-folie' + (f.motto ? " wr-rot" : "") + (f.chart || f.vergleich ? " wr-folie-breit" : "") + '" data-folie="' + esc(f.key) + '">' +
+        '<span class="wr-nr">' + esc(T.folie) + ' ' + (i + 1) + ' / ' + w.folien.length + '</span>' +
         '<span class="wr-label">' + esc(f.label) + '</span>' +
-        '<b class="' + wertKlasse + '">' + esc(f.wert) + '</b>' +
-        (f.einheit ? '<span class="wr-einheit">' + esc(f.einheit) + '</span>' : '') +
-        '<p class="wr-text">' + esc(f.text) + '</p>' +
-        (f.motto ? '<p class="wr-motto-sub">' + esc(fmtZahl(r.spiele, 0) + " Spiele · " + fmtZahl(r.darts, 0) + " Darts · " + fmtZahl(r.genau180, 0) + " 180er") + '</p>' : '') +
+        (f.chart ? wrappedChartHtml(f.chart) : (f.vergleich ? wrappedVergleichHtml(f.vergleich) :
+          '<b class="' + wertKlasse + '">' + esc(f.wert) + '</b>' +
+          (f.einheit ? '<span class="wr-einheit">' + esc(f.einheit) + '</span>' : ''))) +
+        (f.text ? '<p class="wr-text">' + esc(f.text) + '</p>' : '') +
+        (f.motto ? '<p class="wr-motto-sub">' + esc(T.zeile(r)) + '</p>' : '') +
       '</div>' +
       '<div class="wr-leiste">' +
-        '<button type="button" class="wr-knopf" data-aktion="wrapped-zurueck"' + (i === 0 ? " disabled" : "") + '>ZURÜCK</button>' +
+        '<button type="button" class="wr-knopf" data-aktion="wrapped-zurueck"' + (i === 0 ? " disabled" : "") + '>' + esc(T.zurueck) + '</button>' +
         (letzte
-          ? '<button type="button" class="wr-knopf wr-teilen" data-aktion="wrapped-teilen">ALS BILD TEILEN</button>'
-          : '<button type="button" class="wr-knopf wr-weiter" data-aktion="wrapped-vor">WEITER</button>') +
+          ? '<button type="button" class="wr-knopf wr-teilen" data-aktion="wrapped-teilen">' + esc(T.teilen) + '</button>'
+          : '<button type="button" class="wr-knopf wr-weiter" data-aktion="wrapped-vor">' + esc(T.weiter) + '</button>') +
       '</div>';
     el.hidden = false;
+  }
+
+  function wrappedChartHtml(monate) {
+    const maxAvg = Math.max.apply(null, monate.map(function (m) { return m.average || 0; }).concat([1]));
+    return '<div class="wr-chart" role="img" aria-label="Average je Monat">' + monate.map(function (m) {
+      const h = m.average == null ? 0 : Math.max(4, Math.round((m.average / maxAvg) * 100));
+      return '<div class="wr-chart-spalte"><span class="wr-chart-wert">' + (m.average == null ? "" : fmtZahl(m.average, 0)) + '</span>' +
+        '<span class="wr-chart-balken"><i style="height:' + h + '%"></i></span>' +
+        '<span class="wr-chart-monat">' + esc(String(m.name || "").slice(0, 3)) + '</span>' +
+        '<span class="wr-chart-spiele">' + (m.spiele || 0) + '</span></div>';
+    }).join("") + '</div>' +
+    '<div class="wr-chart-legende"><span>Balken: Average</span><span>Zahl unten: Spiele</span></div>';
+  }
+
+  function wrappedVergleichHtml(werte) {
+    return '<div class="wr-vergleich">' + werte.map(function (w) {
+      const n = w.key === "rate180" ? 2 : (w.key === "beste" ? 0 : 1);
+      function wt(x) { return x == null || !isFinite(Number(x)) ? "–" : fmtZahl(x, n) + (w.einheit || ""); }
+      return '<div class="wr-vergleich-zeile"><span class="wr-vergleich-label">' + esc(w.label) + '</span>' +
+        '<span class="wr-vergleich-wert du"><small>Du</small><b>' + wt(w.du) + '</b></span>' +
+        '<span class="wr-vergleich-wert"><small>Littler</small><b>' + wt(w.littler) + '</b></span></div>';
+    }).join("") + '</div>';
   }
 
   function wrappedWeiter(richtung) {
@@ -4798,81 +5334,121 @@
     wrappedZeichne();
   }
 
+  function wrappedSchriftPassend(x, text, maxBreite, groesse, minGroesse, gewicht, schrift) {
+    let t = String(text == null ? "" : text);
+    let g = groesse;
+    while (g > minGroesse) {
+      x.font = gewicht + " " + g + "px " + schrift;
+      if (x.measureText(t).width <= maxBreite) break;
+      g -= 2;
+    }
+    x.font = gewicht + " " + g + "px " + schrift;
+    if (x.measureText(t).width > maxBreite) {
+      while (t.length > 1 && x.measureText(t + "…").width > maxBreite) t = t.slice(0, -1);
+      t += "…";
+    }
+    return t;
+  }
+
   function wrappedBildZeichnen() {
     const w = S.wrapped;
     if (!w) return null;
     const r = w.daten;
+    const sp = wrappedSpracheWahl();
+    const T = WRAPPED_UI[sp];
     const c = document.createElement("canvas");
     c.width = 1080; c.height = 1350;
     const x = c.getContext("2d");
     if (!x) return null;
     const cond = '"Barlow Condensed", "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
     const body = '"Segoe UI", system-ui, -apple-system, Arial, sans-serif';
-    x.fillStyle = "#08090a"; x.fillRect(0, 0, 1080, 1350);
-    x.strokeStyle = "rgba(255,255,255,0.05)"; x.lineWidth = 2;
+    const ink = "#F4F5F7", rot = "#E63E4A", grund = "#17181C", leise = "rgba(244,245,247,.66)";
+    x.fillStyle = grund; x.fillRect(0, 0, 1080, 1350);
+    x.strokeStyle = "rgba(244,245,247,.05)"; x.lineWidth = 2;
     for (let gx = 0; gx <= 1080; gx += 72) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, 1350); x.stroke(); }
     for (let gy = 0; gy <= 1350; gy += 72) { x.beginPath(); x.moveTo(0, gy); x.lineTo(1080, gy); x.stroke(); }
-    x.fillStyle = "#e63e4a"; x.fillRect(0, 0, 1080, 16);
+    x.fillStyle = rot; x.fillRect(0, 0, 1080, 16);
     x.textBaseline = "top";
-    x.fillStyle = "#a8aab0"; x.font = '700 30px ' + cond;
-    x.fillText("FLIGHTBULL JAHRESRÜCKBLICK", 64, 62);
-    x.fillStyle = "#f4f5f7"; x.font = '800 150px ' + cond;
+    x.fillStyle = leise; x.font = '700 30px ' + cond;
+    x.fillText(T.kopf, 64, 62);
+    x.fillStyle = ink; x.font = '800 150px ' + cond;
     x.fillText(String(r.jahr), 60, 96);
-    x.fillStyle = "#a8aab0"; x.font = '600 30px ' + body;
-    x.fillText(fmtZahl(r.spiele, 0) + " Spiele · " + fmtZahl(r.darts, 0) + " Darts · " + fmtZahl(r.legs, 0) + " Legs · " + fmtZahl(r.genau180, 0) + " 180er", 64, 262);
-    x.fillStyle = "#26272b"; x.fillRect(64, 316, 952, 2);
-    const folien = w.folien.slice(0, 8);
-    const startY = 344;
-    const zeilenH = Math.min(116, Math.floor((1350 - startY - 56) / Math.max(1, folien.length)));
+    x.fillStyle = leise; x.font = '600 30px ' + body;
+    x.fillText(T.zeile(r), 64, 262);
+    x.fillStyle = "rgba(244,245,247,.16)"; x.fillRect(64, 316, 952, 2);
+    const bildFolien = [];
+    w.folien.forEach(function (f) {
+      if (f.chart) {
+        const mit = f.chart.filter(function (m) { return m.average != null; });
+        if (mit.length) {
+          const bester = mit.slice().sort(function (a, b) { return b.average - a.average; })[0];
+          bildFolien.push({ label: f.label, wert: "Ø " + fmtZahl(bester.average, 1), einheit: "", text: "Stärkster Monat: " + (bester.name || "") + " · " + f.chart.length + " Monate" });
+        }
+      } else if (f.vergleich) {
+        const avg = f.vergleich.filter(function (x) { return x.key === "average"; })[0];
+        const co = f.vergleich.filter(function (x) { return x.key === "checkout"; })[0];
+        if (avg) bildFolien.push({ label: f.label, wert: (avg.du == null ? "–" : fmtZahl(avg.du, 1)) + " vs " + fmtZahl(avg.littler, 1), einheit: "", text: "Average · Checkout " + (co && co.du != null ? fmtZahl(co.du, 1) + " %" : "–") + " vs " + (co ? fmtZahl(co.littler, 1) + " %" : "–") });
+      } else bildFolien.push(f);
+    });
+    const folien = bildFolien.slice(0, 9);
+    const startY = 334;
+    const zeilenH = Math.min(112, Math.floor((1310 - startY) / Math.max(1, folien.length)));
+    const dicht = folien.length >= 8;
     folien.forEach(function (f, i) {
       const y = startY + i * zeilenH;
-      x.fillStyle = "#e63e4a"; x.fillRect(64, y + 8, 6, zeilenH - 30);
-      x.fillStyle = "#a8aab0"; x.font = '700 24px ' + cond;
-      x.fillText(String(f.label).toUpperCase(), 90, y + 4);
+      x.fillStyle = rot; x.fillRect(64, y + 8, 6, zeilenH - 24);
+      x.fillStyle = leise; x.font = '700 ' + (dicht ? 22 : 24) + 'px ' + cond;
+      x.fillText(String(f.label).toUpperCase(), 90, y + 2);
       const wert = String(f.wert) + (f.einheit ? " " + f.einheit : "");
-      x.fillStyle = "#f4f5f7"; x.font = '800 ' + (f.motto ? 42 : 50) + 'px ' + cond;
-      x.fillText(wert.length > 36 ? wert.slice(0, 35) + "…" : wert, 90, y + 32);
+      x.fillStyle = ink;
+      const wertY = y + (dicht ? 24 : 32);
+      const wertText = wrappedSchriftPassend(x, wert, 950, f.motto ? (dicht ? 38 : 44) : (dicht ? 46 : 54), f.motto ? 26 : 30, "800", cond);
+      x.fillText(wertText, 90, wertY);
       if (f.text) {
-        x.fillStyle = "#a8aab0"; x.font = '600 22px ' + body;
-        const txt = String(f.text);
-        x.fillText(txt.length > 62 ? txt.slice(0, 61) + "…" : txt, 90, y + 32 + (f.motto ? 48 : 56));
+        x.fillStyle = leise;
+        const textY = wertY + (f.motto ? (dicht ? 42 : 48) : (dicht ? 44 : 54));
+        const textText = wrappedSchriftPassend(x, f.text, 950, dicht ? 20 : 22, 15, "600", body);
+        x.fillText(textText, 90, textY);
       }
     });
-    x.fillStyle = "#a8aab0"; x.font = '700 24px ' + cond;
+    x.fillStyle = leise; x.font = '700 24px ' + cond;
     x.fillText("FLIGHTBULL · DART SCORER", 64, 1302);
     return c;
   }
 
   async function wrappedTeilen() {
     if (!S.wrapped) return;
+    const sp = wrappedSpracheWahl();
+    const T = WRAPPED_UI[sp];
     try {
       if (document.fonts && document.fonts.load) {
         await Promise.all([document.fonts.load('800 100px "Barlow Condensed"'), document.fonts.load('700 30px "Barlow Condensed"')]);
       }
     } catch (e) {}
     const c = wrappedBildZeichnen();
-    if (!c) { toast("Bild konnte nicht erstellt werden."); return; }
+    if (!c) { toast(T.bildFehler); return; }
     const blob = await new Promise(function (res) { try { c.toBlob(res, "image/png"); } catch (e) { res(null); } });
-    if (!blob) { toast("Bild konnte nicht erstellt werden."); return; }
+    if (!blob) { toast(T.bildFehler); return; }
     const name = "flightbull-jahresrueckblick-" + S.wrapped.daten.jahr + ".png";
+    const titel = T.teilenTitel + S.wrapped.daten.jahr;
     S.letztesBild = { blob: blob, name: name };
-    if (await teileBildBlob(blob, name, "FlightBull Jahresrückblick " + S.wrapped.daten.jahr, "")) return;
+    if (await teileBildBlob(blob, name, titel, "")) return;
     let datei = null;
     try { datei = new File([blob], name, { type: "image/png" }); } catch (e) { datei = null; }
     if (datei && navigator.share && navigator.canShare && navigator.canShare({ files: [datei] })) {
       try {
         const geteilt = await Promise.race([
-          navigator.share({ files: [datei], title: "FlightBull Jahresrückblick " + S.wrapped.daten.jahr }).then(function () { return true; }, function () { return false; }),
+          navigator.share({ files: [datei], title: titel }).then(function () { return true; }, function () { return false; }),
           new Promise(function (res) { setTimeout(function () { res(false); }, 2500); })
         ]);
         if (geteilt) return;
       } catch (e) {}
     }
     const url = URL.createObjectURL(blob);
-    modal('<p class="ueber">Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '</p><h2>Als Bild teilen</h2>' +
-      '<img class="wr-bild-vorschau" src="' + url + '" alt="FlightBull Jahresrückblick ' + esc(S.wrapped.daten.jahr) + '">' +
-      '<p class="hinweis">Bild speichern oder direkt mit anderen teilen.</p>' +
-      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="bild-speichern">Bild speichern</button><button type="button" class="knopf leise" data-aktion="modal-zu">Schließen</button></div>', true, true);
+    modal('<p class="ueber">' + esc(T.ober + S.wrapped.daten.jahr) + '</p><h2>' + esc(T.alsBild) + '</h2>' +
+      '<img class="wr-bild-vorschau" src="' + url + '" alt="' + esc(T.alt + S.wrapped.daten.jahr) + '">' +
+      '<p class="hinweis">' + esc(T.hinweis) + '</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="bild-speichern">' + esc(T.speichern) + '</button><button type="button" class="knopf leise" data-aktion="modal-zu">' + esc(T.schliessen) + '</button></div>', true, true);
   }
 
   /* ---------- Runde 4.15: Saison-Liga für Freunde ---------- */
@@ -4995,7 +5571,7 @@
           '<label class="feld"><span class="fb-label">Ende</span><input id="saisonEnde" class="eingabe" type="date" value="' + esc(f.ende) + '"></label>' +
         '</div>' +
         '<div class="optionen-zeile"><span class="label">Modus</span><div class="segmente fb-saison-seg">' + modus + '</div></div>' +
-        '<div class="optionen-zeile"><span class="label">Double-Out</span><button type="button" class="schalter ' + (f.doubleOut ? "an" : "") + '" data-aktion="saison-doubleout" aria-pressed="' + (f.doubleOut ? "true" : "false") + '"><span class="punkt"></span>' + (f.doubleOut ? "An" : "Aus") + '</button></div>' +
+        '<div class="optionen-zeile"><span class="label">Double-Out</span>' + schalterHtml(f.doubleOut, "saison-doubleout", { label: "Double-Out" }) + '</div>' +
         '<div class="fb-saison-spieler-kopf"><span class="fb-label">Spieler (2 bis 8)</span><span class="fb-saison-zaehler">' + f.spieler.length + ' / 8</span></div>' +
         '<div class="fb-saison-chips">' + (chips || '<span class="legende-klein">Noch keine Namen gespeichert. Tippe unten einen Namen ein.</span>') + '</div>' +
         '<div class="fb-saison-name-zeile"><input id="saisonNeuerSpieler" class="eingabe" type="text" maxlength="18" autocomplete="off" placeholder="Neuer Name" value="' + esc(f.neuerName || "") + '" aria-label="Neuer Spielername"><button type="button" class="knopf fb-saison-btn" data-aktion="saison-name-add">Hinzufügen</button></div>' +
@@ -5549,9 +6125,13 @@
       const zahlen = pro
         ? ["Elo " + b.elo, "Ø " + fmtZahl(b.avg, 1), "Checkout " + fmtZahl(b.checkoutQuote, 1) + " %", "180er " + fmtZahl((Number(b.rate180) || 0) * 100, 1) + " %"]
         : ["Elo " + b.elo, b.stufeName];
-      return '<button type="button" class="fb-pokal-bot-zeile" data-aktion="pokal-bot-wahl" data-wert="' + esc(b.name) + '">' +
-        '<span class="fb-pokal-bot-name">' + esc(b.name) + '</span>' +
-        '<span class="fb-pokal-bot-sub">' + esc(zahlen.join(" · ")) + '</span></button>';
+      const gesperrt = L.botGesperrt(b.name, proAktiv());
+      const av = L.botAvatar(b.name);
+      const schild = pro ? (b.name === L.PRO_FREIER_BOT ? ' <span class="fb-pro-schild test">Gratis-Test</span>' : (gesperrt ? ' <span class="fb-pro-schild">Pro</span>' : "")) : "";
+      return '<button type="button" class="fb-pokal-bot-zeile' + (gesperrt ? " gesperrt" : "") + '" data-aktion="pokal-bot-wahl" data-wert="' + esc(b.name) + '">' +
+        '<span class="bot-kat-av" aria-hidden="true">' + (av ? '<img src="' + esc(av) + '" alt="">' : ICONS.bot) + '</span>' +
+        '<span class="fb-pokal-bot-text"><span class="fb-pokal-bot-name">' + esc(b.name) + schild + '</span>' +
+        '<span class="fb-pokal-bot-sub">' + esc(zahlen.join(" · ")) + '</span></span></button>';
     };
     modal('<p class="ueber">K.o.-Turnier</p><h2>Bot hinzufügen</h2>' +
       '<p class="hinweis">Vorhandene Bots mit echten Namen und Stats. Bots spielen ihre Partien automatisch – Bot gegen Bot sofort im Hintergrund.</p>' +
@@ -6493,6 +7073,11 @@
       '</div>' +
       '<h2 class="fb-abschnitt">Weitere Modi</h2>' +
       '<div class="home-modi fb-mehr">' +
+        '<button type="button" class="modus-zeile wurf-einstieg" data-aktion="wurf-oeffnen">' +
+          '<span class="mz-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.4"/><path d="M5 20l3-4 4 2 4-7"/><path d="M12 9l4 2 3-3"/></svg></span>' +
+          '<span class="mz-text"><span class="mz-titel">Wurf-Analyse</span><span class="mz-sub">Skelett, Handpfad &amp; Tipps zur Wurfbewegung · Kamera</span></span>' +
+          '<span class="mz-pfeil" aria-hidden="true">' + ICONS.pfeil + '</span>' +
+        '</button>' +
         '<button type="button" class="modus-zeile pokal-einstieg" data-aktion="pokal-oeffnen">' +
           '<span class="mz-ico" aria-hidden="true">' + ICONS.pokal + '</span>' +
           '<span class="mz-text"><span class="mz-titel">K.o.-Turnier</span><span class="mz-sub">4 oder 8 Spieler · Bots &amp; Freunde · Bracket &amp; Karte · lokal</span></span>' +
@@ -6576,6 +7161,7 @@
         '<div class="knopfreihe">' +
           '<button type="button" class="knopf gold gross" data-aktion="live-scannen">Live-Scanner starten</button>' +
           '<button type="button" class="knopf leise" data-aktion="scannen">' + (HANDY ? "Foto scannen" : "Würfe scannen") + '</button>' +
+          '<button type="button" class="knopf leise" data-aktion="wurf-oeffnen">Wurf-Analyse</button>' +
         '</div>' +
         '<p class="legende-klein">Pause, Weiter, Kamera wechseln und Handeingabe gehen jederzeit. Ohne laufendes Spiel ist der Scanner nur Vorschau.</p>' +
       '</div>' +
@@ -6727,7 +7313,7 @@
         '<p class="hinweis elo-aus-hinweis">Handicap aktiv: Das Ergebnis kommt in Verlauf und Statistik (als Spiel ohne Elo gekennzeichnet), aber nicht in die Rangliste.</p>';
     } else {
       optionen += '<div class="optionen-zeile"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
-        '<button type="button" class="schalter ' + (S.eloAktiv ? "an" : "") + '" data-aktion="elo-toggle" aria-pressed="' + S.eloAktiv + '"><span class="punkt"></span>' + (S.eloAktiv ? "An" : "Aus") + "</button></div>" +
+        schalterHtml(S.eloAktiv, "elo-toggle", { label: "Elo zählen" }) + "</div>" +
         (S.eloAktiv ? "" : '<p class="hinweis elo-aus-hinweis">Ohne Elo: Das Spiel landet im Verlauf und in der Statistik, verändert aber nicht die Rangliste.</p>');
     }
     return '<section class="start start-setup">' +
@@ -6772,9 +7358,9 @@
         return '<button type="button" class="seg ' + (S.start === n ? "aktiv" : "") + '" data-aktion="startwert" data-wert="' + n + '">' + n + "</button>";
       }).join("") + "</div></div>" +
       '<div class="optionen-zeile"><span class="label">Double-Out <small class="legende-klein">(Finish mit Doppel)</small></span>' +
-        '<button type="button" class="schalter ' + (S.doubleOut ? "an" : "") + '" data-aktion="double-out" aria-pressed="' + S.doubleOut + '"><span class="punkt"></span>' + (S.doubleOut ? "An" : "Aus") + "</button></div>" +
+        schalterHtml(S.doubleOut, "double-out", { label: "Double-Out" }) + "</div>" +
       '<div class="optionen-zeile"><span class="label">Double-In <small class="legende-klein">(erst Doppel, dann zählt es)</small></span>' +
-        '<button type="button" class="schalter ' + (S.doubleIn ? "an" : "") + '" data-aktion="double-in" aria-pressed="' + S.doubleIn + '"><span class="punkt"></span>' + (S.doubleIn ? "An" : "Aus") + "</button></div>";
+        schalterHtml(S.doubleIn, "double-in", { label: "Double-In" }) + "</div>";
   }
 
   function spielHtml() {
@@ -6786,7 +7372,9 @@
     const turnierBadge = spiel.turnier ? '<span class="badge gold">' + esc(spiel.turnier.name) + "</span>" : "";
     const pokalNameBadge = spiel.pokal ? (spiel.pokal.name || (S.daten.pokale ? ((S.daten.pokale.find(function (x) { return x && x.id === spiel.pokal.id; }) || {}).name || "") : "")) : "";
     const pokalBadge = spiel.pokal ? '<span class="badge gold fb-pokal-badge">K.o.-Turnier' + (pokalNameBadge ? " · " + esc(pokalNameBadge) : "") + "</span>" : "";
-    const kopfInfo = ((spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regelnKurz(spiel)).replace(" · Handicap · ohne Elo", "");
+    const regeln = regelnKurz(spiel).replace(" · Handicap · ohne Elo", "");
+    const kopfInfo = (spiel.einstellungen.legs > 1 ? "Leg " + spiel.leg + " · " : "") + regeln;
+    const kopfInfoHtml = (spiel.einstellungen.legs > 1 ? 'Leg <span class="fb-leg-nr">' + spiel.leg + '</span> · ' : "") + esc(regeln);
     const badges = turnierBadge + pokalBadge + onlineBadge +
       (spiel.einstellungen && spiel.einstellungen.handicap ? '<span class="badge handicap-badge">Handicap</span>' : "") +
       (ohneElo ? '<span class="badge elo-aus-badge">ohne Elo</span>' : "");
@@ -6795,7 +7383,7 @@
       '<div class="spiel-kopf"><div class="spiel-kopf-text">' +
         '<div class="spiel-titel-zeile"><h1>' + esc(L.modusName(spiel)) + '</h1>' +
         '<span class="spiel-status' + (imOnline ? " online" : "") + '"><i aria-hidden="true"></i>' + (imOnline ? "Online" : "Lokal") + '</span></div>' +
-        '<p class="spiel-info">' + esc(kopfInfo) + '</p>' +
+        '<p class="spiel-info">' + kopfInfoHtml + '</p>' +
         '<div class="badges">' + badges + '</div>' +
       '</div><div class="spiel-kopf-knoepfe">' +
         '<button type="button" class="icon-knopf' + (S.miniAktiv ? " aktiv" : "") + '" data-aktion="mini-toggle" aria-label="Mini-Ansicht umschalten" title="Mini-Ansicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><rect x="12.5" y="9" width="5" height="6" fill="currentColor" stroke="none"/></svg></button>' +
@@ -6803,8 +7391,8 @@
         '<button type="button" class="icon-knopf" data-aktion="spiel-einstellungen" aria-label="Einstellungen im Spiel" title="Einstellungen">' + ICONS.zahnrad + "</button>" +
         '<button type="button" class="icon-knopf sp-mehr-knopf' + (S.mehrOffen ? " aktiv" : "") + '" data-aktion="spiel-mehr" aria-label="Mehr zum Spiel" title="Mehr">' + mehrIcon + "</button>" +
       "</div></div>" +
-      (istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + "</div>") +
-      '<div class="spiel-layout ohne-seite"><div class="aufnahme-karte">' + aufnahmeHtml(spiel, p) + "</div></div>" +
+      (istTeamModus(spiel) ? teamLeiste(spiel) : spielerZoneHtml(spiel)) +
+      '<div class="spiel-layout ohne-seite"><div class="aufnahme-karte">' + aufnahmeHtml(spiel, p, !istTeamModus(spiel)) + "</div></div>" +
       spMehrHtml(spiel, kopfInfo, badges) +
     "</section>";
   }
@@ -6881,6 +7469,67 @@
       if (hc.length) info = (info ? info + " · " : "") + "Handicap: " + hc.join(" · ");
     }
     return info;
+  }
+
+  function spielerRausStatus(spiel, p) {
+    return (spiel.modus === "killer" && p.leben <= 0) || !!p.fertig;
+  }
+
+  function spielerWert(spiel, p) {
+    let wert;
+    let label = "Rest";
+    if (spiel.modus === "clock") { wert = L.UHR_ZIELE[p.ziel] != null ? L.UHR_ZIELE[p.ziel] : "✓"; label = "Ziel"; }
+    else if (spiel.modus === "killer") { wert = p.leben > 0 ? p.leben : "✕"; label = "Leben"; }
+    else if (spiel.modus === "training121") { wert = p.fertig ? "✓" : p.ziel; label = "Ziel"; }
+    else if (spiel.modus === "catch40") { wert = p.gesamt || 0; label = "Punkte"; }
+    else if (spiel.modus === "cricket") { wert = p.punkte; label = spiel.einstellungen && spiel.einstellungen.variante === "cutthroat" ? "Strafpunkte" : "Punkte"; }
+    else if (spiel.modus === "shanghai" || spiel.modus === "bobs27") { wert = p.punkte; label = "Punkte"; }
+    else { wert = p.punkte; label = "Rest"; }
+    return { wert: wert, label: label };
+  }
+
+  // Spielerkarten: Stapel oben rechts (oberste Karte ist die nächste), aktive Karte groß unten links.
+  function spielerZoneHtml(spiel) {
+    const imOnline = onlineAktiv();
+    const n = spiel.spieler.length;
+    const aktiv = spiel.aktiv;
+    const reihenfolge = [];
+    for (let k = 1; k < n; k++) {
+      const i = (aktiv + k) % n;
+      if (i !== aktiv) reihenfolge.push(i);
+    }
+    const wartend = reihenfolge.filter(function (i) { return !spielerRausStatus(spiel, spiel.spieler[i]); });
+    const fertig = reihenfolge.filter(function (i) { return spielerRausStatus(spiel, spiel.spieler[i]); });
+    const alle = wartend.concat(fertig);
+    const sichtbar = alle.slice(0, 3);
+    const mehr = alle.length - sichtbar.length;
+    const stapel = sichtbar.map(function (i, tiefe) {
+      const p = spiel.spieler[i];
+      const w = spielerWert(spiel, p);
+      return '<div class="spieler-chip stapel-chip' + (spielerRausStatus(spiel, p) ? " raus" : "") + (p.bot ? " ist-bot" : "") + '" data-spieler="' + i + '" data-tiefe="' + tiefe + '" style="--d:' + tiefe + '" title="' + esc(p.name) + " · " + esc(w.wert) + " " + esc(w.label) + '">' +
+        '<span class="chip-kopf">' + avatarHtml(p, i) + '<span class="name">' + esc(p.name) + (imOnline && i === S.online.ich ? ' <span class="du-tag">Du</span>' : "") + '</span></span>' +
+        '<span class="wert">' + w.wert + '</span></div>';
+    }).join("");
+    const pa = spiel.spieler[aktiv];
+    const wa = spielerWert(spiel, pa);
+    const legs = spiel.einstellungen.legs > 1 ? "●".repeat(pa.legs) + "○".repeat(Math.max(0, spiel.einstellungen.legs - pa.legs)) : "";
+    const letzteDarts = spiel.letzteAufnahme && spiel.letzteAufnahme.spieler === aktiv && Array.isArray(spiel.letzteAufnahme.darts) && spiel.letzteAufnahme.darts.length
+      ? spiel.letzteAufnahme.darts.map(function (d) { return L.dartLabel(d); }).join(" · ") : "";
+    const aktivHtml = '<div class="spieler-chip aktiv' + (spielerRausStatus(spiel, pa) ? " raus" : "") + (pa.bot ? " ist-bot" : "") + '" data-spieler="' + aktiv + '">' +
+      '<span class="chip-kopf">' + avatarHtml(pa, aktiv) + '<span class="name">' + esc(pa.name) + (imOnline && aktiv === S.online.ich ? ' <span class="du-tag">Du</span>' : "") + '</span><span class="chip-zug">am Zug</span></span>' +
+      '<span class="chip-wert"><span class="wert">' + wa.wert + '</span><span class="chip-label">' + esc(wa.label) + '</span></span>' +
+      '<span class="legs" aria-label="' + pa.legs + ' Legs">' + legs + '</span>' +
+      '<span class="chip-letzte">' + (letzteDarts ? "Zuletzt " + esc(letzteDarts) : "Noch kein Wurf") + '</span>' +
+    '</div>';
+    const pfeil = '<svg class="sp-pfeil" viewBox="0 0 46 42" fill="none" aria-hidden="true"><path d="M44 4 C 30 4, 14 12, 5 37" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M5 37 L6.5 28.5 M5 37 L13.5 35" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+    const mehrChip = mehr > 0 ? '<span class="sp-mehr-chip" aria-label="' + mehr + ' weitere Spieler">+' + mehr + '</span>' : "";
+    return '<div class="spieler-zone" role="group" aria-label="Spieler">' +
+      '<div class="spieler-zone-inner">' +
+        '<div class="spieler-stapel" role="group" aria-label="Nächste Spieler">' + stapel + mehrChip + '</div>' +
+        pfeil +
+        aktivHtml +
+      '</div>' +
+    '</div>';
   }
 
   function spielerLeiste(spiel) {
@@ -6972,7 +7621,7 @@
     return "Alle Felder zu.";
   }
 
-  function aufnahmeHtml(spiel, p) {
+  function aufnahmeHtml(spiel, p, ohneKopf) {
     const imOnline = onlineAktiv();
     const meinZug = imOnline && spiel.aktiv === S.online.ich;
     const meinName = imOnline && S.online.raum && S.online.raum.spieler[S.online.ich] ? S.online.raum.spieler[S.online.ich].name : (imOnline ? S.online.name : "");
@@ -7005,10 +7654,11 @@
     const korrektur = (!imOnline && Array.isArray(spiel.aufnahmenLog) && spiel.aufnahmenLog.length && !p.bot)
       ? '<button type="button" class="icon-knopf sp-korrektur" data-aktion="aufnahme-korrektur" aria-label="Aufnahme korrigieren" title="Aufnahme korrigieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4.2-1 10.6-10.6-3.2-3.2L5 15.8 4 20Z"/><path d="M13.8 6.9l3.2 3.2"/></svg></button>'
       : "";
-    return '<div class="aufnahme-kopf"><div class="sp-auf-kopf"><p class="ueber">Jetzt dran</p><h2>' + esc(p.name) +
+    const kopf = ohneKopf ? "" : '<div class="aufnahme-kopf"><div class="sp-auf-kopf"><p class="ueber">Jetzt dran</p><h2>' + esc(p.name) +
       (p.bot ? ' <span class="badge bot-badge">Bot</span>' : "") + teamBadge + "</h2>" +
       (info ? '<p class="hinweis">' + esc(info) + "</p>" : "") + "</div>" +
-      '<div class="rest"><span class="rest-zahl' + zielKlasse + '">' + gross + '</span><span class="rest-label">' + label + "</span></div></div>" +
+      '<div class="rest"><span class="rest-zahl' + zielKlasse + '" data-spieler="' + spiel.aktiv + '">' + gross + '</span><span class="rest-label">' + label + "</span></div></div>";
+    return kopf +
       onlineHinweis +
       checkoutHtml(spiel, p) +
       (p.bot ? '<div class="bot-hinweis"><span class="bot-puls"></span>Bot wirft automatisch …</div>' : "") +
@@ -7813,7 +8463,7 @@
     if (zugendeFuerErgebnis(r)) { /* Zug-Ende-Anzeige */ }
     else if (r.ereignis === "bust") toast(p.name + " überwirft sich – der Punktestand bleibt.");
     else if (r.ereignis === "leg") zeigeLeg(r);
-    else if (r.ereignis === "spiel") zeigeSieg();
+    else if (r.ereignis === "spiel") zeigeGewinn();
   }
 
 
@@ -7849,7 +8499,7 @@
     if (zugendeFuerErgebnis(r)) { /* Zug-Ende-Anzeige */ }
     else if (r.ereignis === "bust") toast(opt && opt.quelle === "scorer" ? "Auto-Scoring: Überworfen – der Punktestand bleibt." : "Überworfen – der Punktestand bleibt.");
     else if (r.ereignis === "leg") zeigeLeg(r);
-    else if (r.ereignis === "spiel") zeigeSieg();
+    else if (r.ereignis === "spiel") zeigeGewinn();
     else if (opt && opt.quelle === "scorer") toast("Auto-Scoring: " + L.scorerWurfText(opt.wurf));
   }
 
@@ -7893,7 +8543,7 @@
     if (zugendeFuerErgebnis(letztes)) return;
     toast(text + " · Rückgängig möglich", "Rückgängig", undo);
     if (letztes.ereignis === "leg") zeigeLeg(letztes);
-    else if (letztes.ereignis === "spiel") zeigeSieg();
+    else if (letztes.ereignis === "spiel") zeigeGewinn();
   }
 
   function undo() {
@@ -7958,12 +8608,12 @@
     }
     const chips = spiel.spieler.map(function (q, i) {
       const qw = grossWert(spiel, q);
-      return '<span class="gross-chip ' + (i === spiel.aktiv ? "aktiv" : "") + '"><span class="gross-chip-name">' + esc(q.name) + (q.bot ? " · Bot" : "") + '</span><b>' + qw.zahl + '</b></span>';
+      return '<span class="gross-chip ' + (i === spiel.aktiv ? "aktiv" : "") + '" data-spieler="' + i + '"><span class="gross-chip-name">' + esc(q.name) + (q.bot ? " · Bot" : "") + '</span><b>' + qw.zahl + '</b></span>';
     }).join("");
-    const legText = e.legs > 1 ? " · Leg " + spiel.leg + " · Best of " + (e.legs * 2 - 1) : "";
+    const legText = e.legs > 1 ? ' · Leg <span class="fb-leg-nr">' + spiel.leg + '</span> · Best of ' + (e.legs * 2 - 1) : "";
     return '<section class="gross-anzeige" data-aktion="gross-zu" role="button" tabindex="0" aria-label="Große Anzeige. Tippen zum Zurückkehren.">' +
-      '<div class="gross-kopf"><span class="gross-titel">' + esc(L.modusName(spiel)) + esc(legText) + '</span><span class="gross-werfer">' + esc(p.name) + (p.bot ? " · Bot" : "") + (e.handicap ? " · Handicap" : "") + '</span></div>' +
-      '<div class="gross-mitte"><div class="gross-zahl' + (w.klasse || "") + '">' + w.zahl + '</div><div class="gross-label">' + esc(w.label) + '</div></div>' +
+      '<div class="gross-kopf"><span class="gross-titel">' + esc(L.modusName(spiel)) + legText + '</span><span class="gross-werfer">' + esc(p.name) + (p.bot ? " · Bot" : "") + (e.handicap ? " · Handicap" : "") + '</span></div>' +
+      '<div class="gross-mitte"><div class="gross-zahl' + (w.klasse || "") + '" data-spieler="' + spiel.aktiv + '">' + w.zahl + '</div><div class="gross-label">' + esc(w.label) + '</div></div>' +
       '<div class="gross-letzte"><div class="gross-lz-kopf">Letzte Aufnahme' + (lzName ? " · " + esc(lzName) : "") + '</div>' +
         '<div class="gross-lz-inhalt"><span class="gross-lz-darts">' + lzDarts + '</span>' + (lzSumme ? '<span class="gross-lz-summe">' + lzSumme + '</span>' : "") + '</div></div>' +
       '<div class="gross-spieler">' + chips + '</div>' +
@@ -8106,6 +8756,9 @@
     try {
       kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + '</div>';
     } catch (e) { kopfHtml = ""; }
+    // Die Zug-Ende-Anzeige liegt über dem Spiel: Der Kartenwechsel wird erst beim
+    // Schließen sichtbar, deshalb den Animationsstand auf "noch nicht gezeigt" setzen.
+    spSpielSnap.aktiv = -1;
     zeigeZugende({ art: "spiel", info: info, kopfHtml: kopfHtml, modusName: L.modusName(spiel) });
     return true;
   }
@@ -8118,6 +8771,9 @@
     try {
       kopfHtml = istTeamModus(spiel) ? teamLeiste(spiel) : '<div class="spieler-leiste">' + spielerLeiste(spiel) + '</div>';
     } catch (e) { kopfHtml = ""; }
+    // Die Zug-Ende-Anzeige liegt über dem Spiel: Der Kartenwechsel wird erst beim
+    // Schließen sichtbar, deshalb den Animationsstand auf "noch nicht gezeigt" setzen.
+    spSpielSnap.aktiv = -1;
     zeigeZugende({ art: "spiel", info: info, kopfHtml: kopfHtml, modusName: L.modusName(spiel) });
     return true;
   }
@@ -8286,7 +8942,7 @@
     schliesseModal();
     render();
     toast("Aufnahme korrigiert · Rückgängig möglich", "Rückgängig", undo);
-    if (neu.sieger != null) zeigeSieg();
+    if (neu.sieger != null) zeigeGewinn();
   }
 
   function callerBruecke() {
@@ -8383,12 +9039,12 @@
       ? '<div class="einst-zeile"><div class="einst-text"><strong>Wurfbild erfassen</strong><small>' + (wbAn
           ? "An – jeder eingegebene Dart wird mit Zahl und Ring für das Wurfbild gespeichert. Kein extra Tipp nötig."
           : "Aus – für dieses Spiel werden keine Wurfbild-Daten gespeichert. Jederzeit einschaltbar.") + '</small></div>' +
-        '<button type="button" class="schalter ' + (wbAn ? "an" : "") + '" data-aktion="spiel-wurfbild" aria-pressed="' + wbAn + '" aria-label="Wurfbild erfassen"><span class="punkt"></span>' + (wbAn ? "An" : "Aus") + "</button></div>"
+        schalterHtml(wbAn, "spiel-wurfbild", { label: "Wurfbild erfassen" }) + "</div>"
       : "";
     function zeile(key, titel, text) {
       const an = spielOption(key);
       return '<div class="einst-zeile"><div class="einst-text"><strong>' + titel + "</strong><small>" + text + '</small></div>' +
-        '<button type="button" class="schalter ' + (an ? "an" : "") + '" data-aktion="spiel-option" data-wert="' + key + '" aria-pressed="' + an + '" aria-label="' + titel + '"><span class="punkt"></span>' + (an ? "An" : "Aus") + "</button></div>";
+        schalterHtml(an, "spiel-option", { wert: key, label: titel }) + "</div>";
     }
     const eloText = hcSpiel
       ? "Aus – Handicap-Spiel: immer ohne Elo, zählt nicht für die Rangliste."
@@ -8399,8 +9055,8 @@
           : (ohneElo ? "Aus – ohne Elo: kommt in den Verlauf, aber nicht in die Rangliste." : "An – zählt für Rangliste und Ligen.");
     const eloZeile = '<div class="einst-zeile"><div class="einst-text"><strong>Elo zählen</strong><small>' + eloText + "</small></div>" +
       (imOnline || istTeam || hcSpiel
-        ? '<span class="schalter ' + (ohneElo ? "" : "an") + '" aria-disabled="true"><span class="punkt"></span>' + (ohneElo ? "Aus" : "An") + "</span>"
-        : '<button type="button" class="schalter ' + (ohneElo ? "" : "an") + '" data-aktion="spiel-elo" aria-pressed="' + !ohneElo + '" aria-label="Elo zählen"><span class="punkt"></span>' + (ohneElo ? "Aus" : "An") + "</button>") +
+        ? schalterHtml(!ohneElo, null, { label: "Elo zählen" })
+        : schalterHtml(!ohneElo, "spiel-elo", { label: "Elo zählen" })) +
       "</div>";
     modal(
       '<div class="einst-kopf"><div><p class="ueber">Im Spiel</p><h2>Einstellungen</h2>' +
@@ -8484,6 +9140,7 @@
   function botTag(name) {
     const info = L.botInfo(name);
     if (!info) return "";
+    if (info.eigene) return ' <span class="bot-tag" title="Eigener Bot · Average ' + fmtZahl(info.avg, 1) + '">Eigener Bot</span>';
     if (info.pro) return ' <span class="bot-tag pro" title="Profi-Bot · Elo ' + info.elo + ' · Näherung aus öffentlichen Statistiken">Profi-Bot</span>';
     return ' <span class="bot-tag" title="Bot · Elo ' + info.elo + (info.profil ? ' · ' + esc(info.profil) : '') + '">Bot</span>';
   }
@@ -8555,6 +9212,109 @@
       '<button type="button" class="knopf gold" data-aktion="modal-zu">Weiter</button></div>',
       true
     );
+  }
+
+  function gewinnWahlErlaubt(spiel) {
+    if (!spiel || spiel.sieger == null) return false;
+    if (onlineAktiv() || spiel.botDuell || spiel.turnier || spiel.pokal) return false;
+    return true;
+  }
+
+  // Bei einem Spielgewinn zuerst die Auswahl zeigen; nur Turnier, K.o., Online und Bot-Duelle
+  // gehen wie bisher direkt zum Endscreen.
+  function zeigeGewinn() {
+    const spiel = aktivesSpiel();
+    if (!spiel || spiel.sieger == null) return;
+    if (!gewinnWahlErlaubt(spiel)) { zeigeSieg(); return; }
+    zeigeGewinnWahl();
+  }
+
+  function zeigeGewinnWahl() {
+    const spiel = aktivesSpiel();
+    if (!spiel || spiel.sieger == null) return;
+    const gewinner = spiel.spieler[spiel.sieger];
+    if (!gewinner) return;
+    const istTeam = istTeamModus(spiel);
+    const name = istTeam ? teamName(gewinner.team) : gewinner.name;
+    const stand = istTeam
+      ? esc(teamName(0)) + " " + teamLegs(spiel, 0) + " : " + teamLegs(spiel, 1) + " " + esc(teamName(1))
+      : spiel.spieler.map(function (p) { return esc(p.name) + " " + p.legs; }).join(" · ");
+    modal(
+      '<p class="ueber">Spiel beendet</p><h2>' + esc(name) + " gewinnt</h2>" +
+      '<p class="hinweis fb-gewinn-stand">' + stand + "</p>" +
+      '<div class="fb-gewinn-wahl">' +
+        '<button type="button" class="knopf gold fb-gewinn-knopf" data-aktion="gewinn-weiter"><span class="fb-gewinn-titel">Weiterspielen</span> <span class="fb-gewinn-sub">(nächster Leg)</span></button>' +
+        '<button type="button" class="knopf fb-gewinn-knopf" data-aktion="gewinn-neue-runde"><span class="fb-gewinn-titel">Neue Runde</span> <span class="fb-gewinn-sub">Zur Konfiguration mit denselben Spielern</span></button>' +
+        '<button type="button" class="knopf leise fb-gewinn-knopf" data-aktion="gewinn-ende"><span class="fb-gewinn-titel">Spiel beenden</span> <span class="fb-gewinn-sub">Endstand mit Statistik und Average</span></button>' +
+      "</div>",
+      false
+    );
+  }
+
+  function gewinnWeiterspielen() {
+    const spiel = S.daten && S.daten.laufendesSpiel;
+    if (!spiel || spiel.sieger == null) return;
+    const gewinner = spiel.sieger;
+    let neu;
+    try { neu = L.weiterSpielen(spiel); } catch (e) { toast(e.message); return; }
+    if (!neu || neu.sieger != null) return;
+    schliesseModal();
+    S.daten.laufendesSpiel = neu;
+    S.undo = [];
+    S.mult = 1;
+    S.grossAnzeige = false;
+    sprachReset();
+    speichern();
+    render();
+    callerNachAufnahme({ aktiv: gewinner }, neu);
+    try { window.scrollTo(0, 0); } catch (e) {}
+  }
+
+  function gewinnNeueRunde() {
+    const spiel = S.daten && S.daten.laufendesSpiel;
+    if (!spiel || spiel.sieger == null) return;
+    const e = spiel.einstellungen || {};
+    spielBeendenArchivieren(spiel);
+    const neuR = S.neueRekorde;
+    S.neueRekorde = null;
+    S.modus = spiel.modus === "clock" && e.nurDoppel ? "clock-doppel" : spiel.modus;
+    S.start = Number(e.start) || 501;
+    S.doubleOut = e.doubleOut !== false;
+    S.doubleIn = !!e.doubleIn;
+    S.legs = Math.max(1, Math.min(3, Number(spiel.legsBasis || e.legs) || 1));
+    S.cricketVariante = e.variante === "cutthroat" ? "cutthroat" : "standard";
+    S.clockNurDoppel = !!e.nurDoppel;
+    S.verfehlt121 = e.verfehlt === "bleiben" ? "bleiben" : "zurueck";
+    S.eloAktiv = e.elo !== false;
+    S.scorerModus = false;
+    S.kategorie = kategorieVonModus(S.modus);
+    S.auswahl = spiel.spieler.map(function (p) {
+      if (!p.bot && S.daten.namen.indexOf(p.name) < 0) S.daten.namen.push(p.name);
+      return { name: p.name, bot: !!p.bot, stufe: p.stufe || 0 };
+    });
+    S.handicap = {};
+    if (spiel.modus === "x01") {
+      spiel.spieler.forEach(function (p) {
+        const hs = typeof p.handicapStart === "number" ? p.handicapStart : null;
+        const ed = Math.max(0, Number(p.extraDarts) || 0);
+        if (hs != null || ed > 0) S.handicap[p.name] = { start: hs, extraDarts: ed };
+      });
+      // Handicap wie im beendeten Spiel: aus Elo automatisch oder ohne Automatik (auch ohne Handicap).
+      S.hcAuto = !!spiel.handicapAuto;
+    }
+    S.daten.laufendesSpiel = null;
+    S.undo = [];
+    S.mult = 1;
+    S.grossAnzeige = false;
+    S.startAnsicht = "setup";
+    S.tab = "spiel";
+    versteckeZugende();
+    schliesseModal();
+    speichern();
+    render();
+    fbAnsichtRein();
+    try { window.scrollTo(0, 0); } catch (err) {}
+    toast("Neue Runde · Spieler und Einstellungen sind vorbelegt." + (neuR && neuR.length ? " Neuer Rekord: " + neuR.map(function (r) { return r.titel + " (" + r.deltaText + ")"; }).join(", ") + "." : ""));
   }
 
   function zeigeSieg() {
@@ -10104,7 +10864,7 @@
         }).join("") +
       "</div></div>" +
       '<div class="optionen-zeile" style="margin-top:12px"><span class="label">Elo zählen <small class="legende-klein">(Rangliste und Ligen)</small></span>' +
-        '<button type="button" class="schalter ' + (S.tuElo ? "an" : "") + '" data-aktion="turnier-elo" aria-pressed="' + S.tuElo + '"><span class="punkt"></span>' + (S.tuElo ? "An" : "Aus") + "</button></div>" +
+        schalterHtml(S.tuElo, "turnier-elo", { label: "Elo zählen" }) + "</div>" +
       (S.tuElo ? "" : '<p class="hinweis elo-aus-hinweis">Ohne Elo: Die Turnierspiele kommen in Verlauf und Statistik, zählen aber nicht für die Rangliste.</p>') +
       '<div class="trenner"></div><h2>Spieler</h2>' +
       '<div class="chips">' + namenChips(S.tuAuswahl, "tu-name-toggle") +
@@ -10703,10 +11463,12 @@
       return '<div class="wb-zeile" title="' + x.segment + ': ' + x.anzahl + ' Treffer">' +
         '<span class="wb-zeile-nr">' + (x.segment === 25 ? "Bull" : x.segment) + '</span>' +
         '<span class="wb-balken"><i style="width:' + (Math.max(0, Math.min(1, x.anteil / maxAnteil)) * 100).toFixed(1) + '%;opacity:' + (op > 0 ? Math.max(0.4, op) : 0) + '"></i></span>' +
-        '<span class="wb-zeile-wert">' + x.anzahl + '×</span><span class="wb-zeile-quote">' + (x.anteil > 0 ? fmtProzent(x.anteil) : "0 %") + '</span></div>';
+        '<span class="wb-zeile-wert">' + x.anzahl + '×</span>' +
+        '<span class="wb-zeile-sdt" title="Single · Doppel · Triple">S ' + (x.single || 0) + ' · D ' + (x.doppel || 0) + ' · T ' + (x.triple || 0) + '</span>' +
+        '<span class="wb-zeile-quote">' + (x.anteil > 0 ? fmtProzent(x.anteil) : "0 %") + '</span></div>';
     }).join("");
     return '<div class="karte wb-karte">' +
-      '<div class="wb-kopf"><div><h2>Wurfbild</h2><p class="hinweis">Verteilung der getroffenen Segmente und Trefferquote je Zahl aus ' + bild.spiele + ' ' + (bild.spiele === 1 ? "Spiel" : "Spielen") + '. Schwache Zahlen zeigen, wo du am seltensten triffst.</p></div>' +
+      '<div class="wb-kopf"><div><h2>Wurfbild</h2><p class="hinweis">Verteilung der getroffenen Segmente und Trefferquote je Zahl aus ' + bild.spiele + ' ' + (bild.spiele === 1 ? "Spiel" : "Spielen") + '. Jede Zeile zeigt zusätzlich die Aufteilung in Single, Doppel und Triple. Schwache Zahlen zeigen, wo du am seltensten triffst.</p></div>' +
         '<span class="wb-gesamt"><b>' + fmtProzent(bild.quote) + '</b><small>Trefferquote · ' + bild.gesamt + ' Darts</small></span></div>' +
       '<div class="chips wb-spieler">' + namen.map(function (n) {
         const an = n === name;
@@ -10996,36 +11758,104 @@
     '</div>';
   }
 
+  function duGegenLittlerHtml() {
+    const v = L.duGegenLittler(S.daten.verlauf || [], aktiverSpielerName());
+    const av = L.botAvatar(v.gegner) || "avatars/luke-littler.svg";
+    const zeilen = v.werte.map(function (w) {
+      const n = w.key === "rate180" ? 2 : (w.key === "beste" ? 0 : 1);
+      function wt(x) { return x == null || !isFinite(Number(x)) ? "–" : fmtZahl(x, n) + (w.einheit || ""); }
+      return '<div class="fb-dgl-zeile"><span class="fb-dgl-label">' + esc(w.label) + '</span>' +
+        '<span class="fb-dgl-wert du' + (w.besser === true ? " besser" : "") + '"><small>Du</small><b>' + wt(w.du) + '</b></span>' +
+        '<span class="fb-dgl-wert"><small>' + esc(v.gegner) + '</small><b>' + wt(w.littler) + '</b></span></div>';
+    }).join("");
+    return '<div class="karte fb-dgl-karte"><div class="fb-dgl-kopf"><img class="fb-dgl-av" src="' + esc(av) + '" alt="">' +
+      '<div><span class="fb-label">DU GEGEN LITTLER</span><h2>' + esc(v.spieler || "Du") + ' gegen ' + esc(v.gegner) + '</h2>' +
+      '<p class="hinweis">Dein Average, deine Checkout-Quote und deine 180er pro Leg im direkten Vergleich mit dem Profi-Bot.' + (v.verfuegbar ? "" : " Noch keine Spiele für " + esc(v.spieler || "dich") + " im Verlauf.") + '</p></div></div>' +
+      '<div class="fb-dgl-liste">' + zeilen + '</div>' +
+      '<p class="legende-klein">' + esc(v.hinweis) + '</p></div>';
+  }
+
+  function statProTeaserHtml() {
+    return '<div class="karte fb-pro-teaser"><div class="fb-pro-teaser-kopf"><span class="fb-pro-schild">PRO</span><div><span class="fb-label">FLIGHTBULL PRO</span><h2>Mehr aus deinen Würfen holen</h2></div></div>' +
+      '<ul class="fb-pro-teaser-liste"><li>Wurfbild-Heatmap mit Single-, Doppel- und Triple-Anteil je Zahl</li><li>Checkout-Quote, Trends, Average-Verlauf und „Du gegen Littler“</li><li>Leg-Verlauf, Elo-Kurve, Formkurve und Head-to-Head</li><li>Export als PDF und CSV</li></ul>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="pro-oeffnen" data-wert="statistik">Pro ansehen</button><button type="button" class="knopf leise" data-aktion="pro-zum-spiel">Zum Spiel</button></div></div>';
+  }
+
+  function exportKarteHtml() {
+    const spieler = (S.statFilter && S.statFilter.spieler) || aktiverSpielerName();
+    const info = S.exportInfo;
+    return '<div class="karte fb-export-karte"><span class="fb-label">EXPORT</span><h2>Statistik als Datei</h2>' +
+      '<p class="hinweis">Alle Spiele aus deinem Verlauf für ' + esc(spieler) + ' als PDF oder CSV. In der Handy-App landet die Datei direkt auf dem Gerät, im Browser im Downloads-Ordner.</p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="export-pdf">PDF exportieren</button><button type="button" class="knopf" data-aktion="export-csv">CSV exportieren</button></div>' +
+      (info ? '<p class="fb-export-status" role="status">' + esc(info.text) + '</p>' : "") + '</div>';
+  }
+
+  function dateiSpeichern(name, inhalt, mime) {
+    let bruecke = null;
+    try { bruecke = window.FlightBullAndroid || null; } catch (e) { bruecke = null; }
+    if (bruecke && typeof bruecke.backupSpeichern === "function") {
+      let ergebnis = null;
+      try { ergebnis = JSON.parse(String(bruecke.backupSpeichern(name, inhalt) || "{}")); } catch (e) { ergebnis = null; }
+      if (ergebnis && ergebnis.ok) return { ok: true, text: name + " gespeichert" + (ergebnis.pfad ? ": " + ergebnis.pfad : ".") };
+      return { ok: false, text: "Die App konnte " + name + " nicht speichern" + (ergebnis && ergebnis.fehler ? ": " + ergebnis.fehler : ".") };
+    }
+    try {
+      const blob = new Blob([inhalt], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 2000);
+      return { ok: true, text: name + " gespeichert im Downloads-Ordner." };
+    } catch (e) {
+      return { ok: false, text: name + " konnte nicht gespeichert werden." };
+    }
+  }
+
+  function exportDatei(art) {
+    const spieler = (S.statFilter && S.statFilter.spieler) || aktiverSpielerName();
+    const name = "flightbull-statistik-" + L.tagDatum(new Date()) + "." + art;
+    const inhalt = art === "pdf" ? L.exportPdf(S.daten.verlauf || [], { spieler: spieler }) : L.exportCsv(S.daten.verlauf || [], { spieler: spieler });
+    const r = dateiSpeichern(name, inhalt, art === "pdf" ? "application/pdf" : "text/csv;charset=utf-8");
+    S.exportInfo = { art: art, ok: r.ok, text: r.text };
+    render();
+    toast(r.text);
+  }
+
   function statistikHtml() {
     const liste = L.statistik(S.daten.verlauf);
     if (!liste.length) {
       return '<section><div class="hero"><p class="ueber">Statistik</p><h1>Noch keine Zahlen</h1>' +
         '<p class="unter">Nach dem ersten Spiel stehen hier Elo, Siege, Schnitt und Finishes.</p></div>' +
-        '<div class="leer-karte">Die Statistik wächst mit jedem Spiel. Wurfbild und Leg-Verlauf erscheinen hier automatisch, sobald du die passenden Spiele gespielt hast.</div></section>';
+        '<div class="leer-karte">Die Statistik wächst mit jedem Spiel. Wurfbild und Leg-Verlauf erscheinen hier automatisch, sobald du die passenden Spiele gespielt hast.</div>' +
+        '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="pro-zum-spiel">Zum Spiel</button><button type="button" class="knopf leise" data-aktion="pro-oeffnen" data-wert="statistik">Was Pro bringt</button></div></section>';
     }
     const verlauf = S.daten.verlauf || [];
+    const pro = proAktiv();
     const zeilen = liste.map(function (s, i) {
       return "<tr><td class=\"platz\">" + (i + 1) + "</td><td>" + esc(s.name) + botTag(s.name) + "</td><td>" + s.spiele + "</td><td>" + s.siege +
         "</td><td>" + fmtZahl(s.schnitt, 1) + "</td><td>" + s.x01.beste + "</td><td>" + s.x01.genau180 +
         "</td><td>" + s.x01.checkouts + "</td><td>" + (s.x01.hoechstesFinish || "-") + "</td></tr>";
     }).join("");
+    const proBlock = pro
+      ? duGegenLittlerHtml() + wurfbildKarteHtml() + erweiterteStatistikHtml() + legKarteHtml() + eloVerlaufKarteHtml() + formkurveKarteHtml() + h2hKarteHtml() + exportKarteHtml()
+      : statProTeaserHtml();
     return '<section class="fb-stat"><div class="hero fb-stat-hero"><p class="ueber">Statistik</p><h1>Wer steht oben?</h1>' +
       '<p class="unter">Elo wie im Schach und alle Zahlen aus dem Verlauf. Der Schnitt und die Finishes zählen nur bei 301 und 501.</p>' +
-      '<p class="hero-meta">' + verlauf.length + (verlauf.length === 1 ? " Spiel" : " Spiele") + ' im Verlauf</p></div>' +
+      '<p class="hero-meta">' + verlauf.length + (verlauf.length === 1 ? " Spiel" : " Spiele") + ' im Verlauf' + (pro ? " · Pro aktiv" : "") + '</p></div>' +
       statistikTopHtml(verlauf) +
-      wurfbildKarteHtml() +
-      legKarteHtml() +
+      proBlock +
       eloKarteHtml() +
-      eloVerlaufKarteHtml() +
-      formkurveKarteHtml() +
-      h2hKarteHtml() +
-      rekordeKarteHtml() +
       '<h2 class="abschnitt-titel">Wurf-Statistik</h2>' +
       '<div class="stat-rahmen"><table class="statistik"><thead><tr><th>#</th><th>Spieler</th><th>Spiele</th><th>Siege</th><th>Schnitt</th><th>Bestes</th><th>180</th><th>Checkouts</th><th>Finish</th></tr></thead><tbody>' +
       zeilen + "</tbody></table></div>" +
-      erweiterteStatistikHtml() +
       wrappedKarteHtml() +
       dartSetStatistikHtml() +
+      rekordeKarteHtml() +
       "</section>";
   }
 
@@ -11081,7 +11911,7 @@
     return '<div class="karte fb-optionen-karte"><h2>Ton</h2>' +
       '<div class="fb-option"><div class="fb-option-text"><strong>Ton bei 180 und bestem Leg</strong>' +
         '<small>' + (an ? "An – bei einer 180 und einem neuen besten Leg ertönt ein kurzer Ton." : "Aus – standardmäßig still. Einschalten für einen kurzen Ton bei 180 und neuem besten Leg.") + '</small></div>' +
-        '<button type="button" class="schalter ' + (an ? "an" : "") + '" data-aktion="ton-toggle" aria-pressed="' + an + '" aria-label="Ton bei 180 und bestem Leg"><span class="punkt"></span>' + (an ? "An" : "Aus") + '</button></div></div>';
+        schalterHtml(an, "ton-toggle", { label: "Ton bei 180 und bestem Leg" }) + '</div></div>';
   }
 
   function backupKarteHtml() {
@@ -11317,7 +12147,7 @@
         '<p class="fb-plan-uebung">' + esc(it.uebung) + '</p>' +
         '<div class="fb-plan-aktionen">' +
           '<button type="button" class="knopf klein" data-aktion="plan-spiel" data-wert="' + esc(it.modus) + '" aria-label="' + esc(knopfText) + ' starten">Training starten</button>' +
-          '<button type="button" class="knopf leise klein' + (er ? " an" : "") + '" data-aktion="plan-erledigt" data-wert="' + esc(it.id) + '" aria-pressed="' + !!er + '">' + (er ? "✓ Erledigt" : "Erledigt") + '</button>' +
+          '<span class="fb-plan-erledigt"><span class="fb-plan-erledigt-label">Erledigt</span>' + schalterHtml(!!er, "plan-erledigt", { wert: it.id, label: it.titel + " erledigt" }) + '</span>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -11364,8 +12194,9 @@
         '<button type="button" class="knopf" data-aktion="ich-name-speichern">Namen ändern</button></div>' +
         '<p class="hinweis">Der neue Name wird überall übernommen: Spielerliste, Verlauf, Statistiken, Rekorde und laufendes Spiel.</p></div>' +
       '<div class="fb-option"><div class="fb-option-text"><strong>FlightBull Pro</strong>' +
-        '<small>' + (pro ? "Pro ist lokal aktiv – alle Coach-Lektionen sind offen. Kein Echtgeld, keine Zahlung." : "Pro ist aus. Die fünf freien Coach-Lektionen sind offen; Pro lässt sich lokal zum Testen einschalten.") + '</small></div>' +
-        '<button type="button" class="schalter ' + (pro ? "an" : "") + '" data-aktion="ich-pro-toggle" aria-pressed="' + pro + '" aria-label="FlightBull Pro lokal"><span class="punkt"></span>' + (pro ? "An" : "Aus") + '</button></div>' +
+        '<small>' + (pro ? "Pro ist auf diesem Gerät aktiv – alle Extras sind offen. Kein Echtgeld, keine Zahlung." : "Pro ist aus. Free bleibt komplett spielbar; Pro lässt sich lokal zum Testen einschalten.") + '</small></div>' +
+        '<div class="fb-option-aktion"><button type="button" class="knopf klein" data-aktion="pro-oeffnen" data-wert="ich">Pro-Seite</button>' +
+        schalterHtml(pro, "ich-pro-toggle", { label: "FlightBull Pro lokal" }) + '</div></div>' +
       '<div class="fb-option"><div class="fb-option-text"><strong>Alle Daten zurücksetzen</strong>' +
         '<small>Löscht Spieler, Spiele, Statistiken, Fortschritt, Karten und Einstellungen auf diesem Gerät. Das lässt sich nicht rückgängig machen.</small></div>' +
         '<button type="button" class="knopf rot klein" data-aktion="ich-reset">Zurücksetzen</button></div>' +
@@ -11441,7 +12272,102 @@
     S.daten.pro = { aktiv: !!an, seit: an ? new Date().toISOString() : null };
     speichern();
     render();
-    toast(text || (an ? "Pro lokal freigeschaltet – alle Lektionen sind offen." : "Pro lokal ausgeschaltet."));
+    toast(text || (an ? "Pro lokal aktiv – alle Extras sind offen." : "Pro lokal aus – Free bleibt komplett spielbar."));
+  }
+
+  function proOeffnen(fokus) {
+    S.proSeite = true;
+    S.proFokus = fokus || "";
+    wrappedSchliessen();
+    render();
+    try { window.scrollTo(0, 0); } catch (e) {}
+    const ziel = S.proFokus ? document.querySelector('[data-pro-fokus="' + S.proFokus + '"]') : null;
+    if (ziel && ziel.scrollIntoView) { try { ziel.scrollIntoView({ block: "center" }); } catch (e) {} }
+  }
+
+  function proHtml() {
+    const pro = proAktiv();
+    const av = L.botAvatar(L.PRO_FREIER_BOT) || "avatars/luke-littler.svg";
+    const freiListe = ["Scoring und ein Leg spielen", "Average und Basis-Statistik", "Normale Bots der Hausreihe", "5 Coach-Lektionen", "Luke Littler als Pro-Bot testen"];
+    const plusListe = ["Alle 12 Profi-Bots mit echten Stats", "Wurfbild mit Single, Doppel, Triple", "Tiefere Statistik und Trends", "Coach ohne Limit", "Eigene Bots bauen", "Vollständiger Jahres-Rückblick", "Head-to-Head und Export"];
+    const features = [
+      { key: "bots", titel: "Profi-Bots", text: "12 echte Profis mit echten Stats. Luke Littler bleibt als Gratis-Test für alle spielbar, die übrigen Profis tragen ein Pro-Schild.", aktion: "pro-ziel", wert: "bots", knopf: "Bots ansehen" },
+      { key: "wurfbild", titel: "Wurfbild-Heatmap", text: "Wo deine Darts landen, je Segment mit Single-, Doppel- und Triple-Anteil.", aktion: "pro-ziel", wert: "statistik", knopf: "Statistik öffnen" },
+      { key: "statistik", titel: "Tiefere Statistik", text: "Checkout-Quote, Average-Verlauf, Trends, Formkurve und der direkte Vergleich „Du gegen Littler“. Basis-Statistik bleibt frei.", aktion: "pro-ziel", wert: "statistik", knopf: "Statistik öffnen" },
+      { key: "coach", titel: "Coach ohne Limit", text: "Alle " + L.COACH_LEKTIONEN.length + " Lektionen mit Übungen. Die 5 freien Grundlagen bleiben kostenlos; freie Lektionen füllen sich wöchentlich wieder auf.", aktion: "pro-ziel", wert: "coach", knopf: "Coach öffnen" },
+      { key: "eigene-bots", titel: "Eigene Bots bauen", text: "Trainings-Bot mit frei gewähltem Average von 30 bis 120 – für genau die Gegner, die du brauchst.", aktion: "eigener-bot-neu", wert: "", knopf: "Bot bauen" },
+      { key: "wrapped", titel: "Jahres-Rückblick komplett", text: "Alle Folien plus Monats-Chart und Pro-Vergleich. Der Basis-Rückblick bleibt frei.", aktion: "pro-ziel", wert: "statistik", knopf: "Zum Rückblick" },
+      { key: "h2h-export", titel: "Head-to-Head & Export", text: "Direkte Bilanz gegen Freunde und deine Statistik als PDF oder CSV.", aktion: "pro-ziel", wert: "statistik", knopf: "Export öffnen" }
+    ];
+    function listePunkte(arr) { return arr.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join(""); }
+    return '<section class="fb-pro-seite" aria-label="FlightBull Pro">' +
+      '<div class="fb-pro-top">' +
+        '<button type="button" class="knopf leise klein" data-aktion="pro-zurueck"><span aria-hidden="true">←</span> Zurück</button>' +
+        '<button type="button" class="knopf klein" data-aktion="pro-zum-spiel">Zum Spiel</button>' +
+      '</div>' +
+      '<div class="karte fb-pro-hero">' +
+        '<img class="fb-pro-hero-av" src="' + esc(av) + '" alt="">' +
+        '<div class="fb-pro-hero-text"><span class="fb-pro-schild gross">PRO</span><h1>FlightBull Pro</h1>' +
+        '<p>Mehr Tiefe für dein Spiel. Scoring, ein Leg, Average, normale Bots, Basis-Statistik und die 5 Coach-Lektionen bleiben für immer kostenlos.</p></div>' +
+      '</div>' +
+      '<div class="karte fb-pro-tarif" data-pro-fokus="tarif">' +
+        '<div class="fb-pro-tarif-kopf"><div><span class="fb-label">EIN TARIF</span><h2>Pro als Abo</h2></div><span class="fb-pro-status ' + (pro ? "an" : "") + '">' + (pro ? "Pro aktiv" : "Pro aus") + '</span></div>' +
+        '<p>Ein Abo, ein Tarif, alle Pro-Features. Der Preis folgt mit dem Store-Start. Eine Zahlung ist in dieser Version nicht eingebaut – Pro lässt sich hier lokal zum Testen schalten.</p>' +
+        '<div class="optionen-zeile fb-pro-lokal-zeile"><span class="label">Pro lokal <small class="legende-klein">(Test auf diesem Gerät)</small></span>' + schalterHtml(pro, "pro-lokal-toggle", { label: "Pro lokal" }) + '</div>' +
+        '<div class="knopfreihe">' +
+          '<button type="button" class="knopf" data-aktion="pro-zum-spiel">Weiter spielen</button>' +
+        '</div>' +
+        '<p class="legende-klein">Kein Echtgeld, keine Zahlung, kein Konto. Der Zustand wird nur auf diesem Gerät gespeichert.</p>' +
+      '</div>' +
+      '<div class="fb-pro-vergleich">' +
+        '<div class="karte fb-pro-liste"><span class="fb-label">IMMER KOSTENLOS</span><ul>' + listePunkte(freiListe) + '</ul></div>' +
+        '<div class="karte fb-pro-liste plus"><span class="fb-label">MIT PRO</span><ul>' + listePunkte(plusListe) + '</ul></div>' +
+      '</div>' +
+      '<div class="fb-pro-features">' + features.map(function (f) {
+        return '<div class="karte fb-pro-feature" data-pro-fokus="' + f.key + '"><span class="fb-pro-feature-tag">PRO</span><div class="fb-pro-feature-text"><h2>' + esc(f.titel) + '</h2><p>' + esc(f.text) + '</p></div>' +
+          '<button type="button" class="knopf klein" data-aktion="' + f.aktion + '"' + (f.wert ? ' data-wert="' + f.wert + '"' : '') + '>' + esc(f.knopf) + '</button></div>';
+      }).join("") + '</div>' +
+      '<div class="fb-pro-fuss"><div class="knopfreihe"><button type="button" class="knopf" data-aktion="pro-zurueck">Zurück</button><button type="button" class="knopf gold" data-aktion="pro-zum-spiel">Zum Spiel</button></div></div>' +
+    '</section>';
+  }
+
+  function eigenerBotFormOeffnen() {
+    if (!proAktiv()) { proOeffnen("eigene-bots"); return; }
+    const anzahl = (S.daten.eigeneBots || []).length;
+    modal('<p class="ueber">Eigene Bots</p><h2>Bot bauen</h2>' +
+      '<p class="hinweis">Wähle einen Namen und den Average. Der Bot wirft automatisch auf diesem Niveau. ' + anzahl + ' von ' + L.EIGENE_BOTS_MAX + ' eigenen Bots angelegt.</p>' +
+      '<label class="feld"><span class="fb-label">Name</span><input id="ebName" class="eingabe" maxlength="18" autocomplete="off" placeholder="z. B. Trainings-Buddy"></label>' +
+      '<label class="feld"><span class="fb-label">Average (' + L.EIGENE_BOT_AVG_MIN + ' bis ' + L.EIGENE_BOT_AVG_MAX + ')</span><input id="ebAvg" class="eingabe" type="number" inputmode="decimal" min="' + L.EIGENE_BOT_AVG_MIN + '" max="' + L.EIGENE_BOT_AVG_MAX + '" step="0.5" value="55"></label>' +
+      '<p class="fb-backup-fehler" id="ebFehler" role="alert" hidden></p>' +
+      '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="eigener-bot-bauen">Bot bauen</button><button type="button" class="knopf leise" data-aktion="modal-zu">Abbrechen</button></div>', true, true);
+  }
+
+  function eigenerBotBauenAusForm() {
+    if (!proAktiv()) { schliesseModal(); proOeffnen("eigene-bots"); return; }
+    const nameFeld = $("#ebName");
+    const avgFeld = $("#ebAvg");
+    const r = L.eigeneBotBauen(nameFeld ? nameFeld.value : "", avgFeld ? avgFeld.value : "", S.daten.eigeneBots || []);
+    if (!r.ok) {
+      const f = $("#ebFehler");
+      if (f) { f.textContent = r.fehler || "Bot konnte nicht gebaut werden."; f.hidden = false; }
+      toast(r.fehler || "Bot konnte nicht gebaut werden.");
+      return;
+    }
+    S.daten.eigeneBots = L.setzeEigeneBots((S.daten.eigeneBots || []).concat([r.bot]));
+    schliesseModal();
+    speichern();
+    render();
+    toast("Eigener Bot gebaut: " + r.bot.name + " (Average " + fmtZahl(r.bot.avg, 1) + ").");
+  }
+
+  function eigenerBotLoeschen(name) {
+    S.daten.eigeneBots = L.setzeEigeneBots((S.daten.eigeneBots || []).filter(function (b) { return b.name !== name; }));
+    S.auswahl = (S.auswahl || []).filter(function (p) { return !(p.bot && p.name === name); });
+    S.tuAuswahl = (S.tuAuswahl || []).filter(function (n) { return n !== name; });
+    if (S.handicap) delete S.handicap[name];
+    speichern();
+    render();
+    toast("Eigener Bot gelöscht: " + name + ".");
   }
 
   function datenNamenErsetzen(obj, alt, neu) {
@@ -11496,16 +12422,22 @@
     return true;
   }
 
+  function coachOffen(l) {
+    return L.coachLektionOffen(l, proAktiv(), S.daten.coach);
+  }
+
   function coachHtml() {
     const c = S.coach || (S.coach = { ansicht: "liste", lektionId: null, uebung: null, ergebnis: null });
-    if (c.ansicht === "paywall") return coachPaywallHtml();
+    const auf = L.coachAuffuellen(S.daten.coach, new Date().toISOString());
+    if (auf.geaendert) { S.daten.coach = auf.coach; speichern(); }
+    if (c.ansicht === "paywall") { c.ansicht = "liste"; c.lektionId = null; }
     if (c.ansicht === "lektion" || c.ansicht === "uebung" || c.ansicht === "ergebnis") {
       const l = L.coachLektion(c.lektionId);
       if (!l) { c.ansicht = "liste"; c.lektionId = null; }
-      else if (!L.coachLektionFrei(l, proAktiv())) { c.ansicht = "paywall"; return coachPaywallHtml(); }
+      else if (c.ansicht === "ergebnis") return coachErgebnisHtml(l);
+      else if (!coachOffen(l)) { c.ansicht = "liste"; c.lektionId = null; }
       else if (c.ansicht === "lektion") return coachLektionHtml(l);
-      else if (c.ansicht === "uebung") return coachUebungHtml(l);
-      else return coachErgebnisHtml(l);
+      else return coachUebungHtml(l);
     }
     return coachListeHtml();
   }
@@ -11513,19 +12445,27 @@
   function coachListeHtml() {
     const pro = proAktiv();
     const erledigt = (S.daten.coach && S.daten.coach.erledigt) || {};
+    const verbraucht = (S.daten.coach && S.daten.coach.frei && S.daten.coach.frei.verbraucht) || {};
+    const stand = L.coachFreiStand(S.daten.coach);
     const gesamt = L.COACH_LEKTIONEN.length;
-    const offen = L.COACH_LEKTIONEN.filter(function (l) { return L.coachLektionFrei(l, pro); }).length;
+    const offen = L.COACH_LEKTIONEN.filter(function (l) { return coachOffen(l); }).length;
     const erledigtAnzahl = L.COACH_LEKTIONEN.filter(function (l) { return !!erledigt[l.id]; }).length;
     const fortschritt = gesamt ? Math.round((erledigtAnzahl / gesamt) * 100) : 0;
+    const wocheText = pro
+      ? "Pro aktiv: alle Lektionen offen, kein Limit."
+      : (stand.voll
+        ? "Vorrat voll: alle " + L.COACH_FREI_ANZAHL + " freien Lektionen sind da."
+        : (stand.naechste ? "Nächste freie Lektion: " + datum(stand.naechste, true) : "Die nächste freie Lektion kommt bald."));
     const stufenHtml = L.COACH_STUFEN.map(function (stufe, si) {
       const lektionen = L.COACH_LEKTIONEN.filter(function (l) { return l.stufe === stufe.key; });
       const karten = lektionen.map(function (l) {
-        const frei = L.coachLektionFrei(l, pro);
+        const frei = coachOffen(l);
         const er = erledigt[l.id];
+        const istVerbraucht = !frei && !l.pro && !!verbraucht[l.id];
+        const badge = frei ? '<span class="coach-badge frei">Frei</span>' : (istVerbraucht ? '<span class="coach-badge verbraucht">Verbraucht</span>' : '<span class="coach-badge pro">Pro</span>');
         return '<button type="button" class="coach-karte ' + (frei ? "" : "gesperrt") + (er ? " erledigt" : "") + '" data-aktion="' + (frei ? "coach-lektion" : "coach-paywall") + '" data-wert="' + esc(l.id) + '">' +
           '<span class="coach-karte-kopf"><strong>' + esc(l.titel) + '</strong><span class="coach-badges">' +
-            (er ? '<span class="coach-badge fertig">✓ erledigt</span>' : "") +
-            (frei ? '<span class="coach-badge frei">Frei</span>' : '<span class="coach-badge pro">Pro</span>') +
+            (er ? '<span class="coach-badge fertig">✓ erledigt</span>' : "") + badge +
             '<span class="coach-badge zeit">' + esc(l.dauer) + '</span></span></span>' +
           '<small>' + esc(l.uebung.beschreibung) + '</small></button>';
       }).join("");
@@ -11533,22 +12473,24 @@
         '<div><h2>' + esc(stufe.name) + '</h2><p>' + esc(stufe.text) + '</p></div></div>' +
         '<div class="coach-liste">' + karten + '</div></div>';
     }).join("");
-    return '<section class="coach"><div class="hero"><p class="ueber">Coach</p><h1>Training in Stufen</h1>' +
-      '<p class="unter">' + gesamt + ' kurze Lektionen mit Text und Übung, die du direkt startest – von Grundlagen bis Konstanz. Alles offline.</p></div>' +
+    return '<section class="coach"><div class="hero coach-hero"><img class="fb-coach-av" src="' + esc(L.coachAvatar()) + '" alt="Coach">' +
+      '<div class="coach-hero-text"><p class="ueber">Coach</p><h1>Training in Stufen</h1>' +
+      '<p class="unter">' + gesamt + ' kurze Lektionen mit Text und Übung, die du direkt startest – von Grundlagen bis Konstanz. Alles offline.</p></div></div>' +
       trainingsplanKarteHtml() +
       '<div class="karte coach-status"><div class="coach-status-kopf">' +
-        '<div><span class="fb-label">DEIN FORTSCHRITT</span><b>' + erledigtAnzahl + ' von ' + gesamt + ' Lektionen erledigt</b><span class="legende-klein">' + offen + ' von ' + gesamt + ' Lektionen freigeschaltet</span></div>' +
+        '<div class="coach-status-text"><span class="fb-label">DEIN FORTSCHRITT</span><b>' + erledigtAnzahl + ' von ' + gesamt + ' Lektionen erledigt</b>' +
+        '<span class="legende-klein">' + offen + ' von ' + gesamt + ' Lektionen freigeschaltet</span>' +
+        '<span class="coach-woche">' + esc(wocheText) + '</span></div>' +
         (pro
-          ? '<div class="coach-pro-aktion"><span class="coach-pro-chip aktiv">Pro aktiv</span><button type="button" class="knopf leise klein" data-aktion="coach-pro-aus">Pro ausschalten</button></div>'
-          : '<div class="coach-pro-aktion"><span class="coach-pro-chip">5 frei · ' + (gesamt - 5) + ' mit Pro</span><button type="button" class="knopf gold klein" data-aktion="coach-paywall">Pro freischalten</button></div>') +
+          ? '<div class="coach-pro-aktion"><span class="coach-pro-chip aktiv">Pro aktiv</span>' + schalterHtml(true, "coach-pro-aus", { label: "Pro" }) + '</div>'
+          : '<div class="coach-pro-aktion"><span class="coach-pro-chip">' + stand.verfuegbar + ' frei · ' + (gesamt - L.COACH_FREI_ANZAHL) + ' mit Pro</span><button type="button" class="knopf gold klein" data-aktion="coach-paywall">Pro freischalten</button></div>') +
       '</div><div class="coach-fortschritt"><i style="width:' + fortschritt + '%"></i></div></div>' +
       stufenHtml +
       '<p class="coach-fuss">Eigene Texte und Übungen für FlightBull. Alle Lektionen und Übungen laufen offline.</p></section>';
   }
 
   function coachLektionHtml(l) {
-    const pro = proAktiv();
-    const frei = L.coachLektionFrei(l, pro);
+    const frei = coachOffen(l);
     const stufe = L.COACH_STUFEN.find(function (s) { return s.key === l.stufe; }) || { name: l.stufe };
     const er = S.daten.coach && S.daten.coach.erledigt ? S.daten.coach.erledigt[l.id] : null;
     const u = l.uebung;
@@ -11559,19 +12501,19 @@
     return '<section class="coach coach-lektion"><div class="setup-kopf">' +
       '<button type="button" class="zurueck" data-aktion="coach-liste" aria-label="Zurück zu den Lektionen">' + ICONS.zurueck + '</button>' +
       '<div class="setup-titel"><p class="ueber">Coach · ' + esc(stufe.name) + ' · ' + esc(l.dauer) + '</p><div class="titel-zeile"><h1>' + esc(l.titel) + '</h1></div>' +
-      '<p class="unter">' + (frei ? "Freie Lektion" : "Pro-Lektion") + '</p></div></div>' +
+      '<p class="unter">' + (frei ? (l.pro ? "Pro-Lektion" : "Freie Lektion") : "Pro-Lektion") + '</p></div></div>' +
       '<div class="karte coach-text-karte"><p class="coach-text">' + esc(l.text) + '</p>' +
         (l.tipp ? '<div class="coach-tipp"><span class="fb-label">TIPP</span><p>' + esc(l.tipp) + '</p></div>' : "") + '</div>' +
       '<div class="karte coach-uebung-karte"><span class="fb-label">ÜBUNG</span><h2>' + esc(u.beschreibung) + '</h2>' +
         (frei
           ? '<button type="button" class="knopf gold gross" data-aktion="coach-uebung-start" data-wert="' + esc(l.id) + '">' + (u.typ === "game" ? "Spiel starten" : "Übung starten") + ' <span aria-hidden="true">→</span></button>'
-          : '<p class="hinweis">Diese Lektion ist Teil von FlightBull Pro. Schalte Pro lokal frei, um alle Lektionen und Übungen zu öffnen.</p><button type="button" class="knopf gold" data-aktion="coach-paywall">Pro freischalten</button>') +
+          : '<p class="hinweis">Diese Lektion ist Teil von FlightBull Pro oder schon verbraucht. Mit Pro sind alle Lektionen dauerhaft offen; eine verbrauchte freie Lektion kommt wöchentlich zurück.</p><button type="button" class="knopf gold" data-aktion="coach-paywall">Pro freischalten</button>') +
         erText +
       '</div></section>';
   }
 
   function coachUebungHtml(l) {
-    if (!L.coachLektionFrei(l, proAktiv())) { S.coach.ansicht = "paywall"; return coachPaywallHtml(); }
+    if (!coachOffen(l)) { S.coach.ansicht = "liste"; S.coach.lektionId = null; return coachListeHtml(); }
     const u = l.uebung;
     if (u.typ === "game") { S.coach.ansicht = "lektion"; return coachLektionHtml(l); }
     if (!S.coach.uebung || S.coach.uebung.lektionId !== l.id) S.coach.uebung = { lektionId: l.id, schritt: 0, treffer: [], ergebnisse: [] };
@@ -11628,41 +12570,24 @@
       '<div class="setup-titel"><p class="ueber">Ergebnis · ' + esc(l.titel) + '</p><div class="titel-zeile"><h1>' + (bestanden ? "Geschafft" : "Noch nicht geschafft") + '</h1></div><p class="unter">' + esc(u.beschreibung) + '</p></div></div>' +
       '<div class="karte coach-ergebnis-karte ' + (bestanden ? "gut" : "ueben") + '">' +
         '<div class="coach-ergebnis-gross"><span>' + (e && e.quote != null ? fmtZahl(e.quote, 0) + " %" : "–") + '</span><small>' + esc(zahlText) + '</small></div>' +
-        '<p class="hinweis">' + (bestanden ? "Übung bestanden – dein Ergebnis wurde gespeichert." : "Knapp verfehlt. Versuch es noch einmal oder wiederhole die Lektion in Ruhe.") + '</p>' +
-        '<div class="knopfreihe"><button type="button" class="knopf gold" data-aktion="coach-uebung-start" data-wert="' + esc(l.id) + '">Nochmal</button>' +
-        '<button type="button" class="knopf" data-aktion="coach-lektion" data-wert="' + esc(l.id) + '">Zur Lektion</button>' +
+        '<p class="hinweis">' + (bestanden ? (coachOffen(l) ? "Übung bestanden – dein Ergebnis wurde gespeichert." : "Übung bestanden – dein Ergebnis wurde gespeichert. Diese freie Lektion ist verbraucht; die nächste kommt wöchentlich dazu oder du öffnest mit Pro alle Lektionen ohne Limit.") : "Knapp verfehlt. Versuch es noch einmal oder wiederhole die Lektion in Ruhe.") + '</p>' +
+        '<div class="knopfreihe">' +
+        (coachOffen(l)
+          ? '<button type="button" class="knopf gold" data-aktion="coach-uebung-start" data-wert="' + esc(l.id) + '">Nochmal</button>' +
+            '<button type="button" class="knopf" data-aktion="coach-lektion" data-wert="' + esc(l.id) + '">Zur Lektion</button>'
+          : '<button type="button" class="knopf gold" data-aktion="pro-oeffnen" data-wert="coach">Pro ansehen</button>') +
         '<button type="button" class="knopf leise" data-aktion="coach-liste">Zur Übersicht</button></div>' +
       '</div></section>';
   }
 
   function coachPaywallHtml() {
-    const pro = proAktiv();
-    const proLektionen = L.COACH_LEKTIONEN.filter(function (l) { return l.pro; });
-    const gruppen = {};
-    proLektionen.forEach(function (l) { (gruppen[l.stufe] = gruppen[l.stufe] || []).push(l); });
-    const listenHtml = L.COACH_STUFEN.filter(function (s) { return gruppen[s.key] && gruppen[s.key].length; }).map(function (s) {
-      return '<li><strong>' + esc(s.name) + ':</strong> ' + gruppen[s.key].map(function (l) { return esc(l.titel); }).join(", ") + '</li>';
-    }).join("");
-    return '<section class="coach coach-paywall"><div class="setup-kopf">' +
-      '<button type="button" class="zurueck" data-aktion="coach-paywall-zu" aria-label="Zurück">' + ICONS.zurueck + '</button>' +
-      '<div class="setup-titel"><p class="ueber">FlightBull Pro</p><div class="titel-zeile"><h1>Alle Lektionen freischalten</h1></div>' +
-      '<p class="unter">Pro öffnet alle ' + L.COACH_LEKTIONEN.length + ' Coach-Lektionen mit ihren Übungen.</p></div></div>' +
-      '<div class="karte coach-paywall-karte"><span class="fb-label">Was Pro freischaltet</span>' +
-        '<h2>' + proLektionen.length + ' zusätzliche Lektionen in fünf Stufen</h2>' +
-        '<ul class="coach-pro-liste"><li><strong>Alle ' + L.COACH_LEKTIONEN.length + ' Lektionen:</strong> die 5 freien Grundlagen-Lektionen plus alle Pro-Lektionen.</li>' + listenHtml +
-        '<li><strong>Direkt startbare Übungen:</strong> jede Lektion hat eine Übung, die du sofort ausführst und deren Ergebnis gespeichert wird.</li>' +
-        '<li><strong>Fortschritt auf diesem Gerät:</strong> erledigte Lektionen und Ergebnisse bleiben offline gespeichert.</li></ul>' +
-        '<div class="coach-paywall-hinweis"><strong>Ehrlicher Hinweis:</strong> Eine Bezahlung ist in dieser Version noch nicht eingebaut. Der Kauf soll später über den Store (Google Play) laufen. Bis dahin kannst du Pro lokal und kostenlos freischalten – nur zum Testen. Es gibt keine echte Zahlung und keinen Store-Kauf.</div>' +
-        (pro
-          ? '<p class="coach-pro-aktiv">Pro ist auf diesem Gerät bereits aktiv.</p><button type="button" class="knopf gold gross" data-aktion="coach-paywall-zu">Zurück zum Coach</button>'
-          : '<button type="button" class="knopf gold gross" data-aktion="coach-pro-freischalten">Pro lokal freischalten</button><p class="legende-klein">Lokales Pro-Kennzeichen · kein Echtgeld · keine Zahlung</p>') +
-      '</div></section>';
+    return proHtml();
   }
 
   function coachLektionOeffnen(id) {
     const l = L.coachLektion(id);
     if (!l) return;
-    if (!L.coachLektionFrei(l, proAktiv())) { S.coach.lektionId = id; S.coach.ansicht = "paywall"; render(); return; }
+    if (!coachOffen(l)) { proOeffnen("coach"); return; }
     S.coach.lektionId = id;
     S.coach.ansicht = "lektion";
     S.coach.ergebnis = null;
@@ -11673,7 +12598,7 @@
   function coachUebungStarten(id) {
     const l = L.coachLektion(id);
     if (!l) return;
-    if (!L.coachLektionFrei(l, proAktiv())) { S.coach.lektionId = id; S.coach.ansicht = "paywall"; render(); return; }
+    if (!coachOffen(l)) { proOeffnen("coach"); return; }
     if (l.uebung.typ === "game") { coachSpielStarten(l); return; }
     S.coach.lektionId = id;
     S.coach.uebung = { lektionId: id, schritt: 0, treffer: [], ergebnisse: [] };
@@ -11730,6 +12655,10 @@
       anzahl: aus.anzahl, quote: aus.quote
     };
     if (vorher && vorher.bestanden && !aus.bestanden) S.daten.coach.erledigt[l.id].bestanden = true;
+    if (aus.bestanden && !proAktiv()) {
+      const cv = L.coachVerbrauchen(S.daten.coach, l.id, jetzt, false);
+      if (cv.verbraucht) S.daten.coach = cv.coach;
+    }
     const uFort = l.uebung;
     const dartsFort = uFort.typ === "darts" ? uFort.darts : (uFort.typ === "checkout" ? uFort.scores.length * uFort.maxDarts : 0);
     fortschrittErfassen(aktiverSpielerName(), { lektionen: 1, aufnahmen: 1, trainingsDarts: dartsFort, darts: dartsFort });
@@ -11748,6 +12677,10 @@
     const info = L.botInfo(p.bot);
     if (!S.daten.coach.erledigt) S.daten.coach.erledigt = {};
     S.daten.coach.erledigt[l.id] = { datum: new Date().toISOString(), typ: "game", bestanden: true, hinweis: "Matchpraxis gestartet", anzahl: 1, geschafft: 1, quote: 100 };
+    if (!proAktiv()) {
+      const cv = L.coachVerbrauchen(S.daten.coach, l.id, new Date().toISOString(), false);
+      if (cv.verbraucht) S.daten.coach = cv.coach;
+    }
     S.modus = p.modus || "x01";
     S.start = p.start || 501;
     S.doubleOut = p.doubleOut !== false;
@@ -11842,10 +12775,12 @@
     if (!info) return;
     if (ziel === "turnier") {
       if (S.tuAuswahl.indexOf(name) >= 0) { S.tuAuswahl = S.tuAuswahl.filter(function (n) { return n !== name; }); render(); return; }
+    } else if (S.auswahl.some(function (p) { return p.bot && p.name === name; })) { botEntfernen("start", name); return; }
+    if (L.botGesperrt(name, proAktiv())) { toast("Dieser Bot braucht FlightBull Pro."); proOeffnen("bots"); return; }
+    if (ziel === "turnier") {
       if (S.tuAuswahl.length >= 8) { toast("Höchstens 8 Teilnehmer."); return; }
       S.tuAuswahl.push(name);
     } else {
-      if (S.auswahl.some(function (p) { return p.bot && p.name === name; })) { botEntfernen("start", name); return; }
       if (S.auswahl.length >= 8) { toast("Höchstens 8 Spieler."); return; }
       S.auswahl.push({ name: name, bot: true, stufe: info.stufe || 3 });
     }
@@ -11928,6 +12863,14 @@
       $("#toast").hidden = true;
       S.toastAktion = null;
       if (fn) fn();
+      return;
+    }
+    if (a === "wurf-oeffnen") {
+      if (window.FlightBullWurf) window.FlightBullWurf.oeffnen();
+      return;
+    }
+    if (a && a.indexOf("wurf-") === 0) {
+      if (window.FlightBullWurf) window.FlightBullWurf.aktion(a, el);
       return;
     }
 
@@ -12401,6 +13344,9 @@
     if (a === "sieg-neu") { spielAbschliessen(false); S.tab = "spiel"; render(); const nrN = S.neueRekorde; S.neueRekorde = null; toast("Ergebnis gespeichert." + (nrN && nrN.length ? " Neuer Rekord: " + nrN.map(function (r) { return r.titel + " (" + r.deltaText + ")"; }).join(", ") + "." : "")); return; }
     if (a === "sieg-revanche") { spielRevanche(); return; }
     if (a === "sieg-undo") { undo(); return; }
+    if (a === "gewinn-weiter") { gewinnWeiterspielen(); return; }
+    if (a === "gewinn-neue-runde") { gewinnNeueRunde(); return; }
+    if (a === "gewinn-ende") { zeigeSieg(); return; }
 
     if (a === "scan-entfernen") {
       if (S.scan) {
@@ -12493,19 +13439,36 @@
     if (a === "coach-uebung-start") { coachUebungStarten(el.dataset.wert); return; }
     if (a === "coach-wurf" || a === "coach-checkout") { coachWurf(el.dataset.wert); return; }
     if (a === "coach-wurf-undo") { coachWurfUndo(); return; }
-    if (a === "coach-paywall") { S.coach.lektionId = el.dataset.wert || null; S.coach.ansicht = "paywall"; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
+    if (a === "coach-paywall") { S.coach.lektionId = null; S.coach.ansicht = "liste"; proOeffnen("coach"); return; }
     if (a === "coach-paywall-zu") { S.coach.ansicht = S.coach.lektionId ? "lektion" : "liste"; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
-    if (a === "coach-pro-freischalten") {
-      S.daten.pro = { aktiv: true, seit: new Date().toISOString() };
-      speichern();
-      S.coach.ansicht = S.coach.lektionId ? "lektion" : "liste";
-      render();
-      try { window.scrollTo(0, 0); } catch (e) {}
-      toast("Pro lokal freigeschaltet – alle Lektionen sind offen.");
-      return;
-    }
+    if (a === "coach-pro-freischalten") { proLokalSetzen(true, "Pro lokal aktiv – alle Lektionen sind offen."); return; }
     if (a === "coach-pro-aus") { proLokalSetzen(false); return; }
     if (a === "ich-pro-toggle") { proLokalSetzen(!proAktiv()); return; }
+    if (a === "pro-oeffnen") { proOeffnen(el.dataset.wert || ""); return; }
+    if (a === "pro-zurueck") { S.proSeite = false; render(); try { window.scrollTo(0, 0); } catch (e) {} return; }
+    if (a === "pro-zum-spiel") { S.proSeite = false; oeffneTab("spiel"); return; }
+    if (a === "pro-ziel") {
+      const z = el.dataset.wert || "spiel";
+      S.proSeite = false;
+      if (z === "bots") {
+        S.tab = "spiel";
+        S.startAnsicht = "setup";
+        S.kategorie = null;
+        S.scorerModus = false;
+        S.botKatalogOffen = true;
+        render();
+        try { window.scrollTo(0, 0); } catch (e) {}
+        return;
+      }
+      oeffneTab(z);
+      return;
+    }
+    if (a === "pro-lokal-toggle") { proLokalSetzen(!proAktiv()); return; }
+    if (a === "wrapped-pro") { wrappedSchliessen(); proOeffnen("wrapped"); return; }
+    if (a === "eigener-bot-neu") { eigenerBotFormOeffnen(); return; }
+    if (a === "eigener-bot-bauen") { eigenerBotBauenAusForm(); return; }
+    if (a === "eigener-bot-loeschen") { eigenerBotLoeschen(el.dataset.wert || ""); return; }
+    if (a === "export-pdf" || a === "export-csv") { exportDatei(a === "export-pdf" ? "pdf" : "csv"); return; }
     if (a === "ich-name-speichern") {
       const feld = $("#ichName");
       const alt = aktiverSpielerName();
@@ -12521,7 +13484,7 @@
         S.daily = { ansicht: "liste", stufe: "leicht", darts: [], mult: 1, ergebnis: null };
         S.verlaufFilter = { spieler: "", modus: "", ergebnis: "" };
         S.statFilter = { spieler: "", dartSet: "", modus: "", zeitraum: "gesamt", gegner: "" };
-        S.backupImport = null; S.korrektur = null; S.zugende = null; S.replay = null;
+        S.backupImport = null; S.korrektur = null; S.zugende = null; S.replay = null; S.exportInfo = null; S.proSeite = false; S.proFokus = "";
         S.saison = { ansicht: "liste", detailId: null, form: null, partieId: null };
         S.pokal = { ansicht: "liste", detailId: null, form: null, frageOffen: false };
         render();
@@ -12640,6 +13603,7 @@
     if (a === "wrapped-vor") { wrappedWeiter(1); return; }
     if (a === "wrapped-zurueck") { wrappedWeiter(-1); return; }
     if (a === "wrapped-teilen") { await wrappedTeilen(); return; }
+    if (a === "wrapped-sprache") { wrappedSpracheSetzen(el.dataset.wert); return; }
     if (a === "pokal-oeffnen") { pokalOeffnen(); return; }
     if (a === "pokal-zurueck") {
       const st = pokalState();
@@ -12719,6 +13683,7 @@
       if (!st.form) return;
       const name = el.dataset.wert || "";
       if (!L.botInfo(name)) { toast("Bot nicht gefunden."); return; }
+      if (L.botGesperrt(name, proAktiv())) { schliesseModal(); toast("Dieser Bot braucht FlightBull Pro."); proOeffnen("bots"); return; }
       const groesse = Number(st.form.groesse) === 8 ? 8 : 4;
       if (st.form.teilnehmer.indexOf(name) < 0) {
         if (st.form.teilnehmer.length >= groesse) { toast("Schon " + groesse + " Teilnehmer gewählt."); return; }
@@ -13226,6 +14191,11 @@
   });
 
   document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && window.FlightBullWurf && window.FlightBullWurf.istOffen()) {
+      e.preventDefault();
+      window.FlightBullWurf.schliessen();
+      return;
+    }
     if (e.key === "Tab" && modalTabFalle(e)) return;
     if (e.key === "Enter" && e.target && e.target.id === "neuerName") {
       e.preventDefault();
@@ -13281,11 +14251,13 @@
   });
 
   window.addEventListener("pagehide", function () {
+    if (window.FlightBullWurf) window.FlightBullWurf.aufraeumen();
     scorerStreamBeenden();
     if (S.daten && S.timer) speichernSofortSync();
   });
 
   window.addEventListener("beforeunload", function () {
+    if (window.FlightBullWurf) window.FlightBullWurf.aufraeumen();
     scorerStreamBeenden();
     if (S.daten && S.timer) speichernSofortSync();
   });
@@ -13700,6 +14672,9 @@
     onlineServerLaden();
     const roh = await laden();
     S.daten = normalisiere(laufendNotfallAnwenden(roh));
+    const coachAuf = L.coachAuffuellen(S.daten.coach, new Date().toISOString());
+    const coachAufId = coachAuf.aufgefuellt ? coachAuf.lektionId : null;
+    if (coachAuf.geaendert) S.daten.coach = coachAuf.coach;
     L.ghostsAktualisieren(S.daten);
     const wzStart = L.wochenzielPruefen(S.daten, { jetzt: new Date() });
     S.daten.wochenziele = wzStart.wochenziele;
@@ -13730,12 +14705,16 @@
       laufendNotfallLoeschen();
     }
     render();
+    if (coachAuf.geaendert) speichern();
     if (S.fortsetzen) {
       try { window.scrollTo(0, 0); } catch (e) {}
     }
-    if (S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger != null) zeigeSieg();
+    if (S.daten.laufendesSpiel && S.daten.laufendesSpiel.sieger != null) zeigeGewinn();
     if (S.startWarnung) toast(S.startWarnung);
-    else if (wlStart && wlStart.hinweis) toast(wlStart.hinweis);
+    else if (coachAufId) {
+      const cl = L.coachLektion(coachAufId);
+      toast("Coach: neue freie Lektion ist da" + (cl ? ": " + cl.titel : "") + ".");
+    } else if (wlStart && wlStart.hinweis) toast(wlStart.hinweis);
     infoLaden(false);
     kameraStatus(true);
     onlineWiederherstellen();
@@ -13780,6 +14759,7 @@
       return true;
     }
     if (S.wrapped) { wrappedSchliessen(); return true; }
+    if (S.proSeite) { S.proSeite = false; render(); try { window.scrollTo(0, 0); } catch (e) {} return true; }
     if (S.grossAnzeige) { S.grossAnzeige = false; render(); return true; }
     if (S.aufwaermAktiv) {
       aufwaermTimerStopp();

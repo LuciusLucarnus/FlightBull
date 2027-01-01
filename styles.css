@@ -989,6 +989,407 @@ h3 {
   border-color: var(--line-strong);
 }
 
+/* ---------- Free vs Pro (Startseite) ---------- */
+
+.free-pro {
+  padding: clamp(60px, 7.5vw, 104px) 0;
+  background: var(--white);
+  color: var(--on-white);
+}
+
+.fp-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 560px;
+}
+
+.fp-tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 1px solid var(--line-light);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--on-white);
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(1.35rem, 2vw, 1.65rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease-out;
+}
+.fp-tab:hover {
+  border-color: var(--on-white);
+}
+.fp-tab:active {
+  transform: scale(0.987);
+}
+.fp-tab[aria-selected="true"] {
+  background: var(--on-white);
+  border-color: var(--on-white);
+  color: var(--white);
+}
+.fp-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+}
+.fp-tab .tag {
+  margin-right: 16px;
+}
+
+.fp-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+  margin-top: clamp(24px, 3.4vw, 40px);
+  padding-top: clamp(24px, 3.4vw, 40px);
+  border-top: 1px solid var(--line-light);
+}
+
+.fp-copy {
+  min-width: 0;
+}
+
+.fp-line {
+  max-width: 18ch;
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: clamp(2rem, 3.6vw, 3.15rem);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.fp-panel .chip-row {
+  margin-top: clamp(18px, 2.4vw, 26px);
+}
+
+.fp-week {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--line-light);
+  border-radius: 2px;
+}
+.fp-week-label {
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.fp-week-slots,
+.coach-week-slots {
+  display: inline-flex;
+  gap: 4px;
+}
+.fp-week-slots i,
+.coach-week-slots i {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--on-white);
+  background: transparent;
+}
+.fp-week-slots i:first-child,
+.coach-week-slots i:first-child {
+  border-color: var(--red);
+  background: var(--red);
+}
+.fp-week-text {
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.fp-note {
+  margin-top: 14px;
+  color: var(--on-white-muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.fp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: clamp(18px, 2.4vw, 26px);
+}
+.fp-actions .button {
+  min-height: 52px;
+  font-size: clamp(1.05rem, 1.4vw, 1.2rem);
+}
+
+.fp-figure {
+  width: min(100%, 236px);
+  justify-self: end;
+  min-width: 0;
+}
+.fp-figure figcaption {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-light);
+  color: var(--on-white-muted);
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.free-pro .shot-link {
+  border-color: var(--on-white);
+}
+.free-pro .shot-link:hover {
+  border-color: var(--red);
+}
+.free-pro .shot-link:focus-visible {
+  outline-color: var(--on-white);
+}
+
+/* ---------- Figuren (Avatare) ---------- */
+
+.figures {
+  padding: clamp(60px, 7.5vw, 104px) 0;
+  background: var(--black);
+  color: var(--white);
+}
+.figures .section-top p {
+  color: var(--muted-dark);
+}
+
+.figure-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 10px 14px;
+  border: 1px solid var(--line-dark);
+  border-radius: 2px;
+  text-align: center;
+}
+.figure img {
+  width: clamp(72px, 8vw, 104px);
+  height: auto;
+}
+.figure-name {
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 0.98;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.figure-role {
+  color: var(--muted-dark);
+  font-size: 0.84rem;
+  line-height: 1.3;
+}
+
+/* ---------- Pro-Features (pro.html) ---------- */
+
+.pro-features {
+  padding: clamp(60px, 7.5vw, 104px) 0;
+  background: var(--white);
+  color: var(--on-white);
+}
+.pro-features h1 {
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(2.6rem, 5vw, 4.2rem);
+  line-height: 0.9;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+
+.feature-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.feature-tab {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 82px;
+  padding: 12px 16px;
+  border: 1px solid var(--line-light);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--on-white);
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(1.15rem, 1.7vw, 1.45rem);
+  line-height: 0.95;
+  letter-spacing: 0.02em;
+  text-align: left;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.1s ease-out;
+}
+.feature-tab:hover {
+  border-color: var(--on-white);
+}
+.feature-tab:active {
+  transform: scale(0.987);
+}
+.feature-tab[aria-selected="true"] {
+  background: var(--on-white);
+  border-color: var(--on-white);
+  color: var(--white);
+}
+.feature-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 8px;
+  height: 8px;
+  background: var(--red);
+}
+
+.feature-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+  margin-top: clamp(24px, 3.4vw, 40px);
+  padding-top: clamp(24px, 3.4vw, 40px);
+  border-top: 1px solid var(--line-light);
+}
+
+.feature-info {
+  min-width: 0;
+}
+
+.feature-line {
+  max-width: 20ch;
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: clamp(2rem, 3.6vw, 3.15rem);
+  line-height: 0.98;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+.feature-note {
+  max-width: 40ch;
+  margin-top: 16px;
+  color: var(--on-white-muted);
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+.feature-figure {
+  width: min(100%, 236px);
+  justify-self: end;
+  min-width: 0;
+}
+.feature-figure figcaption {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-light);
+  color: var(--on-white-muted);
+  font-family: var(--cond);
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pro-features .shot-link {
+  border-color: var(--on-white);
+}
+.pro-features .shot-link:hover {
+  border-color: var(--red);
+}
+.pro-features .shot-link:focus-visible {
+  outline-color: var(--on-white);
+}
+
+.coach-week {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: clamp(24px, 3.4vw, 40px);
+  padding: clamp(18px, 2.6vw, 28px);
+  border: 1px solid var(--line-light);
+  border-radius: 2px;
+}
+.coach-week-slots i {
+  width: 24px;
+  height: 24px;
+}
+.coach-week-text b {
+  display: block;
+  font-family: var(--cond);
+  font-weight: 800;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.coach-week-text span {
+  display: block;
+  margin-top: 6px;
+  color: var(--on-white-muted);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+/* Preis-Karten: Aktionen und dunkle Pro-Spalte */
+.price-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: clamp(18px, 2.4vw, 28px);
+}
+.price-actions .button {
+  min-height: 52px;
+  padding: 0 22px;
+  font-size: clamp(1.02rem, 1.35vw, 1.16rem);
+}
+.price-col--pro .button {
+  background: var(--white);
+  border-color: var(--white);
+  color: var(--black);
+}
+.price-col--pro .button:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: var(--black);
+}
+.price-col .price-note {
+  margin-top: 16px;
+}
+
 /* ---------- Downloads ---------- */
 
 .downloads {
@@ -1820,6 +2221,105 @@ h3 {
   }
 }
 
+@media (max-width: 960px) {
+  .figure-row {
+    display: flex;
+    gap: 8px;
+    padding-bottom: 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-strong) transparent;
+  }
+  .figure {
+    flex: 0 0 132px;
+    scroll-snap-align: start;
+  }
+}
+
+@media (max-width: 720px) {
+  .feature-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .fp-panel,
+  .feature-panel {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+  .fp-line,
+  .feature-line {
+    max-width: 24ch;
+    font-size: clamp(1.9rem, 7.5vw, 2.6rem);
+  }
+  .fp-figure,
+  .feature-figure {
+    width: min(64vw, 220px);
+    justify-self: center;
+  }
+  .coach-week {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .free-pro,
+  .figures,
+  .pro-features {
+    padding: 56px 0;
+  }
+  .pro-features h1 {
+    font-size: clamp(2.5rem, 10.5vw, 3.2rem);
+  }
+  .fp-tab {
+    min-height: 56px;
+    padding: 10px 12px;
+    font-size: clamp(1.2rem, 5.2vw, 1.45rem);
+  }
+  .fp-tab .tag {
+    margin-right: 12px;
+  }
+  .fp-panel,
+  .feature-panel {
+    margin-top: 22px;
+    padding-top: 22px;
+  }
+  .fp-actions {
+    align-items: stretch;
+  }
+  .fp-actions .button {
+    width: 100%;
+  }
+  .fp-figure,
+  .feature-figure {
+    width: min(64vw, 210px);
+  }
+  .feature-tab {
+    min-height: 68px;
+    padding: 10px 12px;
+    font-size: clamp(1rem, 4.4vw, 1.3rem);
+  }
+  .feature-tab[aria-selected="true"]::after {
+    top: 10px;
+    right: 10px;
+    width: 7px;
+    height: 7px;
+  }
+  .fp-week {
+    padding: 10px 12px;
+  }
+  .coach-week-slots i {
+    width: 20px;
+    height: 20px;
+  }
+  .price-actions {
+    align-items: stretch;
+  }
+  .price-actions .button {
+    width: 100%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -1835,7 +2335,9 @@ h3 {
   .button:active,
   .shot-link:active,
   .mode-tab:active,
-  .step-tile:active {
+  .step-tile:active,
+  .fp-tab:active,
+  .feature-tab:active {
     transform: none;
   }
   .menu-dialog[open],

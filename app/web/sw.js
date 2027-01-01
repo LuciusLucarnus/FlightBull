@@ -1,11 +1,12 @@
 /* FlightBull Service Worker – App-Shell offline, API network-first mit ehrlichem Offline-Hinweis. */
-const CACHE = "flightbull-shell-4.17.0";
+const CACHE = "flightbull-shell-4.18.0";
 const SHELL = [
   "./",
   "index.html",
   "logik.js",
   "lokal.js",
   "ui.js",
+  "wurf.js",
   "zuschauer.html",
   "manifest.webmanifest",
   "icons/icon-192.png",
@@ -17,7 +18,36 @@ const SHELL = [
   "flightbull-android-foreground.svg",
   "fonts/barlow-condensed-600.woff2",
   "fonts/barlow-condensed-700.woff2",
-  "fonts/barlow-condensed-800.woff2"
+  "fonts/barlow-condensed-800.woff2",
+  "avatars/bot-leicht.svg",
+  "avatars/bot-mittel.svg",
+  "avatars/bot-stark.svg",
+  "avatars/milo-meucke.svg",
+  "avatars/toni-tueftler.svg",
+  "avatars/lena-locker.svg",
+  "avatars/ben-bumerang.svg",
+  "avatars/nora-nervenstark.svg",
+  "avatars/paul-praezise.svg",
+  "avatars/sven-scharf.svg",
+  "avatars/mara-meisterhand.svg",
+  "avatars/kai-kontrolliert.svg",
+  "avatars/ida-eisern.svg",
+  "avatars/oskar-ohnefehler.svg",
+  "avatars/zara-zen.svg",
+  "avatars/luke-littler.svg",
+  "avatars/luke-humphries.svg",
+  "avatars/gian-van-veen.svg",
+  "avatars/gerwyn-price.svg",
+  "avatars/stephen-bunting.svg",
+  "avatars/josh-rock.svg",
+  "avatars/chris-dobey.svg",
+  "avatars/gary-anderson.svg",
+  "avatars/michael-van-gerwen.svg",
+  "avatars/rob-cross.svg",
+  "avatars/damon-heta.svg",
+  "avatars/nathan-aspinall.svg",
+  "avatars/eigener-bot.svg",
+  "avatars/coach.svg"
 ];
 
 self.addEventListener("install", function (event) {

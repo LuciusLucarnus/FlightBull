@@ -17,39 +17,54 @@
 
   const shots = [
     {
-      src: "app/store/screenshots/01-start.png",
-      title: "Start",
-      alt: "Startbildschirm von FlightBull 4.15 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen."
-    },
-    {
-      src: "app/store/screenshots/02-spiel.png",
+      src: "app/store/screenshots/01-spiel.png",
       title: "Spiel",
-      alt: "Spielansicht von FlightBull 4.15: Anna ist am Zug und hat 148, Bot Mittel hat 256. Darunter das Zahlenfeld mit Doppel und Dreifach."
+      alt: "Spielansicht von FlightBull 4.18: Anna ist am Zug und hat 401, Luke Littler 361. Beide Spielerkarten zeigen Figuren, darunter das Zahlenfeld mit Doppel und Dreifach."
     },
     {
-      src: "app/store/screenshots/03-statistik-heatmap.png",
+      src: "app/store/screenshots/02-bots.png",
+      title: "Bots",
+      alt: "Bot-Liste von FlightBull 4.18: Profi-Bots mit Figuren. Luke Littler trägt das Kennzeichen Gratis-Test, Luke Humphries, Gian van Veen, Gerwyn Price und Stephen Bunting ein Pro-Schild."
+    },
+    {
+      src: "app/store/screenshots/04-wurfbild.png",
       title: "Wurfbild",
-      alt: "Wurfbild von FlightBull 4.15: Dartscheibe mit Heatmap, Treffern, Doppeln und Triples sowie den schwächsten und stärksten Zahlen."
+      alt: "Wurfbild von FlightBull 4.18: Dartscheibe mit Heatmap, 390 Treffern, 93 daneben sowie 306 Single, 32 Doppel und 52 Triple."
     },
     {
-      src: "app/store/screenshots/04-coach-trainingsplan.png",
-      title: "Trainingsplan",
-      alt: "Trainingsplan von FlightBull 4.15: Dein Plan aus deinen Stats, schwache Doppel D3, D7 und D8, Training starten."
+      src: "app/store/screenshots/03-pro.png",
+      title: "Pro",
+      alt: "Pro-Seite in FlightBull 4.18: FlightBull Pro mit Figur von Luke Littler, Zurück und Zum Spiel, darunter der Tarif Pro als Abo mit Pro aus."
     },
     {
-      src: "app/store/screenshots/05-rekorde.png",
-      title: "Rekorde",
-      alt: "Rekorde von FlightBull 4.15: Persönliche Bestleistungen mit Spielerauswahl Anna, bestem Leg mit 9 Darts und Verlauf der letzten fünf Werte."
+      src: "app/store/screenshots/05-coach.png",
+      title: "Coach",
+      alt: "Coach von FlightBull 4.18: 3 von 15 Lektionen erledigt, 4 frei und 10 mit Pro, nächste freie Lektion am 04.01.2027, darunter Stand und Wurf als verbrauchte Lektion."
     },
     {
-      src: "app/store/screenshots/06-botkarten.png",
-      title: "Botkarten",
-      alt: "Botkarten von FlightBull 4.15: Kartensammlung mit Filtern, 4 von 27 Karten freigeschaltet und der Karte von Luke Littler, Profi Nummer 1."
+      src: "app/store/screenshots/06-eigene-bots.png",
+      title: "Eigene Bots",
+      alt: "Eigene Bots in FlightBull 4.18: Trainings-Buddy mit Average 62,5 und Figur, Knopf Eigener Bot bauen."
     },
     {
-      src: "app/store/screenshots/07-wrapped.png",
+      src: "app/store/screenshots/07-wrapped-chart.png",
       title: "Wrapped",
-      alt: "Wrapped-Jahresrückblick 2026 von FlightBull 4.15, Folie 8 von 8 mit dem Jahresmotto Konstanz schlägt Glück und dem besten Leg."
+      alt: "Jahresrückblick von FlightBull 4.18: Folie Dein Jahr in Monaten mit Monats-Average 61 im November und 53 im Dezember."
+    },
+    {
+      src: "app/store/screenshots/12-dgl.png",
+      title: "Du gegen Littler",
+      alt: "Du gegen Littler in FlightBull 4.18: Vergleich von 3-Dart-Average 54,2 zu 101,0, Checkout-Quote 13,2 zu 43,9 Prozent, 180er pro Leg und beste Aufnahme."
+    },
+    {
+      src: "app/store/screenshots/13-export.png",
+      title: "Export",
+      alt: "Export in FlightBull 4.18: Statistik als Datei mit PDF exportieren und CSV exportieren."
+    },
+    {
+      src: "app/store/screenshots/09-start.png",
+      title: "Start",
+      alt: "Startbildschirm von FlightBull 4.18 mit Kacheln für X01, Cricket, Training und Gruppenspiele."
     }
   ];
 
@@ -57,38 +72,114 @@
     {
       line: "301 oder 501. Double-Out und Double-In.",
       chips: ["301", "501", "Double-Out", "Double-In"],
-      shot: 1,
+      shot: 0,
       cap: "Spiel"
     },
     {
       line: "Standard oder Cut Throat.",
       chips: ["Standard", "Cut Throat"],
-      shot: 0,
+      shot: 9,
       cap: "Start"
     },
     {
       line: "Fünf Spiele und ein Plan aus deinen Stats.",
       chips: ["121", "Around the Clock", "Bob's 27", "Catch 40", "Shanghai"],
-      shot: 3,
-      cap: "Trainingsplan"
+      shot: 4,
+      cap: "Coach"
     },
     {
       line: "Für 2 bis 8 Spieler, auch mit Bots.",
       chips: ["Elimination", "Killer", "Shanghai", "X01 Teams"],
-      shot: 0,
+      shot: 9,
       cap: "Start"
     },
     {
       line: "Server noch nicht online. Offline geht alles.",
       chips: ["Online-Räume", "Live-Lobby", "Online-Liga", "Zuschauer-Anzeige"],
-      shot: 0,
+      shot: 9,
       cap: "Start"
     },
     {
-      line: "Jeder Bot hat eine Spielerkarte. Schlag ihn in einem Leg.",
-      chips: ["Leicht", "Mittel", "Stark", "Hausmarken", "Profi-Bots"],
+      line: "Jeder Bot mit eigener Figur. Luke Littler ist gratis.",
+      chips: ["Leicht", "Mittel", "Stark", "Profi-Bots", "Eigene Bots"],
+      shot: 1,
+      cap: "Bots"
+    }
+  ];
+
+  const fpData = [
+    {
+      line: "Für jedes Spiel. Für immer.",
+      chips: ["Scoring", "Ein Leg", "Average", "Normale Bots", "Basis-Statistik", "5 Coach-Lektionen"],
+      note: "Luke Littler ist als Profi-Bot gratis testbar.",
+      cta: "APK holen",
+      href: "app/FlightBull.apk",
+      download: true,
+      shot: 4,
+      cap: "Coach",
+      week: true
+    },
+    {
+      line: "Mehr Tiefe. Ein Tarif.",
+      chips: ["12 Profi-Bots", "Wurfbild", "Tiefere Statistik", "Coach ohne Limit", "Eigene Bots", "Jahres-Rückblick", "Export"],
+      note: "Ein Abo, ein Tarif. In der App lokal als Test schaltbar, keine Zahlung.",
+      cta: "Pro ansehen",
+      href: "pro.html",
+      shot: 3,
+      cap: "Pro",
+      week: false
+    }
+  ];
+
+  const features = [
+    {
+      line: "12 Profis. Echte Stats.",
+      chips: ["Luke Littler", "Luke Humphries", "Gerwyn Price", "Michael van Gerwen", "Gratis-Test"],
+      note: "Luke Littler bleibt für alle spielbar. Die übrigen Profis öffnen sich mit Pro.",
+      shot: 1,
+      cap: "Profi-Bots"
+    },
+    {
+      line: "Wo deine Darts landen.",
+      chips: ["Heatmap", "Single", "Doppel", "Triple", "pro Zahl"],
+      note: "Die Pro-Statistik zeigt die Aufteilung in Single, Doppel und Triple je Segment.",
+      shot: 2,
+      cap: "Wurfbild"
+    },
+    {
+      line: "Mehr Tiefe in deinen Zahlen.",
+      chips: ["Checkout-Quote", "Average-Verlauf", "Trends", "Formkurve", "Du gegen Littler"],
+      note: "Basis-Statistik bleibt frei. Mit Pro kommen Vergleich, Verlauf und Trends dazu.",
+      shot: 7,
+      cap: "Du gegen Littler"
+    },
+    {
+      line: "5 frei. Jede Woche +1.",
+      chips: ["15 Lektionen", "5 frei", "+1 pro Woche", "Mit Pro ohne Limit"],
+      note: "Ist der Vorrat voll, passiert nichts. Eine verbrauchte Lektion kommt nach einer Woche zurück.",
+      shot: 4,
+      cap: "Coach"
+    },
+    {
+      line: "Dein Bot. Dein Average.",
+      chips: ["Average 30 bis 120", "Eigener Name", "Bis zu 20 Bots"],
+      note: "Der Trainings-Bot spielt auf dem Niveau, das du wählst.",
       shot: 5,
-      cap: "Botkarten"
+      cap: "Eigene Bots"
+    },
+    {
+      line: "Dein Jahr auf einen Blick.",
+      chips: ["12 Folien", "Monats-Chart", "Pro-Vergleich", "Als Bild teilen"],
+      note: "Der Basis-Rückblick bleibt frei. Mit Pro kommen Chart und Littler-Vergleich dazu.",
+      shot: 6,
+      cap: "Jahres-Rückblick"
+    },
+    {
+      line: "Deine Zahlen als Datei.",
+      chips: ["PDF", "CSV", "Head-to-Head gegen Freunde"],
+      note: "PDF und CSV landen auf dem Gerät. Der Head-to-Head-Verlauf zeigt Siege, Average und beste Legs gegen Freunde.",
+      shot: 8,
+      cap: "Export"
     }
   ];
 
@@ -129,6 +220,15 @@
     select(0, false);
   };
 
+  const setShot = (img, link, cap, shot, caption) => {
+    img.src = shot.src;
+    img.alt = shot.alt;
+    link.href = shot.src;
+    link.dataset.shot = String(shots.indexOf(shot));
+    link.setAttribute("aria-label", "Screenshot groß öffnen: " + shot.title);
+    if (cap) cap.textContent = caption || shot.title;
+  };
+
   /* Mobile menu */
   const menu = document.getElementById("menu");
   const menuButton = document.querySelector(".menu-button");
@@ -160,6 +260,37 @@
     });
   }
 
+  /* Free vs Pro (Startseite) */
+  const fpTabs = Array.from(document.querySelectorAll(".fp-tab"));
+  const fpPanel = document.getElementById("fp-panel");
+  if (fpTabs.length === fpData.length && fpPanel) {
+    const line = document.getElementById("fp-line");
+    const chips = document.getElementById("fp-chips");
+    const note = document.getElementById("fp-note");
+    const cta = document.getElementById("fp-cta");
+    const week = document.getElementById("fp-week");
+    const image = document.getElementById("fp-img");
+    const link = document.getElementById("fp-link");
+    const cap = document.getElementById("fp-cap");
+
+    wireTabs(fpTabs, fpPanel, (index) => {
+      const data = fpData[index];
+      line.textContent = data.line;
+      chips.replaceChildren(...data.chips.map((text) => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }));
+      note.textContent = data.note;
+      cta.textContent = data.cta;
+      cta.href = data.href;
+      if (data.download) cta.setAttribute("download", "");
+      else cta.removeAttribute("download");
+      week.hidden = !data.week;
+      setShot(image, link, cap, shots[data.shot], data.cap);
+    });
+  }
+
   /* Mode explorer */
   const modeTabs = Array.from(document.querySelectorAll(".mode-tab"));
   const modePanel = document.getElementById("mode-panel");
@@ -172,19 +303,37 @@
 
     wireTabs(modeTabs, modePanel, (index) => {
       const mode = modes[index];
-      const shot = shots[mode.shot];
       line.textContent = mode.line;
       chips.replaceChildren(...mode.chips.map((text) => {
         const item = document.createElement("li");
         item.textContent = text;
         return item;
       }));
-      image.src = shot.src;
-      image.alt = shot.alt;
-      link.href = shot.src;
-      link.dataset.shot = String(mode.shot);
-      link.setAttribute("aria-label", "Screenshot groß öffnen: " + shot.title);
-      cap.textContent = mode.cap;
+      setShot(image, link, cap, shots[mode.shot], mode.cap);
+    });
+  }
+
+  /* Pro-Features (pro.html) */
+  const featureTabs = Array.from(document.querySelectorAll(".feature-tab"));
+  const featurePanel = document.getElementById("feature-panel");
+  if (featureTabs.length === features.length && featurePanel) {
+    const line = document.getElementById("feature-line");
+    const chips = document.getElementById("feature-chips");
+    const note = document.getElementById("feature-note");
+    const image = document.getElementById("feature-img");
+    const link = document.getElementById("feature-link");
+    const cap = document.getElementById("feature-cap");
+
+    wireTabs(featureTabs, featurePanel, (index) => {
+      const data = features[index];
+      line.textContent = data.line;
+      chips.replaceChildren(...data.chips.map((text) => {
+        const item = document.createElement("li");
+        item.textContent = text;
+        return item;
+      }));
+      note.textContent = data.note;
+      setShot(image, link, cap, shots[data.shot], data.cap);
     });
   }
 

@@ -141,6 +141,144 @@
 
   const PRO_BOT_HINWEIS = "Werte beruhen auf öffentlichen Statistiken (OcheData 2025/2026, Sporting News) und sind Näherungen.";
 
+  /* Genau ein Profi-Bot bleibt als Gratis-Test spielbar, alle anderen brauchen Pro. */
+  const PRO_FREIER_BOT = "Luke Littler";
+  const EIGENE_BOTS_MAX = 20;
+  const EIGENE_BOT_AVG_MIN = 30;
+  const EIGENE_BOT_AVG_MAX = 120;
+  let EIGENE_BOTS = [];
+
+  const BOT_AVATARE = {
+    "Milo Mücke": "milo-meucke",
+    "Toni Tüftler": "toni-tueftler",
+    "Lena Locker": "lena-locker",
+    "Ben Bumerang": "ben-bumerang",
+    "Nora Nervenstark": "nora-nervenstark",
+    "Paul Präzise": "paul-praezise",
+    "Sven Scharf": "sven-scharf",
+    "Mara Meisterhand": "mara-meisterhand",
+    "Kai Kontrolliert": "kai-kontrolliert",
+    "Ida Eisern": "ida-eisern",
+    "Oskar Ohnefehler": "oskar-ohnefehler",
+    "Zara Zen": "zara-zen",
+    "Luke Littler": "luke-littler",
+    "Luke Humphries": "luke-humphries",
+    "Gian van Veen": "gian-van-veen",
+    "Gerwyn Price": "gerwyn-price",
+    "Stephen Bunting": "stephen-bunting",
+    "Josh Rock": "josh-rock",
+    "Chris Dobey": "chris-dobey",
+    "Gary Anderson": "gary-anderson",
+    "Michael van Gerwen": "michael-van-gerwen",
+    "Rob Cross": "rob-cross",
+    "Damon Heta": "damon-heta",
+    "Nathan Aspinall": "nathan-aspinall"
+  };
+
+  function botAvatar(name) {
+    const roh = String(name || "").trim();
+    const m = /^Bot (Leicht|Mittel|Stark)(?: \d+)?$/.exec(roh);
+    if (m) return "avatars/bot-" + m[1].toLowerCase() + ".svg";
+    if (BOT_AVATARE[roh]) return "avatars/" + BOT_AVATARE[roh] + ".svg";
+    if (eigeneBotInfo(roh)) return "avatars/eigener-bot.svg";
+    return "";
+  }
+
+  function coachAvatar() {
+    return "avatars/coach.svg";
+  }
+
+  function eigeneBotDaten(avg) {
+    const a = Math.max(EIGENE_BOT_AVG_MIN, Math.min(EIGENE_BOT_AVG_MAX, Number(avg) || 60));
+    const elo = Math.max(600, Math.min(2100, Math.round(760 + (a - 45) * 20)));
+    const sigma = Math.max(6.5, Math.min(45, 45 * Math.exp(-(a - 35) / 28)));
+    const doppel = Math.max(0.4, Math.min(1.45, 0.45 + (a - 40) * 0.015));
+    const checkout = Math.max(0.5, Math.min(1.3, 0.55 + (a - 40) * 0.012));
+    return {
+      avg: Math.round(a * 10) / 10,
+      elo: elo,
+      sigma: Math.round(sigma * 100) / 100,
+      doppel: Math.round(doppel * 100) / 100,
+      checkout: Math.round(checkout * 100) / 100,
+      rate180: Math.round(Math.max(0.01, (a - 35) * 0.0065) * 1000) / 1000,
+      checkoutQuote: Math.round((20 + doppel * 16) * 10) / 10
+    };
+  }
+
+  function normalisiereEigeneBots(liste) {
+    const gesehen = {};
+    return (Array.isArray(liste) ? liste : []).filter(function (b) {
+      return b && typeof b === "object" && typeof b.name === "string" && b.name.trim();
+    }).map(function (b, i) {
+      const name = b.name.trim().slice(0, 18);
+      const schluessel = name.toLowerCase();
+      if (gesehen[schluessel] || !name) return null;
+      gesehen[schluessel] = true;
+      const avg = Number(b.avg);
+      return {
+        id: typeof b.id === "string" && b.id ? b.id : "eigener-" + i,
+        name: name,
+        avg: Math.round(Math.max(EIGENE_BOT_AVG_MIN, Math.min(EIGENE_BOT_AVG_MAX, isFinite(avg) ? avg : 60)) * 10) / 10,
+        erstellt: typeof b.erstellt === "string" ? b.erstellt : new Date().toISOString()
+      };
+    }).filter(Boolean).slice(0, EIGENE_BOTS_MAX);
+  }
+
+  function setzeEigeneBots(liste) {
+    EIGENE_BOTS = normalisiereEigeneBots(liste);
+    return EIGENE_BOTS;
+  }
+
+  function eigeneBots() {
+    return EIGENE_BOTS.slice();
+  }
+
+  function eigeneBotBauen(name, avg, vorhandene, opt) {
+    opt = opt || {};
+    const roh = String(name || "").trim().replace(/\s+/g, " ");
+    if (roh.length < 2 || roh.length > 18) return { ok: false, fehler: "Der Name muss 2 bis 18 Zeichen lang sein." };
+    if (/^Bot (Leicht|Mittel|Stark)/i.test(roh)) return { ok: false, fehler: "Dieser Name gehört zu den Trainings-Bots." };
+    const alle = (Array.isArray(vorhandene) ? vorhandene : []).map(function (n) { return String(n || "").trim().toLowerCase(); });
+    ['Milo Mücke', 'Toni Tüftler', 'Lena Locker', 'Ben Bumerang', 'Nora Nervenstark', 'Paul Präzise', 'Sven Scharf', 'Mara Meisterhand', 'Kai Kontrolliert', 'Ida Eisern', 'Oskar Ohnefehler', 'Zara Zen', 'Bot Leicht', 'Bot Mittel', 'Bot Stark'].concat(PRO_BOTS.map(function (b) { return b.name; })).forEach(function (n) { alle.push(n.toLowerCase()); });
+    if (alle.indexOf(roh.toLowerCase()) >= 0) return { ok: false, fehler: "Dieser Name ist schon vergeben." };
+    const zahl = Number(String(avg == null ? "" : avg).replace(",", "."));
+    if (!isFinite(zahl) || zahl < EIGENE_BOT_AVG_MIN || zahl > EIGENE_BOT_AVG_MAX) return { ok: false, fehler: "Der Average muss zwischen " + EIGENE_BOT_AVG_MIN + " und " + EIGENE_BOT_AVG_MAX + " liegen." };
+    if (EIGENE_BOTS.length >= EIGENE_BOTS_MAX) return { ok: false, fehler: "Höchstens " + EIGENE_BOTS_MAX + " eigene Bots." };
+    const d = eigeneBotDaten(zahl);
+    return {
+      ok: true,
+      bot: { id: typeof opt.id === "string" && opt.id ? opt.id : "eigener-" + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: roh, avg: d.avg, erstellt: new Date().toISOString() }
+    };
+  }
+
+  function eigeneBotInfo(name) {
+    const roh = String(name || "").trim();
+    for (let i = 0; i < EIGENE_BOTS.length; i++) {
+      if (EIGENE_BOTS[i].name === roh) {
+        const d = eigeneBotDaten(EIGENE_BOTS[i].avg);
+        return {
+          name: roh, stufe: 3, stufeName: "Eigener Bot", eigene: true, pro: false,
+          avg: d.avg, elo: d.elo, sigma: d.sigma, doppel: d.doppel, checkout: d.checkout,
+          rate180: d.rate180, checkoutQuote: d.checkoutQuote,
+          profil: "Eigener Trainings-Bot mit Average " + d.avg + ".", quelle: "Eigener Bot"
+        };
+      }
+    }
+    return null;
+  }
+
+  function istEigenerBot(name) {
+    return !!eigeneBotInfo(name);
+  }
+
+  function botGesperrt(name, proAktiv) {
+    if (proAktiv) return false;
+    const info = botInfo(name);
+    if (!info) return false;
+    if (info.eigene) return true;
+    return !!info.pro && info.name !== PRO_FREIER_BOT;
+  }
+
   function botReihe() {
     return BOT_REIHE.map(function (b) { return Object.assign({ pro: false, bot: true, stufeName: BOT_STUFEN[b.stufe].name }, b); });
   }
@@ -165,6 +303,8 @@
         return Object.assign({ stufe: pro ? 3 : 2 }, b, { bot: true, pro: pro, stufeName: pro ? "Profi" : BOT_STUFEN[b.stufe].name });
       }
     }
+    const eigen = eigeneBotInfo(roh);
+    if (eigen) return eigen;
     return null;
   }
 
@@ -993,6 +1133,11 @@
       ergebnis.ereignis = "spiel";
       return;
     }
+    naechstesLeg(spiel, gewinner);
+    ergebnis.ereignis = "leg";
+  }
+
+  function naechstesLeg(spiel, gewinner) {
     spiel.leg += 1;
     const alt = spiel.aktiv;
     legZuruecksetzen(spiel);
@@ -1007,7 +1152,28 @@
       leg: spiel.leg - 1,
       legs: spiel.spieler.map(function (p) { return p.legs; })
     };
-    ergebnis.ereignis = "leg";
+  }
+
+  /**
+   * Nach einem Spielgewinn weiterspielen: Der nächste Leg beginnt mit denselben Spielern
+   * und Einstellungen. Die Punkte stehen wieder auf dem Startwert, Legs, Statistik und
+   * Average laufen über alle Legs weiter. Das Legziel wächst um eins, damit der nächste
+   * Spielgewinn wieder ein Spiel beendet. Die ursprüngliche Spielform bleibt in legsBasis.
+   */
+  function weiterSpielen(spielAlt) {
+    if (!spielAlt || spielAlt.sieger == null) return spielAlt;
+    const spiel = klon(spielAlt);
+    const gewinner = spiel.sieger;
+    const zielAlt = Math.max(1, Number(spiel.einstellungen && spiel.einstellungen.legs) || 1);
+    const gewinnerLegs = spiel.modus === "x01-teams"
+      ? teamLegs(spiel, gewinner % 2)
+      : (spiel.spieler[gewinner] ? spiel.spieler[gewinner].legs : 0);
+    if (!spiel.legsBasis) spiel.legsBasis = zielAlt;
+    spiel.einstellungen.legs = Math.max(zielAlt, gewinnerLegs) + 1;
+    spiel.sieger = null;
+    spiel.beendet = null;
+    naechstesLeg(spiel, gewinner);
+    return spiel;
   }
 
   /**
@@ -3508,6 +3674,93 @@
     return !l.pro || !!proAktiv;
   }
 
+  /* ---------- Coach: wöchentlicher Vorrat der 5 freien Lektionen ---------- */
+
+  const COACH_FREI_ANZAHL = 5;
+  const COACH_FREI_TAGE = 7;
+  const COACH_FREI_IDS = COACH_LEKTIONEN.filter(function (l) { return !l.pro; }).map(function (l) { return l.id; });
+
+  function coachIsoOderNull(v) {
+    return typeof v === "string" && !isNaN(Date.parse(v)) ? new Date(v).toISOString() : null;
+  }
+
+  function normalisiereCoach(coach) {
+    const roh = coach && typeof coach === "object" ? coach : {};
+    const erledigt = roh.erledigt && typeof roh.erledigt === "object" && !Array.isArray(roh.erledigt) ? roh.erledigt : {};
+    const f = roh.frei && typeof roh.frei === "object" ? roh.frei : {};
+    const verbraucht = {};
+    Object.keys(f.verbraucht || {}).forEach(function (id) {
+      if (COACH_FREI_IDS.indexOf(id) < 0) return;
+      const iso = coachIsoOderNull(f.verbraucht[id]);
+      if (iso) verbraucht[id] = iso;
+    });
+    return {
+      erledigt: erledigt,
+      frei: {
+        verbraucht: verbraucht,
+        letzteAuffuellung: coachIsoOderNull(f.letzteAuffuellung),
+        naechsteAuffuellung: coachIsoOderNull(f.naechsteAuffuellung)
+      }
+    };
+  }
+
+  function coachFreiStand(coach) {
+    const c = normalisiereCoach(coach);
+    const anzahl = COACH_FREI_IDS.filter(function (id) { return !!c.frei.verbraucht[id]; }).length;
+    return {
+      verfuegbar: Math.max(0, COACH_FREI_ANZAHL - anzahl),
+      verbraucht: anzahl,
+      voll: anzahl === 0,
+      naechste: c.frei.naechsteAuffuellung,
+      letzteAuffuellung: c.frei.letzteAuffuellung
+    };
+  }
+
+  /** Füllt höchstens eine verbrauchte freie Lektion auf, wenn die Woche um ist. */
+  function coachAuffuellen(coach, jetztWert) {
+    const jetzt = new Date(jetztWert == null ? Date.now() : jetztWert);
+    const c = normalisiereCoach(coach);
+    const offen = COACH_FREI_IDS.filter(function (id) { return !!c.frei.verbraucht[id]; });
+    if (!offen.length) {
+      c.frei.naechsteAuffuellung = null;
+      return { coach: c, aufgefuellt: 0, lektionId: null, geaendert: false };
+    }
+    if (!c.frei.naechsteAuffuellung) {
+      c.frei.naechsteAuffuellung = new Date(jetzt.getTime() + COACH_FREI_TAGE * 86400000).toISOString();
+      return { coach: c, aufgefuellt: 0, lektionId: null, geaendert: true };
+    }
+    if (jetzt.getTime() < Date.parse(c.frei.naechsteAuffuellung)) {
+      return { coach: c, aufgefuellt: 0, lektionId: null, geaendert: false };
+    }
+    offen.sort(function (a, b) {
+      return (Date.parse(c.frei.verbraucht[a]) - Date.parse(c.frei.verbraucht[b])) || (COACH_FREI_IDS.indexOf(a) - COACH_FREI_IDS.indexOf(b));
+    });
+    const id = offen[0];
+    delete c.frei.verbraucht[id];
+    c.frei.letzteAuffuellung = jetzt.toISOString();
+    c.frei.naechsteAuffuellung = offen.length > 1 ? new Date(jetzt.getTime() + COACH_FREI_TAGE * 86400000).toISOString() : null;
+    return { coach: c, aufgefuellt: 1, lektionId: id, geaendert: true };
+  }
+
+  /** Verbraucht eine freie Lektion nach dem Abschluss (Pro umgeht das Limit). */
+  function coachVerbrauchen(coach, lektionId, jetztWert, proAktiv) {
+    const jetzt = new Date(jetztWert == null ? Date.now() : jetztWert);
+    const c = normalisiereCoach(coach);
+    if (proAktiv || COACH_FREI_IDS.indexOf(lektionId) < 0 || c.frei.verbraucht[lektionId]) return { coach: c, verbraucht: false };
+    c.frei.verbraucht[lektionId] = jetzt.toISOString();
+    if (!c.frei.naechsteAuffuellung) c.frei.naechsteAuffuellung = new Date(jetzt.getTime() + COACH_FREI_TAGE * 86400000).toISOString();
+    return { coach: c, verbraucht: true };
+  }
+
+  function coachLektionOffen(lektion, proAktiv, coach, jetztWert) {
+    const l = typeof lektion === "string" ? coachLektion(lektion) : lektion;
+    if (!l) return false;
+    if (proAktiv) return true;
+    if (l.pro) return false;
+    const stand = normalisiereCoach(coach);
+    return !stand.frei.verbraucht[l.id];
+  }
+
   function coachUebungAuswerten(lektion, eingabe) {
     const l = typeof lektion === "string" ? coachLektion(lektion) : lektion;
     if (!l || !l.uebung) return { typ: "unbekannt", bestanden: false, anzahl: 0, geschafft: 0, quote: 0 };
@@ -4666,31 +4919,136 @@
 
   /* ---------- Jahresrückblick ---------- */
 
-  function jahresMotto(r) {
-    if (!r || !r.spiele) return null;
-    const sp = r.spiele, legs = r.legs || 0, h = r.genau180 || 0;
-    if (h >= 12 || (legs >= 4 && h / legs >= 0.6)) return { text: "Die 20 gehört dir.", sub: h + " 180er in " + sp + " Spielen." };
-    if (r.besterLeg && r.besterLeg.average >= 65) return { text: "Konstanz schlägt Glück.", sub: "Bester Leg mit Ø " + zahlDe(r.besterLeg.average, 1) + "." };
-    if (r.laengsteStreak && r.laengsteStreak.tage >= 5) return { text: "Dranbleiben ist dein Trick.", sub: r.laengsteStreak.tage + " Tage in Folge am Board." };
-    if (sp >= 15) return { text: "Jeder Abend ein Leg.", sub: sp + " Spiele in " + r.jahr + "." };
-    return { text: "Das Board ist dein zweites Wohnzimmer.", sub: sp + " Spiele in " + r.jahr + "." };
+  const WRAPPED_TEXTE = {
+    de: {
+      labels: {
+        legs: "LEGS", average: "AVERAGE", besterLeg: "BESTLEISTUNG", modus: "MEISTGESPIELTER MODUS",
+        streak: "LÄNGSTE SERIE", doppel: "LIEBLINGS-DOPPEL", quote: "TREFFERQUOTE", monat: "BESTER MONAT", motto: "JAHRESMOTTO",
+        chart: "DEIN JAHR IN MONATEN", vergleich: "DU GEGEN LITTLER"
+      },
+      einheiten: { legs: "Legs", average: "Ø 3 Darts", besterLeg: "Darts", streak: "Tage" },
+      monate: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+      zahl: function (x, n) { return zahlDe(x, n); },
+      zahlGanz: function (n) { return Number(n).toLocaleString("de-DE"); },
+      spiele: function (n) { return n + (n === 1 ? " Spiel" : " Spiele"); },
+      legsText: function (n) { return n + (n === 1 ? " Leg" : " Legs"); },
+      tage: function (n) { return n + (n === 1 ? " Tag" : " Tage"); },
+      besteAufnahme: function (n) { return "Beste Aufnahme: " + n; },
+      getroffen: function (n) { return "getroffen"; },
+      doppelText: function (t, v) { return "Doppel: " + t + " von " + v; },
+      checkoutText: function (t, v) { return "Checkouts: " + t + " von " + v; },
+      streakText: function (name, n) { return name + " · " + n + (n === 1 ? " Tag" : " Tage") + " in Folge"; },
+      motto: {
+        bullen: { text: "Die 20 gehört dir.", sub: function (r) { return r.genau180 + " 180er in " + r.spiele + (r.spiele === 1 ? " Spiel." : " Spielen."); } },
+        konstant: { text: "Konstanz schlägt Glück.", sub: function (r, z) { return "Bester Leg mit Ø " + z(r.besterLeg.average, 1) + "."; } },
+        streak: { text: "Dranbleiben ist dein Trick.", sub: function (r) { return r.laengsteStreak.tage + (r.laengsteStreak.tage === 1 ? " Tag" : " Tage") + " in Folge am Board."; } },
+        abend: { text: "Jeder Abend ein Leg.", sub: function (r) { return r.spiele + " Spiele in " + r.jahr + "."; } },
+        wohnzimmer: { text: "Das Board ist dein zweites Wohnzimmer.", sub: function (r) { return r.spiele + " Spiele in " + r.jahr + "."; } }
+      }
+    },
+    en: {
+      labels: {
+        legs: "LEGS", average: "AVERAGE", besterLeg: "BEST RESULT", modus: "MOST PLAYED MODE",
+        streak: "LONGEST STREAK", doppel: "FAVORITE DOUBLE", quote: "HIT RATE", monat: "BEST MONTH", motto: "YEAR MOTTO",
+        chart: "YOUR YEAR BY MONTH", vergleich: "YOU VS LITTLER"
+      },
+      einheiten: { legs: "legs", average: "3-dart avg", besterLeg: "darts", streak: "days" },
+      monate: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+      zahl: function (x, n) { return zahlDe(x, n).replace(",", "."); },
+      zahlGanz: function (n) { return Number(n).toLocaleString("en-US"); },
+      spiele: function (n) { return n + (n === 1 ? " game" : " games"); },
+      legsText: function (n) { return n + (n === 1 ? " leg" : " legs"); },
+      tage: function (n) { return n + (n === 1 ? " day" : " days"); },
+      besteAufnahme: function (n) { return "Best turn: " + n; },
+      getroffen: function (n) { return "hit"; },
+      doppelText: function (t, v) { return "Doubles: " + t + " of " + v; },
+      checkoutText: function (t, v) { return "Checkouts: " + t + " of " + v; },
+      streakText: function (name, n) { return name + " · " + n + (n === 1 ? " day" : " days") + " in a row"; },
+      motto: {
+        bullen: { text: "The 20 is yours.", sub: function (r) { return r.genau180 + " 180s in " + r.spiele + (r.spiele === 1 ? " game." : " games."); } },
+        konstant: { text: "Consistency beats luck.", sub: function (r, z) { return "Best leg at " + z(r.besterLeg.average, 1) + " avg."; } },
+        streak: { text: "Showing up is your trick.", sub: function (r) { return r.laengsteStreak.tage + (r.laengsteStreak.tage === 1 ? " day" : " days") + " in a row at the board."; } },
+        abend: { text: "One leg every evening.", sub: function (r) { return r.spiele + " games in " + r.jahr + "."; } },
+        wohnzimmer: { text: "The board is your second living room.", sub: function (r) { return r.spiele + " games in " + r.jahr + "."; } }
+      }
+    }
+  };
+
+  function wrappedSprache(sprache) {
+    return sprache === "en" ? "en" : "de";
   }
 
-  /** Bis zu 8 große Folien für den Jahresrückblick. */
-  function wrappedFolien(r) {
+  function jahresMotto(r, sprache) {
+    if (!r || !r.spiele) return null;
+    const S = WRAPPED_TEXTE[wrappedSprache(sprache)];
+    const T = S.motto;
+    const legs = r.legs || 0, h = r.genau180 || 0;
+    let m = T.wohnzimmer;
+    if (h >= 12 || (legs >= 4 && h / legs >= 0.6)) m = T.bullen;
+    else if (r.besterLeg && r.besterLeg.average >= 65) m = T.konstant;
+    else if (r.laengsteStreak && r.laengsteStreak.tage >= 5) m = T.streak;
+    else if (r.spiele >= 15) m = T.abend;
+    return { text: m.text, sub: m.sub(r, S.zahl) };
+  }
+
+  /** Bis zu 9 große Folien für den Jahresrückblick, mit Pro bis zu 12 inklusive Charts und Littler-Vergleich. */
+  function wrappedFolien(r, sprache, opt) {
     if (!r || r.leer) return [];
-    const folien = [];
-    if (r.besterLeg) {
-      folien.push({ key: "besterLeg", label: "BESTER LEG", wert: String(r.besterLeg.darts), einheit: "Darts", text: (r.besterLeg.spieler || "") + " · Ø " + zahlDe(r.besterLeg.average || 0, 1) + " · " + (MODUS_NAME[r.besterLeg.modus] || r.besterLeg.modus || "") });
+    const sp = wrappedSprache(sprache);
+    const T = WRAPPED_TEXTE[sp];
+    const istPro = !!(opt && opt.pro);
+    const basis = [];
+    const folien = basis;
+    if (r.legs > 0) folien.push({
+      key: "legs", label: T.labels.legs, wert: String(r.legs), einheit: T.einheiten.legs,
+      text: T.spiele(r.spiele) + " · " + T.zahlGanz(r.darts) + (sp === "en" ? " darts · " : " Darts · ") + T.zahlGanz(r.genau180) + (sp === "en" ? " 180s" : " 180er")
+    });
+    if (r.average != null) folien.push({
+      key: "average", label: T.labels.average, wert: T.zahl(r.average, 1), einheit: T.einheiten.average,
+      text: r.besteAufnahme > 0 ? T.besteAufnahme(r.besteAufnahme) : T.spiele(r.spiele)
+    });
+    if (r.besterLeg) folien.push({
+      key: "besterLeg", label: T.labels.besterLeg, wert: String(r.besterLeg.darts), einheit: T.einheiten.besterLeg,
+      text: (r.besterLeg.spieler || "") + " · Ø " + T.zahl(r.besterLeg.average || 0, 1) + " · " + (MODUS_NAME[r.besterLeg.modus] || r.besterLeg.modus || "")
+    });
+    if (r.meistgespielterModus) folien.push({
+      key: "meistgespielterModus", label: T.labels.modus, wert: r.meistgespielterModus.name, einheit: "",
+      text: T.spiele(r.meistgespielterModus.spiele)
+    });
+    if (r.laengsteStreak) folien.push({
+      key: "laengsteStreak", label: T.labels.streak, wert: String(r.laengsteStreak.tage), einheit: T.einheiten.streak,
+      text: T.streakText(r.laengsteStreak.name, r.laengsteStreak.tage)
+    });
+    if (r.lieblingsdoppel) folien.push({
+      key: "lieblingsdoppel", label: T.labels.doppel, wert: r.lieblingsdoppel.label, einheit: "",
+      text: sp === "en" ? T.getroffen(r.lieblingsdoppel.anzahl) + " " + r.lieblingsdoppel.anzahl + "×" : r.lieblingsdoppel.anzahl + "× " + T.getroffen(r.lieblingsdoppel.anzahl)
+    });
+    if (r.trefferquote) folien.push({
+      key: "trefferquote", label: T.labels.quote, wert: r.trefferquote.prozent + " %", einheit: "",
+      text: r.trefferquote.art === "doppel" ? T.doppelText(r.trefferquote.treffer, r.trefferquote.versuche) : T.checkoutText(r.trefferquote.treffer, r.trefferquote.versuche)
+    });
+    if (r.besterMonat) folien.push({
+      key: "besterMonat", label: T.labels.monat, wert: T.monate[r.besterMonat.monat] || r.besterMonat.name, einheit: "",
+      text: T.spiele(r.besterMonat.spiele) + " · " + T.legsText(r.besterMonat.legs)
+    });
+    if (istPro) {
+      const proFolien = [];
+      const monate = (r.monate || []).filter(function (m) { return m && (m.spiele > 0 || m.average != null); });
+      if (monate.length) {
+        proFolien.push({
+          key: "chart", label: T.labels.chart, wert: "", einheit: "", chart: monate,
+          text: sp === "en" ? "Monthly average and games across " + r.jahr : "Monats-Average und Spiele über " + r.jahr
+        });
+      }
+      const v = opt && opt.vergleich;
+      if (v && v.verfuegbar) {
+        proFolien.push({ key: "vergleich", label: T.labels.vergleich, wert: "", einheit: "", vergleich: v.werte, text: v.hinweis || "" });
+      }
+      proFolien.forEach(function (f) { basis.push(f); });
     }
-    if (r.haeufigsteZahl) folien.push({ key: "haeufigsteZahl", label: "HÄUFIGSTE ZAHL", wert: r.haeufigsteZahl.label, einheit: "", text: r.haeufigsteZahl.anzahl + "× getroffen" });
-    if (r.meiste180) folien.push({ key: "meiste180", label: "MEISTE 180ER", wert: String(r.meiste180.anzahl), einheit: "180er", text: r.meiste180.name + " · die meisten 180er" });
-    if (r.lieblingsdoppel) folien.push({ key: "lieblingsdoppel", label: "LIEBLINGS-DOPPEL", wert: r.lieblingsdoppel.label, einheit: "", text: r.lieblingsdoppel.anzahl + "× getroffen" });
-    if (r.lieblingsBot) folien.push({ key: "lieblingsBot", label: "LIEBLINGS-BOT", wert: r.lieblingsBot.bot, einheit: "", text: r.lieblingsBot.spiele + " Spiele gegen diesen Bot" });
-    if (r.laengsteStreak) folien.push({ key: "laengsteStreak", label: "LÄNGSTE SERIE", wert: String(r.laengsteStreak.tage), einheit: "Tage", text: r.laengsteStreak.name + " · Tage in Folge" });
-    if (r.meistgespielterModus) folien.push({ key: "meistgespielterModus", label: "MEISTGESPIELTER MODUS", wert: r.meistgespielterModus.name, einheit: "", text: r.meistgespielterModus.spiele + (r.meistgespielterModus.spiele === 1 ? " Spiel" : " Spiele") });
-    if (r.motto) folien.push({ key: "motto", label: "JAHRESMOTTO", wert: r.motto.text, einheit: "", text: r.motto.sub || "", motto: true });
-    return folien.slice(0, 8);
+    const motto = jahresMotto(r, sp);
+    if (motto) basis.push({ key: "motto", label: T.labels.motto, wert: motto.text, einheit: "", text: motto.sub || "", motto: true });
+    return basis.slice(0, istPro ? 12 : 9);
   }
 
   function jahresrueckblick(verlauf, aktivitaet, jahr) {
@@ -4701,11 +5059,14 @@
       return !isNaN(d.getTime()) && d.getFullYear() === j;
     });
     let darts = 0, legs = 0, genau180 = 0, aufnahmen = 0;
+    let x01Darts = 0, x01Punkte = 0, besteAufnahme = 0;
+    let doppelVersuche = 0, doppelTreffer = 0, checkoutVersuche = 0, checkouts = 0;
     const zahlCount = {};
     const doppelCount = {};
     const botCount = {};
     const spieler180 = {};
     const modusCount = {};
+    const monatWerte = {};
     let besterLeg = null;
     spiele.forEach(function (g) {
       const namen = (g.spieler || []).map(function (p) { return p && p.name; }).filter(Boolean);
@@ -4713,16 +5074,46 @@
       const menschen = namen.filter(function (n) { return bots.indexOf(n) < 0; });
       if (bots.length && menschen.length) bots.forEach(function (b) { botCount[b] = (botCount[b] || 0) + 1; });
       if (g.modus) modusCount[g.modus] = (modusCount[g.modus] || 0) + 1;
+      const istX01 = g.modus === "x01" || g.modus === "elimination";
+      const legListe = Array.isArray(g.legVerlauf) ? g.legVerlauf : [];
+      const legsImSpiel = legListe.length > 0 ? legListe.length : Math.max(0, ...(g.spieler || []).map(function (p) { return (p && p.legs) || 0; }));
+      legs += legsImSpiel;
+      const dEnde = new Date(g.beendet || g.gestartet || 0);
+      if (!isNaN(dEnde.getTime())) {
+        const m = dEnde.getMonth();
+        const mw = monatWerte[m] || (monatWerte[m] = { monat: m, spiele: 0, legs: 0, darts: 0, punkte: 0 });
+        mw.spiele += 1; mw.legs += legsImSpiel;
+      }
       (g.spieler || []).forEach(function (p) {
         if (!p || p.bot || istBotName(p.name)) return;
         const st = p.stats || {};
         darts += st.darts || 0;
         aufnahmen += st.aufnahmen || 0;
         genau180 += st.genau180 || 0;
-        legs += p.legs || 0;
         spieler180[p.name] = (spieler180[p.name] || 0) + (st.genau180 || 0);
+        if (istX01) {
+          x01Darts += st.darts || 0;
+          x01Punkte += st.punkte || 0;
+          besteAufnahme = Math.max(besteAufnahme, st.beste || 0);
+          checkoutVersuche += st.checkoutVersuche || 0;
+          checkouts += st.checkouts || 0;
+          if (!isNaN(dEnde.getTime())) {
+            const mw = monatWerte[dEnde.getMonth()];
+            if (mw) { mw.darts += st.darts || 0; mw.punkte += st.punkte || 0; }
+          }
+        }
       });
-      (g.legVerlauf || []).forEach(function (lv) {
+      const analyse = spielAnalyse(g);
+      (g.spieler || []).forEach(function (p) {
+        if (!p || p.bot || istBotName(p.name)) return;
+        const a = analyse && analyse.spieler ? analyse.spieler[p.name] : null;
+        if (!a || !Array.isArray(a.doppelProZiel)) return;
+        a.doppelProZiel.forEach(function (d) {
+          doppelVersuche += d.versuche || 0;
+          doppelTreffer += d.treffer || 0;
+        });
+      });
+      legListe.forEach(function (lv) {
         (lv.spieler || []).forEach(function (sp) {
           if (!sp || !sp.name || istBotName(sp.name) || !(sp.darts > 0)) return;
           const avg = Number(sp.average) || 0;
@@ -4759,8 +5150,39 @@
       const s = streakBerechnen(a, name, j + "-12-31");
       if (!laengste || s.best > laengste.tage) laengste = { name: name, tage: s.best };
     });
+    let monatTop = null;
+    Object.keys(monatWerte).forEach(function (k) {
+      const mw = monatWerte[k];
+      const avg = mw.darts > 0 ? (mw.punkte * 3) / mw.darts : -1;
+      const alt = monatTop ? (monatTop.darts > 0 ? (monatTop.punkte * 3) / monatTop.darts : -1) : -2;
+      if (!monatTop || mw.legs > monatTop.legs || (mw.legs === monatTop.legs && (mw.spiele > monatTop.spiele || (mw.spiele === monatTop.spiele && (avg > alt || (avg === alt && mw.monat < monatTop.monat)))))) {
+        monatTop = mw;
+      }
+    });
+    const average = x01Darts > 0 ? Math.round((x01Punkte * 3 / x01Darts) * 10) / 10 : null;
+    const quoteVersuche = doppelVersuche > 0 ? doppelVersuche : checkoutVersuche;
+    const quoteTreffer = doppelVersuche > 0 ? doppelTreffer : checkouts;
+    const trefferquote = quoteVersuche > 0
+      ? { prozent: Math.round(quoteTreffer / quoteVersuche * 100), treffer: quoteTreffer, versuche: quoteVersuche, art: doppelVersuche > 0 ? "doppel" : "checkout" }
+      : null;
+    const besterMonat = monatTop
+      ? { monat: monatTop.monat, name: WRAPPED_TEXTE.de.monate[monatTop.monat], spiele: monatTop.spiele, legs: monatTop.legs }
+      : null;
+    const monate = [];
+    for (let mi = 0; mi < 12; mi++) {
+      const mw = monatWerte[mi];
+      monate.push({
+        monat: mi, name: WRAPPED_TEXTE.de.monate[mi],
+        spiele: mw ? mw.spiele : 0, legs: mw ? mw.legs : 0, darts: mw ? mw.darts : 0,
+        average: mw && mw.darts > 0 ? Math.round((mw.punkte * 3 / mw.darts) * 10) / 10 : null
+      });
+    }
     const r = {
       jahr: j, spiele: spiele.length, darts: darts, legs: legs, genau180: genau180, aufnahmen: aufnahmen,
+      average: average, besteAufnahme: besteAufnahme,
+      monate: monate,
+      trefferquote: trefferquote,
+      besterMonat: besterMonat,
       besterLeg: besterLeg,
       haeufigsteZahl: zahlTop ? { zahl: Number(zahlTop.key), label: Number(zahlTop.key) === 25 ? "Bull" : zahlTop.key, anzahl: zahlTop.wert } : null,
       meiste180: a180Top ? { name: a180Top.key, anzahl: a180Top.wert } : null,
@@ -4771,22 +5193,30 @@
       motto: null,
       leer: spiele.length === 0
     };
-    r.motto = r.spiele > 0 ? jahresMotto(r) : null;
+    r.motto = r.spiele > 0 ? jahresMotto(r, "de") : null;
     return r;
   }
 
-  function jahresrueckblickText(r) {
+  function jahresrueckblickText(r, sprache) {
     if (!r) return "";
-    const zeilen = ["FlightBull Jahresrückblick " + r.jahr, ""];
-    zeilen.push(r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er");
-    if (r.besterLeg) zeilen.push("Bester Leg: " + r.besterLeg.spieler + " · " + r.besterLeg.darts + " Darts · Ø " + zahlDe(r.besterLeg.average, 1));
-    if (r.haeufigsteZahl) zeilen.push("Häufigste Zahl: " + r.haeufigsteZahl.label + " (" + r.haeufigsteZahl.anzahl + "×)");
-    if (r.meiste180) zeilen.push("Meiste 180er: " + r.meiste180.name + " (" + r.meiste180.anzahl + ")");
-    if (r.lieblingsdoppel) zeilen.push("Lieblingsdoppel: " + r.lieblingsdoppel.label + " (" + r.lieblingsdoppel.anzahl + "×)");
-    if (r.lieblingsBot) zeilen.push("Meiste Spiele gegen: " + r.lieblingsBot.bot + " (" + r.lieblingsBot.spiele + ")");
-    if (r.laengsteStreak) zeilen.push("Längste Streak: " + r.laengsteStreak.name + " · " + r.laengsteStreak.tage + " Tage");
-    if (r.meistgespielterModus) zeilen.push("Meistgespielter Modus: " + r.meistgespielterModus.name + " (" + r.meistgespielterModus.spiele + " Spiele)");
-    if (r.motto) zeilen.push("Jahresmotto: " + r.motto.text);
+    const sp = wrappedSprache(sprache);
+    const T = WRAPPED_TEXTE[sp];
+    const zeilen = [sp === "en" ? "FlightBull Wrapped " + r.jahr : "FlightBull Jahresrückblick " + r.jahr, ""];
+    zeilen.push(sp === "en"
+      ? r.spiele + " games · " + r.darts + " darts · " + r.legs + " legs · " + r.genau180 + " 180s"
+      : r.spiele + " Spiele · " + r.darts + " Darts · " + r.legs + " Legs · " + r.genau180 + " 180er");
+    if (r.average != null) zeilen.push((sp === "en" ? "Average: " : "Average: Ø ") + T.zahl(r.average, 1));
+    if (r.besterLeg) zeilen.push((sp === "en" ? "Best leg: " : "Bester Leg: ") + r.besterLeg.spieler + " · " + r.besterLeg.darts + (sp === "en" ? " darts · avg " : " Darts · Ø ") + T.zahl(r.besterLeg.average, 1));
+    if (r.haeufigsteZahl) zeilen.push((sp === "en" ? "Most hit number: " : "Häufigste Zahl: ") + r.haeufigsteZahl.label + " (" + r.haeufigsteZahl.anzahl + "×)");
+    if (r.meiste180) zeilen.push((sp === "en" ? "Most 180s: " : "Meiste 180er: ") + r.meiste180.name + " (" + r.meiste180.anzahl + ")");
+    if (r.lieblingsdoppel) zeilen.push((sp === "en" ? "Favorite double: " : "Lieblingsdoppel: ") + r.lieblingsdoppel.label + " (" + r.lieblingsdoppel.anzahl + "×)");
+    if (r.lieblingsBot) zeilen.push((sp === "en" ? "Most games against: " : "Meiste Spiele gegen: ") + r.lieblingsBot.bot + " (" + r.lieblingsBot.spiele + ")");
+    if (r.laengsteStreak) zeilen.push((sp === "en" ? "Longest streak: " : "Längste Streak: ") + r.laengsteStreak.name + " · " + T.tage(r.laengsteStreak.tage));
+    if (r.meistgespielterModus) zeilen.push((sp === "en" ? "Most played mode: " : "Meistgespielter Modus: ") + r.meistgespielterModus.name + " (" + T.spiele(r.meistgespielterModus.spiele) + ")");
+    if (r.trefferquote) zeilen.push((sp === "en" ? "Hit rate: " : "Trefferquote: ") + r.trefferquote.prozent + " % (" + (r.trefferquote.art === "doppel" ? T.doppelText(r.trefferquote.treffer, r.trefferquote.versuche) : T.checkoutText(r.trefferquote.treffer, r.trefferquote.versuche)) + ")");
+    if (r.besterMonat) zeilen.push((sp === "en" ? "Best month: " : "Bester Monat: ") + T.monate[r.besterMonat.monat] + " (" + T.spiele(r.besterMonat.spiele) + ")");
+    const motto = jahresMotto(r, sp);
+    if (motto) zeilen.push((sp === "en" ? "Year motto: " : "Jahresmotto: ") + motto.text);
     return zeilen.join("\n");
   }
 
@@ -5061,6 +5491,146 @@
       if (x.bot !== y.bot) return x.bot ? 1 : -1;
       return y.spiele - x.spiele || x.name.localeCompare(y.name, "de");
     });
+  }
+
+  /* ---------- Pro-Vergleich: Du gegen Luke Littler ---------- */
+
+  function duGegenLittler(verlauf, spieler, opt) {
+    const littler = PRO_BOTS.find(function (b) { return b.name === PRO_FREIER_BOT; }) || PRO_BOTS[0];
+    const name = String(spieler || "");
+    const st = erweiterteStatistik(verlauf, { spieler: name, jetzt: opt && opt.jetzt });
+    const verfuegbar = !!(name && st && st.verfuegbar && st.spiele > 0);
+    let legsGesamt = 0;
+    if (verfuegbar) {
+      (Array.isArray(verlauf) ? verlauf : []).forEach(function (g) {
+        if (!g || (g.modus !== "x01" && g.modus !== "elimination")) return;
+        if (!(g.spieler || []).some(function (p) { return p && p.name === name; })) return;
+        const ll = Array.isArray(g.legVerlauf) ? g.legVerlauf.length : 0;
+        legsGesamt += ll || Math.max(0, ...(g.spieler || []).map(function (p) { return (p && p.legs) || 0; }));
+      });
+    }
+    function runde(v, n) {
+      if (v == null || !isFinite(Number(v))) return null;
+      const f = Math.pow(10, n);
+      return Math.round(Number(v) * f) / f;
+    }
+    const duAvg = verfuegbar ? st.average : null;
+    const duCheckout = verfuegbar ? st.checkoutQuote : null;
+    const du180 = verfuegbar && legsGesamt > 0 ? st.genau180 / legsGesamt : null;
+    const duBeste = verfuegbar ? st.beste3Darts : null;
+    return {
+      spieler: name, gegner: littler.name, quelle: littler.quelle || "", hinweis: PRO_BOT_HINWEIS,
+      verfuegbar: verfuegbar, spiele: verfuegbar ? st.spiele : 0,
+      werte: [
+        { key: "average", label: "3-Dart-Average", du: runde(duAvg, 1), littler: littler.avg, einheit: "", besser: duAvg != null ? duAvg >= littler.avg : null },
+        { key: "checkout", label: "Checkout-Quote", du: runde(duCheckout, 1), littler: littler.checkoutQuote, einheit: "%", besser: duCheckout != null ? duCheckout >= littler.checkoutQuote : null },
+        { key: "rate180", label: "180er pro Leg", du: runde(du180, 3), littler: littler.rate180, einheit: "", besser: du180 != null ? du180 >= littler.rate180 : null },
+        { key: "beste", label: "Beste Aufnahme", du: duBeste || null, littler: 180, einheit: "", besser: duBeste != null ? duBeste >= 180 : null }
+      ]
+    };
+  }
+
+  /* ---------- Export als CSV und PDF (ohne Abhängigkeiten) ---------- */
+
+  function pdfAscii(text) {
+    const karte = { "ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss", "–": "-", "—": "-", "·": "-", "→": "->", "≈": "~", "…": "...", "„": '"', "“": '"', "”": '"', "’": "'", "‘": "'", "€": "EUR" };
+    return String(text == null ? "" : text).replace(/[äöüÄÖÜß–—·→≈…„“”’‘€]/g, function (c) { return karte[c]; }).replace(/[^\x20-\x7E\n]/g, "?");
+  }
+
+  function pdfEscape(text) {
+    return pdfAscii(text).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  }
+
+  function exportCsv(verlauf, opt) {
+    opt = opt || {};
+    const spielerFilter = opt.spieler || "";
+    function feld(v) {
+      const s = String(v == null ? "" : v);
+      return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    }
+    function zahl(v, n) {
+      return v == null || !isFinite(Number(v)) ? "" : Number(v).toFixed(n).replace(".", ",");
+    }
+    const zeilen = [["Datum", "Modus", "Spieler", "Gegner", "Ergebnis", "Legs", "3-Dart-Average", "Checkout-Quote", "180er"].join(";")];
+    (Array.isArray(verlauf) ? verlauf : []).slice().sort(function (a, b) {
+      return (Date.parse((b && (b.beendet || b.gestartet)) || 0) || 0) - (Date.parse((a && (a.beendet || a.gestartet)) || 0) || 0);
+    }).forEach(function (g) {
+      if (!g || !Array.isArray(g.spieler)) return;
+      const datum = String(g.beendet || g.gestartet || "").slice(0, 10);
+      const modus = modusName(g);
+      (g.spieler || []).forEach(function (p) {
+        if (!p || p.bot || istBotName(p.name)) return;
+        if (spielerFilter && p.name !== spielerFilter) return;
+        const st = p.stats || {};
+        const darts = Number(st.darts) || 0;
+        const x01 = g.modus === "x01" || g.modus === "elimination";
+        const avg = x01 && darts > 0 ? ((Number(st.punkte) || 0) * 3) / darts : null;
+        const cv = Number(st.checkoutVersuche) || 0;
+        const quote = x01 && cv > 0 ? ((Number(st.checkouts) || 0) / cv) * 100 : null;
+        const gegner = (g.spieler || []).filter(function (q) { return q && q.name !== p.name; }).map(function (q) { return q.name; }).join(" + ");
+        const ergebnis = g.sieger === p.name ? "Sieg" : (g.sieger ? "Niederlage" : "");
+        zeilen.push([datum, modus, p.name, gegner, ergebnis, p.legs || 0, zahl(avg, 1), zahl(quote, 1), Number(st.genau180) || 0].map(feld).join(";"));
+      });
+    });
+    return "\ufeff" + zeilen.join("\r\n") + "\r\n";
+  }
+
+  function exportPdf(verlauf, opt) {
+    opt = opt || {};
+    const spieler = String(opt.spieler || "");
+    const st = erweiterteStatistik(verlauf, { spieler: spieler });
+    const inhalt = [];
+    let y = 786;
+    function zeile(text, groesse, fett, abstand) {
+      if (y < 46) return;
+      inhalt.push("BT /" + (fett ? "F2" : "F1") + " " + groesse + " Tf 48 " + y + " Td (" + pdfEscape(text) + ") Tj ET");
+      y -= abstand || (groesse + 7);
+    }
+    const titel = spieler || "Alle Spieler";
+    const datumText = opt.datum || new Date().toISOString().slice(0, 10);
+    zeile("FlightBull Statistik", 24, true, 34);
+    zeile(titel + " - " + datumText, 12, false, 24);
+    if (st.verfuegbar) {
+      zeile("Spiele: " + st.spiele + "   Siege: " + st.siege + "   Legs gewonnen: " + st.legs, 11, false, 18);
+      zeile("3-Dart-Average: " + (st.average == null ? "-" : fbZahlText(st.average, 1)) + "   First 9: " + (st.first9 == null ? "-" : fbZahlText(st.first9, 1)) + "   Beste Aufnahme: " + (st.beste3Darts || 0), 11, false, 18);
+      zeile("Checkout-Quote: " + (st.checkoutQuote == null ? "-" : fbZahlText(st.checkoutQuote, 1) + " %") + "   Checkouts: " + st.checkouts + "/" + st.checkoutVersuche + "   180er: " + st.genau180, 11, false, 18);
+      if (st.besterLeg) zeile("Bester Leg: " + st.besterLeg.darts + " Darts, Average " + fbZahlText(st.besterLeg.average, 1) + " (Leg " + st.besterLeg.leg + ")", 11, false, 18);
+      y -= 12;
+      zeile("Letzte Spiele", 13, true, 20);
+      zeile("Datum        Modus                 Gegner                     Ergebnis     Avg", 9.5, true, 16);
+      (st.spieleListe || []).slice(0, 18).forEach(function (g) {
+        const d = String(g.datum || "").slice(0, 10);
+        const mod = String(g.modusName || g.modus || "").slice(0, 20);
+        const geg = String((g.gegner || []).join(", ") || "-").slice(0, 25);
+        const erg = g.sieg == null ? "-" : (g.sieg ? "Sieg" : "Niederlage");
+        const avg = g.average == null ? "-" : fbZahlText(g.average, 1);
+        zeile(d.padEnd(12) + mod.padEnd(22) + geg.padEnd(27) + erg.padEnd(12) + avg, 9.5, false, 15);
+      });
+    } else {
+      zeile("Noch keine Spiele im Verlauf.", 12, false, 20);
+    }
+    y = 40;
+    zeile("FlightBull - lokale Daten, kein Konto, keine Cloud.", 9, false, 14);
+    const stream = inhalt.join("\n");
+    const objekte = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+      "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream"
+    ];
+    let pdf = "%PDF-1.4\n";
+    const offsets = [0];
+    objekte.forEach(function (o, i) {
+      offsets.push(pdf.length);
+      pdf += (i + 1) + " 0 obj\n" + o + "\nendobj\n";
+    });
+    const xref = pdf.length;
+    pdf += "xref\n0 " + (objekte.length + 1) + "\n0000000000 65535 f \n";
+    for (let i = 1; i <= objekte.length; i++) pdf += String(offsets[i]).padStart(10, "0") + " 00000 n \n";
+    pdf += "trailer\n<< /Size " + (objekte.length + 1) + " /Root 1 0 R >>\nstartxref\n" + xref + "\n%%EOF\n";
+    return pdf;
   }
 
   /* Backup: komplette Spieldaten als Datei/JSON. */
@@ -6497,6 +7067,481 @@
     return out.slice(-POKAL_ANZAHL_MAX);
   }
 
+  /* ---------- Runde 4.22: Wurf-Analyse aus Pose-Punkten (MediaPipe Pose, 33 Punkte) ----------
+     Alle Werte kommen nur aus den erkannten 2D-Körperpunkten: Handgelenk, Ellbogen,
+     Schultern, Nase. Es gibt keine Schätzung von Dartflug, Tempo in km/h oder
+     Board-Treffern. Der Release ist als höchster Punkt des Handgelenks in der
+     Aufnahme definiert; das steht auch in der Oberfläche. */
+
+  const WURF_SICHT_MIN = 0.35;
+  const WURF_GELENKE = [0, 2, 5, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+  const WURF_KNOCHEN = [
+    [11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24],
+    [23, 25], [25, 27], [27, 29], [29, 31], [27, 31], [24, 26], [26, 28], [28, 30], [30, 32], [28, 32],
+    [11, 7], [12, 8], [7, 0], [8, 0], [0, 2], [0, 5]
+  ];
+  const WURF_IDX = { nase: 0, schulterLinks: 11, schulterRechts: 12, ellbogenLinks: 13, ellbogenRechts: 14, handgelenkLinks: 15, handgelenkRechts: 16 };
+
+  function wurfSichtVon(p) {
+    if (!Array.isArray(p) || p.length < 3) return 1;
+    const s = Number(p[2]);
+    return isFinite(s) ? Math.max(0, Math.min(1, s)) : 0;
+  }
+
+  function wurfPunktPx(p, breite, hoehe, schwelle) {
+    if (!Array.isArray(p) || p.length < 2) return null;
+    const x = Number(p[0]), y = Number(p[1]);
+    if (!isFinite(x) || !isFinite(y)) return null;
+    if (wurfSichtVon(p) < (schwelle == null ? WURF_SICHT_MIN : schwelle)) return null;
+    return [x * breite, y * hoehe];
+  }
+
+  function wurfWinkel(a, b, c) {
+    const v1 = [a[0] - b[0], a[1] - b[1]];
+    const v2 = [c[0] - b[0], c[1] - b[1]];
+    const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+    if (l1 < 1e-6 || l2 < 1e-6) return null;
+    const cos = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)));
+    return Math.acos(cos) * 180 / Math.PI;
+  }
+
+  function wurfMedian(arr) {
+    if (!arr.length) return 0;
+    const s = arr.slice().sort(function (a, b) { return a - b; });
+    const m = Math.floor(s.length / 2);
+    return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+  }
+
+  function wurfFmt(x, n, sprache) {
+    const s = Number(x).toFixed(n);
+    return sprache === "de" ? s.replace(".", ",") : s;
+  }
+
+  function wurfTipp(bereich, gut, de, en) {
+    return { bereich: bereich, gut: !!gut, de: de, en: en };
+  }
+
+  function wurfTippsBauen(f, ellbogenFehlt, nachFehlt) {
+    const tipps = [];
+    function de(x, n) { return wurfFmt(x, n, "de"); }
+    function en(x, n) { return wurfFmt(x, n, "en"); }
+    if (!f.sicher) {
+      tipps.push(wurfTipp("hinweis", false,
+        "Die Pose wurde nur unsicher erkannt (Sichtbarkeit ca. " + de(f.sichtbarkeit, 2) + " von 1). Stell dich ganz ins Bild, sorge für Licht und wirf noch einmal.",
+        "Pose recognition was uncertain (visibility about " + en(f.sichtbarkeit, 2) + " of 1). Stand fully in frame, add light and throw again."));
+    }
+    if (f.knicke === 0) {
+      tipps.push(wurfTipp("gleichmaessig", true,
+        "Der Handpfad war gleichmäßig: keine scharfen Richtungswechsel bis zum Release.",
+        "Your hand path was smooth: no sharp changes of direction up to release."));
+    } else {
+      const umwegDe = f.umweg >= 1.2 ? " und einen Umweg (Pfad ca. " + de(f.umweg, 1) + "-mal so lang wie die direkte Strecke)" : "";
+      const umwegEn = f.umweg >= 1.2 ? " and a detour (path about " + en(f.umweg, 1) + " times the direct distance)" : "";
+      tipps.push(wurfTipp("gleichmaessig", false,
+        "Im Handpfad gab es " + f.knicke + (f.knicke === 1 ? " scharfen Richtungswechsel" : " scharfe Richtungswechsel") + umwegDe + ". Führ die Hand in einem gleichmäßigen Zug.",
+        "The hand path had " + f.knicke + " sharp change" + (f.knicke === 1 ? "" : "s") + " of direction" + umwegEn + ". Move your hand in one smooth motion."));
+    }
+    if (f.tempoAnteil != null) {
+      if (f.tempoAnteil < 0.65) {
+        const proz = Math.round(f.tempoAnteil * 100);
+        tipps.push(wurfTipp("handgelenk", false,
+          "Das Handgelenk wurde vor dem Release wieder langsamer (ca. " + proz + " % der Höchstgeschwindigkeit). Beschleunige bis zum Release durch.",
+          "The wrist slowed down again before release (about " + proz + " % of top speed). Keep accelerating through release."));
+      } else if (f.tempoMax > 0.05) {
+        tipps.push(wurfTipp("handgelenk", true,
+          "Das Handgelenk blieb bis zum Release schnell (ca. " + de(f.tempoRelease, 1) + " Schulterbreiten pro Sekunde). Gut durchgezogen.",
+          "The wrist stayed fast up to release (about " + en(f.tempoRelease, 1) + " shoulder widths per second). Good acceleration through the throw."));
+      }
+    }
+    if (f.releaseHoehe === "unterSchulter") {
+      tipps.push(wurfTipp("handgelenk", false,
+        "Das Handgelenk kam beim Release nur bis unter die Schulter. Führ es höher Richtung Auge.",
+        "At release the wrist only reached below shoulder height. Bring it higher towards eye level."));
+    } else if (f.releaseHoehe === "zwischen") {
+      tipps.push(wurfTipp("handgelenk", true,
+        "Das Handgelenk war beim Release zwischen Schulter und Augen, eine ruhige Höhe.",
+        "At release the wrist was between shoulder and eye level, a calm height."));
+    } else if (f.releaseHoehe === "ueberAuge") {
+      tipps.push(wurfTipp("handgelenk", true,
+        "Das Handgelenk war beim Release über Augenhöhe.",
+        "At release the wrist was above eye level."));
+    }
+    if (ellbogenFehlt) {
+      tipps.push(wurfTipp("hinweis", false,
+        "Der Ellbogen war beim Release nicht sicher sichtbar, deshalb gibt es keinen Tipp zur Armhaltung.",
+        "The elbow was not clearly visible at release, so there is no tip about arm position."));
+    } else if (f.ellbogen < 140) {
+      tipps.push(wurfTipp("arm", false,
+        "Der Ellbogen blieb beim Release gebeugt (ca. " + de(f.ellbogen, 0) + "°). Streck den Arm zum Release weiter aus.",
+        "The elbow stayed bent at release (about " + en(f.ellbogen, 0) + "°). Extend your arm more towards release."));
+    } else if (f.ellbogen <= 160) {
+      tipps.push(wurfTipp("arm", true,
+        "Der Arm war beim Release fast gestreckt (ca. " + de(f.ellbogen, 0) + "°).",
+        "At release the arm was almost straight (about " + en(f.ellbogen, 0) + "°)."));
+    } else {
+      tipps.push(wurfTipp("arm", true,
+        "Der Arm war beim Release gut gestreckt (ca. " + de(f.ellbogen, 0) + "°).",
+        "At release the arm was well extended (about " + en(f.ellbogen, 0) + "°)."));
+    }
+    if (nachFehlt) {
+      tipps.push(wurfTipp("hinweis", false,
+        "Das Nachschwingen nach dem Release war nicht messbar (Hand aus dem Bild oder Aufnahme zu früh beendet).",
+        "Follow-through after release could not be measured (hand out of frame or recording ended too early)."));
+    } else if (f.nachschwingenAnteil < 0.15 || f.nachschwingen < 0.15) {
+      tipps.push(wurfTipp("vorne", false,
+        "Nach dem Release bewegte sich die Hand kaum weiter. Lass sie zum Ziel hin nachschwingen.",
+        "After release the hand barely kept moving. Let it follow through towards the target."));
+    } else {
+      tipps.push(wurfTipp("vorne", true,
+        "Die Hand schwang nach dem Release noch ca. " + de(f.nachschwingen, 1) + " Schulterbreiten weiter. Gut nachgezogen.",
+        "After release the hand kept moving for about " + en(f.nachschwingen, 1) + " shoulder widths. Good follow-through."));
+    }
+    return tipps;
+  }
+
+  function wurfAuswerten(frames, optionen) {
+    const opt = optionen || {};
+    const breite = Number(opt.breite) > 0 ? Number(opt.breite) : 640;
+    const hoehe = Number(opt.hoehe) > 0 ? Number(opt.hoehe) : 480;
+    function leer(grund) {
+      return { ok: false, grund: grund, sicher: false, tipps: [], wurfhand: "", sichtbarkeit: 0, bild: { breite: breite, hoehe: hoehe } };
+    }
+    const roh = [];
+    if (Array.isArray(frames)) {
+      frames.forEach(function (f) {
+        if (!f || !isFinite(Number(f.t))) return;
+        roh.push({ t: Number(f.t), punkte: Array.isArray(f.punkte) ? f.punkte : [] });
+      });
+    }
+    roh.sort(function (a, b) { return a.t - b.t; });
+    if (roh.length < 4) return leer("zu_kurz");
+
+    function armStrecke(idx) {
+      let len = 0, n = 0, prev = null;
+      roh.forEach(function (f) {
+        const p = wurfPunktPx(f.punkte[idx], breite, hoehe);
+        if (!p) { prev = null; return; }
+        n++;
+        if (prev) len += Math.hypot(p[0] - prev[0], p[1] - prev[1]);
+        prev = p;
+      });
+      return { len: len, n: n };
+    }
+    const links = armStrecke(WURF_IDX.handgelenkLinks);
+    const rechts = armStrecke(WURF_IDX.handgelenkRechts);
+    const linksOk = links.n >= 4, rechtsOk = rechts.n >= 4;
+    if (!linksOk && !rechtsOk) return leer("keine_pose");
+    const seite = (rechtsOk && (!linksOk || rechts.len >= links.len)) ? "rechts" : "links";
+    const idxHand = seite === "rechts" ? WURF_IDX.handgelenkRechts : WURF_IDX.handgelenkLinks;
+    const idxEllb = seite === "rechts" ? WURF_IDX.ellbogenRechts : WURF_IDX.ellbogenLinks;
+    const idxSchulter = seite === "rechts" ? WURF_IDX.schulterRechts : WURF_IDX.schulterLinks;
+
+    const schulterBreiten = [];
+    roh.forEach(function (f) {
+      const a = wurfPunktPx(f.punkte[WURF_IDX.schulterLinks], breite, hoehe);
+      const b = wurfPunktPx(f.punkte[WURF_IDX.schulterRechts], breite, hoehe);
+      if (a && b) {
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (d > 1) schulterBreiten.push(d);
+      }
+    });
+    const sbRoh = wurfMedian(schulterBreiten);
+    const sb = sbRoh > 1 ? sbRoh : Math.min(breite, hoehe) * 0.3;
+    const schulterAnteil = roh.length ? schulterBreiten.length / roh.length : 0;
+
+    const proben = [];
+    roh.forEach(function (f, i) {
+      const p = wurfPunktPx(f.punkte[idxHand], breite, hoehe);
+      if (p) proben.push({ i: i, t: f.t, x: p[0], y: p[1] });
+    });
+    const segmente = [];
+    let laufend = [];
+    proben.forEach(function (p) {
+      /* 450 ms: erlaubt auch schwache Bildraten (ca. 2-3 fps), trennt aber echte Lücken. */
+      if (laufend.length && p.t - laufend[laufend.length - 1].t > 450) {
+        segmente.push(laufend);
+        laufend = [];
+      }
+      laufend.push(p);
+    });
+    if (laufend.length) segmente.push(laufend);
+    let seg = null, segWert = -1;
+    segmente.forEach(function (s) {
+      if (s.length < 4) return;
+      let ymin = Infinity, ymax = -Infinity, len = 0;
+      for (let k = 0; k < s.length; k++) {
+        if (s[k].y < ymin) ymin = s[k].y;
+        if (s[k].y > ymax) ymax = s[k].y;
+        if (k) len += Math.hypot(s[k].x - s[k - 1].x, s[k].y - s[k - 1].y);
+      }
+      const wert = (ymax - ymin) + len * 0.25;
+      if (wert > segWert) { segWert = wert; seg = s; }
+    });
+    if (!seg || seg.length < 4) return leer("keine_pose");
+
+    const glatt = seg.map(function (p, k) {
+      const a = seg[Math.max(0, k - 1)], b = seg[Math.min(seg.length - 1, k + 1)];
+      return { i: p.i, t: p.t, x: (a.x + 2 * p.x + b.x) / 4, y: (a.y + 2 * p.y + b.y) / 4 };
+    });
+    let r = 0;
+    for (let k = 1; k < glatt.length; k++) if (glatt[k].y < glatt[r].y) r = k;
+    let s = 0;
+    for (let k = 1; k <= r; k++) if (glatt[k].y > glatt[s].y) s = k;
+    const hub = glatt[s].y - glatt[r].y;
+    if (r - s < 1 || hub < 0.3 * sb) return leer("keine_bewegung");
+
+    const vorPunkte = glatt.slice(s, r + 1);
+    let lenPx = 0;
+    for (let k = 1; k < vorPunkte.length; k++) lenPx += Math.hypot(vorPunkte[k].x - vorPunkte[k - 1].x, vorPunkte[k].y - vorPunkte[k - 1].y);
+    const chordPx = Math.hypot(glatt[r].x - glatt[s].x, glatt[r].y - glatt[s].y);
+    const laengeSb = lenPx / sb;
+    const umweg = chordPx > 1 ? lenPx / chordPx : 1;
+    let knicke = 0;
+    for (let k = 1; k < vorPunkte.length - 1; k++) {
+      const a = vorPunkte[k - 1], b = vorPunkte[k], c = vorPunkte[k + 1];
+      const v1 = [b.x - a.x, b.y - a.y], v2 = [c.x - b.x, c.y - b.y];
+      const l1 = Math.hypot(v1[0], v1[1]), l2 = Math.hypot(v2[0], v2[1]);
+      if (l1 < 0.05 * sb || l2 < 0.05 * sb) continue;
+      const w = Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))) * 180 / Math.PI;
+      if (w >= 55) knicke++;
+    }
+    const gleichmaessig = Math.max(0, Math.min(1, 1 - knicke * 0.25 - Math.max(0, umweg - 1.08) * 0.6));
+
+    function winkelBei(zielIdx, fensterMs) {
+      const t0 = glatt[zielIdx].t;
+      let best = null, bestAbw = Infinity;
+      roh.forEach(function (f) {
+        const d = Math.abs(f.t - t0);
+        if (d > fensterMs || d >= bestAbw) return;
+        const sch = wurfPunktPx(f.punkte[idxSchulter], breite, hoehe);
+        const ell = wurfPunktPx(f.punkte[idxEllb], breite, hoehe);
+        const han = wurfPunktPx(f.punkte[idxHand], breite, hoehe);
+        if (!sch || !ell || !han) return;
+        const w = wurfWinkel(sch, ell, han);
+        if (w == null) return;
+        best = w;
+        bestAbw = d;
+      });
+      return best;
+    }
+    const ellbogen = winkelBei(r, 160);
+    const ellbogenStart = winkelBei(s, 160);
+
+    const fr = roh[glatt[r].i];
+    const nase = wurfPunktPx(fr.punkte[WURF_IDX.nase], breite, hoehe);
+    const schL = wurfPunktPx(fr.punkte[WURF_IDX.schulterLinks], breite, hoehe);
+    const schR = wurfPunktPx(fr.punkte[WURF_IDX.schulterRechts], breite, hoehe);
+    let lage = "unklar";
+    if (schL && schR) {
+      const schMitteY = (schL[1] + schR[1]) / 2;
+      if (nase) lage = glatt[r].y < nase[1] ? "ueberAuge" : (glatt[r].y <= schMitteY ? "zwischen" : "unterSchulter");
+      else lage = glatt[r].y <= schMitteY ? "zwischen" : "unterSchulter";
+    }
+
+    let tempoMax = 0;
+    for (let k = 1; k < vorPunkte.length; k++) {
+      const dt = (vorPunkte[k].t - vorPunkte[k - 1].t) / 1000;
+      if (dt <= 0.004) continue;
+      const v = Math.hypot(vorPunkte[k].x - vorPunkte[k - 1].x, vorPunkte[k].y - vorPunkte[k - 1].y) / sb / dt;
+      if (v > tempoMax) tempoMax = v;
+    }
+    const letzteTempi = [];
+    for (let k = Math.max(1, vorPunkte.length - 2); k < vorPunkte.length; k++) {
+      const dt = (vorPunkte[k].t - vorPunkte[k - 1].t) / 1000;
+      if (dt <= 0.004) continue;
+      letzteTempi.push(Math.hypot(vorPunkte[k].x - vorPunkte[k - 1].x, vorPunkte[k].y - vorPunkte[k - 1].y) / sb / dt);
+    }
+    const tempoRelease = letzteTempi.length ? letzteTempi.reduce(function (a, b) { return a + b; }, 0) / letzteTempi.length : 0;
+    const tempoAnteil = tempoMax > 0.05 ? tempoRelease / tempoMax : null;
+
+    let nachPx = 0, nachTiefePx = 0, nachAnzahl = 0, nachT = 0;
+    for (let k = r + 1; k < glatt.length; k++) {
+      if (glatt[k].t - glatt[r].t > 650) break;
+      nachAnzahl++;
+      nachT = glatt[k].t - glatt[r].t;
+      const d = Math.hypot(glatt[k].x - glatt[r].x, glatt[k].y - glatt[r].y);
+      if (d > nachTiefePx) nachTiefePx = d;
+      nachPx += Math.hypot(glatt[k].x - glatt[k - 1].x, glatt[k].y - glatt[k - 1].y);
+    }
+    const nachMessen = nachAnzahl >= 2;
+    const nachschwingen = nachMessen ? nachTiefePx / sb : null;
+    const nachschwingenAnteil = nachMessen && lenPx > 0 ? nachTiefePx / lenPx : null;
+
+    let sichtSumme = 0, sichtN = 0;
+    [fr.punkte[0], fr.punkte[11], fr.punkte[12], fr.punkte[idxEllb], fr.punkte[idxHand]].forEach(function (p) {
+      if (Array.isArray(p) && p.length >= 3 && isFinite(Number(p[2]))) {
+        sichtSumme += wurfSichtVon(p);
+        sichtN++;
+      }
+    });
+    const sichtRelease = sichtN ? sichtSumme / sichtN : 0;
+    const sichtAnteil = roh.length ? proben.length / roh.length : 0;
+    const sichtbarkeit = Math.max(0, Math.min(1, 0.5 * sichtRelease + 0.25 * sichtAnteil + 0.25 * schulterAnteil));
+    const sicher = sichtbarkeit >= 0.55 && sichtRelease >= 0.4 && sichtAnteil >= 0.5;
+
+    const pfadRoh = vorPunkte.map(function (p) { return [p.x / breite, p.y / hoehe]; });
+    let pfad = pfadRoh;
+    if (pfadRoh.length > 60) {
+      pfad = [];
+      for (let k = 0; k < 60; k++) pfad.push(pfadRoh[Math.round(k * (pfadRoh.length - 1) / 59)]);
+    }
+    const skelett = fr.punkte.map(function (p) {
+      if (!Array.isArray(p)) return [0, 0, 0];
+      return [Number(p[0]) || 0, Number(p[1]) || 0, p.length >= 3 && isFinite(Number(p[2])) ? wurfSichtVon(p) : 1];
+    });
+
+    const ergebnis = {
+      ok: true,
+      grund: "",
+      sicher: sicher,
+      sichtbarkeit: Math.round(sichtbarkeit * 1000) / 1000,
+      sichtRelease: Math.round(sichtRelease * 1000) / 1000,
+      sichtAnteil: Math.round(sichtAnteil * 1000) / 1000,
+      wurfhand: seite,
+      bild: { breite: breite, hoehe: hoehe },
+      pfad: pfad,
+      startPunkt: [glatt[s].x / breite, glatt[s].y / hoehe],
+      releasePunkt: [glatt[r].x / breite, glatt[r].y / hoehe],
+      releaseBild: [Math.round(glatt[r].x * 10) / 10, Math.round(glatt[r].y * 10) / 10],
+      schulterBreite: Math.round(sb * 10) / 10,
+      skelett: skelett,
+      releaseT: Math.round(glatt[r].t),
+      dauerMs: Math.round(glatt[r].t - glatt[s].t),
+      laengeSb: Math.round(laengeSb * 100) / 100,
+      umweg: Math.round(umweg * 100) / 100,
+      knicke: knicke,
+      gleichmaessig: Math.round(gleichmaessig * 1000) / 1000,
+      ellbogen: ellbogen == null ? null : Math.round(ellbogen * 10) / 10,
+      ellbogenStart: ellbogenStart == null ? null : Math.round(ellbogenStart * 10) / 10,
+      releaseHoehe: lage,
+      tempoMax: Math.round(tempoMax * 100) / 100,
+      tempoRelease: Math.round(tempoRelease * 100) / 100,
+      tempoAnteil: tempoAnteil == null ? null : Math.round(tempoAnteil * 1000) / 1000,
+      nachschwingen: nachschwingen == null ? null : Math.round(nachschwingen * 100) / 100,
+      nachschwingenAnteil: nachschwingenAnteil == null ? null : Math.round(nachschwingenAnteil * 1000) / 1000,
+      nachschwingenMs: Math.round(nachT)
+    };
+    ergebnis.tipps = wurfTippsBauen(ergebnis, ellbogen == null, nachschwingen == null);
+    return ergebnis;
+  }
+
+  function wurfVergleichen(aktuell, referenz) {
+    if (!aktuell || !referenz || !aktuell.ok || !referenz.ok) return { ok: false, tipps: [], abstandSb: null };
+    const tipps = [];
+    function de(x, n) { return wurfFmt(x, n, "de"); }
+    function en(x, n) { return wurfFmt(x, n, "en"); }
+    const dK = aktuell.knicke - referenz.knicke;
+    if (dK < 0) {
+      tipps.push(wurfTipp("gleichmaessig", true,
+        "Der aktuelle Pfad hatte weniger scharfe Richtungswechsel als der Vergleich (" + aktuell.knicke + " statt " + referenz.knicke + ").",
+        "The current path had fewer sharp changes of direction than the comparison (" + aktuell.knicke + " instead of " + referenz.knicke + ")."));
+    } else if (dK > 0) {
+      tipps.push(wurfTipp("gleichmaessig", false,
+        "Der aktuelle Pfad hatte mehr scharfe Richtungswechsel als der Vergleich (" + aktuell.knicke + " statt " + referenz.knicke + "). Führ die Hand ruhiger.",
+        "The current path had more sharp changes of direction than the comparison (" + aktuell.knicke + " instead of " + referenz.knicke + "). Keep the hand calmer."));
+    } else {
+      tipps.push(wurfTipp("gleichmaessig", true,
+        "Beide Pfade hatten gleich viele scharfe Richtungswechsel (" + aktuell.knicke + ").",
+        "Both paths had the same number of sharp changes of direction (" + aktuell.knicke + ")."));
+    }
+    const verh = referenz.laengeSb > 0 ? aktuell.laengeSb / referenz.laengeSb : 1;
+    if (verh >= 0.8 && verh <= 1.25) {
+      tipps.push(wurfTipp("handgelenk", true,
+        "Die Pfadlängen waren ähnlich (ca. " + de(aktuell.laengeSb, 1) + " und " + de(referenz.laengeSb, 1) + " Schulterbreiten).",
+        "The path lengths were similar (about " + en(aktuell.laengeSb, 1) + " and " + en(referenz.laengeSb, 1) + " shoulder widths)."));
+    } else {
+      tipps.push(wurfTipp("handgelenk", false,
+        "Der aktuelle Pfad war ca. " + de(verh, 1) + "-mal so lang wie der Vergleich (" + de(aktuell.laengeSb, 1) + " statt " + de(referenz.laengeSb, 1) + " Schulterbreiten).",
+        "The current path was about " + en(verh, 1) + " times as long as the comparison (" + en(aktuell.laengeSb, 1) + " instead of " + en(referenz.laengeSb, 1) + " shoulder widths)."));
+    }
+    if (aktuell.ellbogen != null && referenz.ellbogen != null) {
+      const dE = aktuell.ellbogen - referenz.ellbogen;
+      if (dE >= 8) {
+        tipps.push(wurfTipp("arm", true,
+          "Der Arm war beim Release gerader als im Vergleich (ca. " + de(aktuell.ellbogen, 0) + "° statt " + de(referenz.ellbogen, 0) + "°).",
+          "At release the arm was straighter than in the comparison (about " + en(aktuell.ellbogen, 0) + "° instead of " + en(referenz.ellbogen, 0) + "°)."));
+      } else if (dE <= -8) {
+        tipps.push(wurfTipp("arm", false,
+          "Der Arm war beim Release gebeugter als im Vergleich (ca. " + de(aktuell.ellbogen, 0) + "° statt " + de(referenz.ellbogen, 0) + "°).",
+          "At release the arm was more bent than in the comparison (about " + en(aktuell.ellbogen, 0) + "° instead of " + en(referenz.ellbogen, 0) + "°)."));
+      } else {
+        tipps.push(wurfTipp("arm", true,
+          "Der Ellbogenwinkel war ähnlich (ca. " + de(aktuell.ellbogen, 0) + "° und " + de(referenz.ellbogen, 0) + "°).",
+          "The elbow angle was similar (about " + en(aktuell.ellbogen, 0) + "° and " + en(referenz.ellbogen, 0) + "°)."));
+      }
+    }
+    const sbMittel = (aktuell.schulterBreite + referenz.schulterBreite) / 2 || 1;
+    const abstandPx = Math.hypot(aktuell.releaseBild[0] - referenz.releaseBild[0], aktuell.releaseBild[1] - referenz.releaseBild[1]);
+    const abstandSb = abstandPx / sbMittel;
+    const dySb = (referenz.releaseBild[1] - aktuell.releaseBild[1]) / sbMittel;
+    let lageDe = "", lageEn = "";
+    if (Math.abs(dySb) >= 0.2) {
+      lageDe = " Das Handgelenk war beim Release ca. " + de(Math.abs(dySb), 1) + " Schulterbreiten " + (dySb > 0 ? "höher" : "tiefer") + " als im Vergleich.";
+      lageEn = " At release the wrist was about " + en(Math.abs(dySb), 1) + " shoulder widths " + (dySb > 0 ? "higher" : "lower") + " than in the comparison.";
+    }
+    if (abstandSb <= 0.5) {
+      tipps.push(wurfTipp("vorne", true,
+        "Die Release-Punkte lagen nah beieinander (ca. " + de(abstandSb, 1) + " Schulterbreiten auseinander)." + lageDe,
+        "The release points were close together (about " + en(abstandSb, 1) + " shoulder widths apart)." + lageEn));
+    } else {
+      tipps.push(wurfTipp("vorne", false,
+        "Der Release-Punkt lag ca. " + de(abstandSb, 1) + " Schulterbreiten neben dem Vergleich. Achte auf denselben Stand." + lageDe,
+        "The release point was about " + en(abstandSb, 1) + " shoulder widths away from the comparison. Keep the same stance." + lageEn));
+    }
+    if (aktuell.nachschwingen != null && referenz.nachschwingen != null) {
+      const dN = aktuell.nachschwingen - referenz.nachschwingen;
+      if (dN >= 0.15) {
+        tipps.push(wurfTipp("vorne", true,
+          "Das Nachschwingen war stärker als im Vergleich (ca. " + de(aktuell.nachschwingen, 1) + " statt " + de(referenz.nachschwingen, 1) + " Schulterbreiten).",
+          "The follow-through was stronger than in the comparison (about " + en(aktuell.nachschwingen, 1) + " instead of " + en(referenz.nachschwingen, 1) + " shoulder widths)."));
+      } else if (dN <= -0.15) {
+        tipps.push(wurfTipp("vorne", false,
+          "Das Nachschwingen war schwächer als im Vergleich (ca. " + de(aktuell.nachschwingen, 1) + " statt " + de(referenz.nachschwingen, 1) + " Schulterbreiten).",
+          "The follow-through was weaker than in the comparison (about " + en(aktuell.nachschwingen, 1) + " instead of " + en(referenz.nachschwingen, 1) + " shoulder widths)."));
+      }
+    }
+    return { ok: true, tipps: tipps, abstandSb: Math.round(abstandSb * 100) / 100 };
+  }
+
+  function wurfBester(wuerfe) {
+    if (!Array.isArray(wuerfe)) return -1;
+    let best = -1, bestW = -1;
+    wuerfe.forEach(function (w, i) {
+      if (!w || !w.ok) return;
+      const wert = Number(w.gleichmaessig) || 0;
+      if (wert > bestW) { bestW = wert; best = i; }
+    });
+    return best;
+  }
+
+  /* ---------- Runde 4.23: Rollende Ziffern (Odometer) ----------
+     Zerlegt eine Zahl in ihre Ziffern und sagt je Stelle, ob sie sich ändert und
+     in welche Richtung gerollt wird: weniger Punkte = "runter", mehr = "hoch".
+     Rechtsbündig ausgerichtet, damit die Einerstelle an derselben Stelle bleibt.
+     Nur Ziffern, die sich wirklich ändern, bekommen rollt = true. */
+
+  const ROLL_DAUER_MS = 380;
+
+  function rollZerlegen(alt, neu) {
+    const a = typeof alt === "number" ? String(alt) : String(alt == null ? "" : alt).trim();
+    const b = typeof neu === "number" ? String(neu) : String(neu == null ? "" : neu).trim();
+    if (!/^\d+$/.test(a) || !/^\d+$/.test(b)) return null;
+    if (a === b) return null;
+    const zahlA = Number(a), zahlB = Number(b);
+    if (!isFinite(zahlA) || !isFinite(zahlB) || zahlA === zahlB) return null;
+    const richtung = zahlB < zahlA ? "runter" : "hoch";
+    const ziffern = [];
+    const laenge = Math.max(a.length, b.length);
+    for (let i = 0; i < laenge; i++) {
+      const ja = i - (laenge - a.length);
+      const jb = i - (laenge - b.length);
+      const altZ = ja >= 0 ? a[ja] : null;
+      const neuZ = jb >= 0 ? b[jb] : "";
+      ziffern.push({ alt: altZ, neu: neuZ, rollt: altZ !== neuZ });
+    }
+    return { richtung: richtung, alt: a, neu: b, ziffern: ziffern };
+  }
+
   return {
     SEGMENTE: SEGMENTE,
     CRICKET_ZAHLEN: CRICKET_ZAHLEN,
@@ -6512,6 +7557,20 @@
     BOT_REIHE: BOT_REIHE,
     PRO_BOTS: PRO_BOTS,
     PRO_BOT_HINWEIS: PRO_BOT_HINWEIS,
+    PRO_FREIER_BOT: PRO_FREIER_BOT,
+    EIGENE_BOTS_MAX: EIGENE_BOTS_MAX,
+    EIGENE_BOT_AVG_MIN: EIGENE_BOT_AVG_MIN,
+    EIGENE_BOT_AVG_MAX: EIGENE_BOT_AVG_MAX,
+    botAvatar: botAvatar,
+    coachAvatar: coachAvatar,
+    eigeneBotDaten: eigeneBotDaten,
+    normalisiereEigeneBots: normalisiereEigeneBots,
+    setzeEigeneBots: setzeEigeneBots,
+    eigeneBots: eigeneBots,
+    eigeneBotBauen: eigeneBotBauen,
+    eigeneBotInfo: eigeneBotInfo,
+    istEigenerBot: istEigenerBot,
+    botGesperrt: botGesperrt,
     botReihe: botReihe,
     proBots: proBots,
     botInfo: botInfo,
@@ -6554,6 +7613,7 @@
     undoZiel: undoZiel,
     korrigiereAufnahme: korrigiereAufnahme,
     revancheSpiel: revancheSpiel,
+    weiterSpielen: weiterSpielen,
     wurf: wurf,
     wurfSerie: wurfSerie,
     archivEintrag: archivEintrag,
@@ -6565,6 +7625,17 @@
     COACH_LEKTIONEN: COACH_LEKTIONEN,
     coachLektion: coachLektion,
     coachLektionFrei: coachLektionFrei,
+    COACH_FREI_ANZAHL: COACH_FREI_ANZAHL,
+    COACH_FREI_TAGE: COACH_FREI_TAGE,
+    COACH_FREI_IDS: COACH_FREI_IDS,
+    normalisiereCoach: normalisiereCoach,
+    coachFreiStand: coachFreiStand,
+    coachAuffuellen: coachAuffuellen,
+    coachVerbrauchen: coachVerbrauchen,
+    coachLektionOffen: coachLektionOffen,
+    duGegenLittler: duGegenLittler,
+    exportCsv: exportCsv,
+    exportPdf: exportPdf,
     coachUebungAuswerten: coachUebungAuswerten,
     DAILY_STUFEN: DAILY_STUFEN,
     DAILY_POOLS: DAILY_POOLS,
@@ -6723,6 +7794,13 @@
     pokalRundenName: pokalRundenName,
     pokalTeilnehmer: pokalTeilnehmer,
     pokalMatch: pokalMatch,
-    pokalMatchBereit: pokalMatchBereit
+    pokalMatchBereit: pokalMatchBereit,
+    ROLL_DAUER_MS: ROLL_DAUER_MS,
+    rollZerlegen: rollZerlegen,
+    WURF_KNOCHEN: WURF_KNOCHEN,
+    WURF_GELENKE: WURF_GELENKE,
+    wurfAuswerten: wurfAuswerten,
+    wurfVergleichen: wurfVergleichen,
+    wurfBester: wurfBester
   };
 });

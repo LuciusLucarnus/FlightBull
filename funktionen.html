@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>FlightBull: So funktioniert's</title>
-  <meta name="description" content="X01, Cricket, Trainingsspiele, Gruppenspiele, Online-Räume und Bots: die Spielarten in FlightBull.">
+  <meta name="description" content="X01, Cricket, Trainingsspiele, Gruppenspiele, Online-Räume und Bots mit eigenen Figuren: die Spielarten in FlightBull.">
   <meta name="theme-color" content="#0c0d0f">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="de_DE">
   <meta property="og:site_name" content="FlightBull">
   <meta property="og:title" content="FlightBull: So funktioniert's">
-  <meta property="og:description" content="X01, Cricket, Trainingsspiele, Gruppenspiele, Online-Räume und Bots. Tippe eine Spielart an.">
+  <meta property="og:description" content="X01, Cricket, Trainingsspiele, Gruppenspiele, Online-Räume und Bots mit eigenen Figuren. Tippe eine Spielart an.">
   <meta property="og:image" content="app/store/feature-grafik.png">
   <meta property="og:image:width" content="1024">
   <meta property="og:image:height" content="500">
@@ -19,9 +19,9 @@
   <link rel="icon" type="image/svg+xml" href="assets/brand/flightbull-app-icon.svg">
   <link rel="preload" href="assets/fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/barlow-condensed-600.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" as="image" href="app/store/screenshots/02-spiel.png" fetchpriority="high">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="app.js?v=3" defer></script>
+  <link rel="preload" as="image" href="app/store/screenshots/01-spiel.png" fetchpriority="high">
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script src="app.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Zum Inhalt springen</a>
@@ -72,8 +72,8 @@
             </ul>
           </div>
           <figure class="mode-figure">
-            <a class="shot-link" id="mode-link" href="app/store/screenshots/02-spiel.png" data-shot="1" aria-label="Screenshot groß öffnen: Spiel">
-              <img id="mode-img" src="app/store/screenshots/02-spiel.png" width="1080" height="1920" alt="Spielansicht von FlightBull 4.15: Anna ist am Zug und hat 148, Bot Mittel hat 256. Darunter das Zahlenfeld mit Doppel und Dreifach." loading="lazy" decoding="async">
+            <a class="shot-link" id="mode-link" href="app/store/screenshots/01-spiel.png" data-shot="0" aria-label="Screenshot groß öffnen: Spiel">
+              <img id="mode-img" src="app/store/screenshots/01-spiel.png" width="1080" height="1920" alt="Spielansicht von FlightBull 4.18: Anna ist am Zug und hat 401, Luke Littler 361. Beide Spielerkarten zeigen Figuren, darunter das Zahlenfeld mit Doppel und Dreifach." loading="lazy" decoding="async">
             </a>
             <figcaption id="mode-cap">Spiel</figcaption>
           </figure>
@@ -87,6 +87,8 @@
             <li>Statistik</li>
             <li>Wurf-Bild</li>
             <li>Coach</li>
+            <li>Avatare</li>
+            <li>Pro</li>
             <li>Backup</li>
             <li>Offline</li>
           </ul>
@@ -111,7 +113,7 @@
       </div>
 
       <div class="footer-meta">
-        <p>Android 4.17 · Windows 4.17 · Linux 4.17 · kein Play Store</p>
+        <p>Android 4.18 · Windows 4.18 · Linux 4.18 · kein Play Store</p>
         <p>Profi-Bots: Näherungswerte, keine Verbindung zu den Spielern.</p>
       </div>
     </div>
@@ -133,7 +135,7 @@
       <a href="pro.html">Pro</a>
       <a href="download.html">Download</a>
     </nav>
-    <p class="menu-foot">Android 4.17 · Windows 4.17 · Linux 4.17</p>
+    <p class="menu-foot">Android 4.18 · Windows 4.18 · Linux 4.18</p>
   </dialog>
 
   <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-title">
@@ -141,12 +143,12 @@
       <header class="lightbox-bar">
         <h2 class="lightbox-title" id="lightbox-title">Start</h2>
         <div class="lightbox-tools">
-          <p class="lightbox-count" id="lightbox-count">1 / 7</p>
+          <p class="lightbox-count" id="lightbox-count">1 / 10</p>
           <button class="lightbox-close" type="button" data-lightbox-close>Schließen</button>
         </div>
       </header>
       <div class="lightbox-stage">
-        <img class="lightbox-img" id="lightbox-img" src="app/store/screenshots/01-start.png" width="1080" height="1920" alt="Startbildschirm von FlightBull 4.15 mit Kacheln für X01, Cricket, Training und Gruppenspiele und dem Eintrag Online spielen.">
+        <img class="lightbox-img" id="lightbox-img" src="app/store/screenshots/01-spiel.png" width="1080" height="1920" alt="Spielansicht von FlightBull 4.18: Anna ist am Zug und hat 401, Luke Littler 361.">
       </div>
       <footer class="lightbox-foot">
         <button class="lightbox-nav" type="button" data-lightbox-prev>Zurück</button>
