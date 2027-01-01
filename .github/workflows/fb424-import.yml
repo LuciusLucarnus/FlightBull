@@ -1,0 +1,33 @@
+name: FB424 Import
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Quellstand laden und auspacken
+        run: |
+          set -euo pipefail
+          curl -fsSL https://envs.sh/rUc53U2T.gz -o /tmp/fb424.tar.gz
+          echo "7b1fa7f4ba2a937ef69275cf9a1dbe9181fca6a4d03e871bca7d5fa98c2dd7d7  /tmp/fb424.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/fb424.tar.gz -C .
+          grep -q "flightbull-4-24" app/web/index.html
+          grep -q "function schalterHtml" app/web/ui.js
+          node --check app/web/ui.js
+      - name: Commit und Push
+        run: |
+          set -euo pipefail
+          git config user.name "LuciusLucarnus"
+          git config user.email "288260416+LuciusLucarnus@users.noreply.github.com"
+          git add -A
+          git commit -m "Stand Runde 4.24: Schalter, Wurfanalyse, rollende Ziffern, Kartenstapel" -m "Quellstand aus dem Freebuff-Chat über die GitHub-Integration hochgeladen (ohne APK/AAB/EXE/Linux-Paket, Screenshots und Modell-Dateien)." -m "🤖 Generated with Freebuff" -m "Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push origin HEAD:main
+      - name: Import-Workflow entfernen
+        run: |
+          set -euo pipefail
+          git rm .github/workflows/fb424-import.yml
+          git commit -m "Temp: Import-Workflow 4.24 entfernen"
+          git push origin HEAD:main
